@@ -20,12 +20,16 @@ h2{font-size:1.03rem;font-weight:650;letter-spacing:-.025em;margin:0 0 .9rem}.vi
 .study{max-width:52rem}.study h1{margin:1.4rem 0}.study form,.study section:not([hidden]){display:grid;gap:1rem}.study [hidden]{display:none!important}.study label,.study legend{font-weight:600}.study label input:not([type=checkbox]),.study textarea{display:block;margin-top:.35rem;max-width:100%;padding:.5rem}.study textarea{width:100%;min-height:5rem}.study video{width:100%;max-height:52vh;background:#142024}.study button,.help button{padding:.5rem .8rem;border:1px solid #9daea2;border-radius:.4rem;background:#fff;color:#163829}.study #contrasts{display:flex;gap:.6rem;flex-wrap:wrap}.help label{display:inline-block;margin:.3rem}.help output{overflow-wrap:anywhere}.is-measuring{cursor:crosshair;touch-action:none}
 .avatar-views {display: flex; flex-wrap: wrap; gap: .2rem; margin-right: auto}
 @media (min-width: 821px) and (max-width: 1199px) {
-  .workspace:has(#pane-manus:not([hidden])) {grid-template-columns: minmax(0,1fr)}
-  .workspace:has(#pane-manus:not([hidden])) > aside {grid-template-columns: repeat(2,minmax(0,1fr))}
+  .workspace:has([data-avatar-surface=personaje]:not([hidden])) {grid-template-columns: minmax(0,1fr)}
+  .workspace:has([data-avatar-surface=personaje]:not([hidden])) > aside {grid-template-columns: repeat(2,minmax(0,1fr))}
 }
 .avatar-views button {min-height: 2.65rem; padding: .5rem .75rem; border: 1px solid transparent; border-radius: .4rem; color: #b7c9c1; background: transparent; font-weight: 650}
 .avatar-views button[aria-pressed=true] {border-color: #729785; color: #c9eed7; background: #253c32}
 .viewer .manus-pane {overflow: hidden; border-radius: .55rem}
+@media(min-width:821px){
+  .workspace:has(.avatar-workspace[data-mode=comparar]){grid-template-columns:minmax(0,1fr)}
+  .workspace:has(.avatar-workspace[data-mode=comparar])>aside{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 .library {border:1px solid #b6c7b9; border-radius:.8rem; background:#fbfcf8; margin:0 0 1rem; padding:.8rem 1rem}
 .library summary {font-weight:650; cursor:pointer}
 .library summary span {color:#476954; margin-left:.5rem; font-size:.85rem; font-weight:500}

@@ -1,7 +1,7 @@
 import { Picture, Chart, byId, number, timeLabel } from './viewer.js';
 import { TensorView } from './tensor-view.js';
 import { decodeAvatarBlock, playAvatar } from './avatar-motion.js';
-import { createStudioBridge } from './studio-bridge.js';
+import { avatarModeFromRoute, createAvatarWorkspace, createStudioBridge } from './studio-bridge.js';
 import { createLibrary, referenceSummary, referenceText } from './library-view.js';
 
 const modeLabels = {
@@ -33,9 +33,26 @@ const chart = new Chart(slot => navigate(slot));
 const tensor = new TensorView(request);
 const studio = createStudioBridge(byId('pane-manus'));
 const renderLibrary = createLibrary(byId, openPackage, formatPackage);
-const views = ['video', 'model', 'manus', 'tensor'];
-const publicViews = { video: 'video', model: 'avatar', manus: 'manus', tensor: 'tensors' };
+const views = ['video', 'model', 'tensor'];
+const publicViews = { video: 'video', model: 'avatar', tensor: 'tensors' };
 const initialRoute = new URL(window.location.href).searchParams;
+let avatarMode=avatarModeFromRoute(initialRoute);
+const showAvatarMode=createAvatarWorkspace(byId('avatar-workspace'),selectAvatarMode);
+const showsModel=()=>state.view==='model' && avatarMode!=='personaje';
+const showsStudio=()=>state.view==='model' && avatarMode!=='puntos';
+
+function selectAvatarMode(mode){
+  if(avatarMode===mode)return;
+  const resume=state.playing;
+  if(resume)setPlaying(false,0,false);
+  avatarMode=mode;
+  showAvatarMode(mode);
+  studio.setVisible(showsStudio());
+  renderModel({resize:true});
+  renderCaptions();
+  updateRoute();
+  if(resume)setPlaying(true);
+}
 
 function endpoint(path, params = {}) {
   const query = new URLSearchParams(params).toString();
@@ -77,11 +94,13 @@ function updateRoute() {
   else url.searchParams.delete('package');
   if (state.view === 'video') url.searchParams.delete('view');
   else url.searchParams.set('view', publicViews[state.view]);
+  if(state.view==='model')url.searchParams.set('modo',avatarMode);
+  else url.searchParams.delete('modo');
   if (url.href !== window.location.href) window.history.replaceState(null, '', url);
 }
 
 function renderModel({ resize = false } = {}) {
-  if (state.view !== 'model') return;
+  if (!showsModel()) return;
   const message = byId('model3d-message');
   if (state.model) {
     message.hidden = true;
@@ -129,7 +148,8 @@ function setView(view, { focus = false, syncUrl = true } = {}) {
   tensor.open(view === 'tensor');
   if (view === 'video') picture.setFrame(state.frame, state.imageUrl);
   else picture.setFrame(state.frame);
-  studio.setVisible(view === 'manus');
+  showAvatarMode(avatarMode);
+  studio.setVisible(showsStudio());
   if (view === 'model') renderModel({ resize: true });
   ensureCurves();
   renderCaptions();
@@ -568,7 +588,7 @@ async function loadCurves(item) {
 }
 
 function avatarView() {
-  return state.view === 'model' || state.view === 'manus';
+  return state.view === 'model';
 }
 
 function ensureCurves() {
@@ -696,7 +716,7 @@ function setPlaying(playing, previousFrameCost = 0, restoreDetails = true) {
   state.playing = playing;
   syncButtons();
   if (!playing || !state.package?.frames) {
-    if (avatarWasPlaying && state.view==='manus') renderCaptions();
+    if (avatarWasPlaying && showsStudio()) renderCaptions();
     if (avatarWasPlaying) renderModel();
     if (avatarWasPlaying && restoreDetails && state.frame?.playbackOnly) {
       navigate(state.slot, {playback: true});
@@ -723,8 +743,8 @@ function setPlaying(playing, previousFrameCost = 0, restoreDetails = true) {
   const speed = Number(byId('speed').value);
   if (avatarView() && state.frame) {
     state.frameRequest?.abort();
-    const manus = state.view === 'manus';
-    const links = !manus && state.model?.usesRelations?.() ? 1 : 0;
+    const manus = showsStudio();
+    const links = showsModel() && state.model?.usesRelations?.() ? 1 : 0;
     state.stopAvatar = playAvatar({
       frame: state.frame, length: item.frames, speed,
       // MANUS receives source observations on commit, at the original timestamps.
@@ -840,7 +860,8 @@ byId('range-form').addEventListener('input', () => byId('range-end').setCustomVa
 
 async function initialize() {
   setMode('video');
-  const routeView = Object.keys(publicViews).find(key => publicViews[key] === initialRoute.get('view'));
+  const routeView = initialRoute.get('view')==='manus' ? 'model'
+    : Object.keys(publicViews).find(key => publicViews[key] === initialRoute.get('view'));
   setView(routeView ?? 'video', { syncUrl: false });
   try {
     const topology = await request('topology');

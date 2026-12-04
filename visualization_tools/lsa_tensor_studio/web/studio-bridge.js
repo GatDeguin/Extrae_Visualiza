@@ -1,6 +1,39 @@
 // Both viewers keep ownership of the clock, source and current frame.
 const studioUrl = new URL('./manus-estudio/index.html?lsa=1', import.meta.url);
 
+const modes = {personaje:'Personaje MANUS', puntos:'Reconstrucción 3D', comparar:'Comparar'};
+
+export function avatarModeFromRoute(params) {
+  const mode=params.get('modo');
+  if (Object.hasOwn(modes,mode)) return mode;
+  return params.get('view')==='avatar' || (!params.has('view') && ['vista','angulo','ejercicio'].some(k=>params.has(k)))
+    ? 'puntos' : 'personaje';
+}
+
+// Both hosts use these same surfaces and transport modes. Each renderer is
+// constructed lazily and keeps its inspector, camera and edited state.
+export function createAvatarWorkspace(root, onChange) {
+  const doc=root.ownerDocument;
+  const toolbar=doc.createElement('div');
+  toolbar.className='avatar-workspace-bar';
+  toolbar.setAttribute('role','group');
+  toolbar.setAttribute('aria-label','Representación del avatar');
+  const surfaces=Array.from(root.querySelectorAll('[data-avatar-surface]'));
+  const buttons=Object.entries(modes).map(([key,label])=>{
+    const button=doc.createElement('button');
+    button.type='button';button.textContent=label;button.dataset.avatarMode=key;
+    button.setAttribute('aria-controls',surfaces.filter(el=>key==='comparar'||el.dataset.avatarSurface===key).map(el=>el.id).join(' '));
+    button.addEventListener('click',()=>onChange(key));
+    toolbar.append(button);return button;
+  });
+  root.prepend(toolbar);
+  return function show(mode){
+    root.dataset.mode=mode;
+    for(const el of surfaces)el.hidden=mode!=='comparar' && mode!==el.dataset.avatarSurface;
+    for(const button of buttons)button.setAttribute('aria-pressed',String(button.dataset.avatarMode===mode));
+  };
+}
+
 export function createStudioBridge(host) {
   const document = host.ownerDocument;
   const window = document.defaultView;

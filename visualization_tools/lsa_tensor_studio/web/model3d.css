@@ -200,3 +200,14 @@
   height: clamp(32rem, 77vh, 60rem);
   height: clamp(32rem, 77svh, 60rem);
 }
+.avatar-workspace { min-width:0; container-type:inline-size; }
+.avatar-workspace-bar { display:flex; flex-wrap:wrap; gap:.35rem; padding:.55rem .4rem; }
+.avatar-workspace-bar button { font:inherit; font-size:.85rem; font-weight:600; min-height:2.4rem; padding:.4rem .75rem; border:1px solid var(--border,#425450); border-radius:.4rem; color:#c8d9d7; background:var(--surface,#203036); cursor:pointer; }
+.avatar-workspace-bar button[aria-pressed=true] { color:#132b26; background:#b6e2cb; border-color:#b6e2cb; }
+.avatar-surfaces { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:.8rem; }
+.avatar-surfaces > section { min-width:0; margin:0; }
+.avatar-surfaces > [hidden], .avatar-workspace .surface-title { display:none; }
+.avatar-workspace[data-mode=comparar] .surface-title { display:block; font-size:.82rem; font-weight:600; color:#cad7d5; margin:.1rem 0 .45rem; }
+@container (min-width:48rem) {
+  .avatar-workspace[data-mode=comparar] .avatar-surfaces { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+}

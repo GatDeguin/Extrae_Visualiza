@@ -55,13 +55,19 @@
     </details>
     <div class="workspace">
       <section id="active-viewer" class="viewer" aria-label="Visor sincronizado" tabindex="-1"><div class="viewer-head">
-        <div class="avatar-views" role="group" aria-label="Vista del avatar">
-          <button id="tab-model" type="button" aria-pressed="true" aria-controls="model">Avatar 3D</button>
-          <button id="tab-manus" type="button" aria-pressed="false" aria-controls="pane-manus">Estudio MANUS</button>
-        </div>
+        <h2>Avatar 3D · MANUS</h2>
         <div class="transport"><button id="play" disabled>Reproducir</button><input id="seek" type="range" aria-label="Tiempo de reproducción" min="0" max="6" step=".01" value="0" disabled><output id="clock">0:00</output></div></div>
-        <div id="model"></div>
-        <div id="pane-manus" class="manus-pane" hidden><p role="status">Cargando el estudio MANUS…</p></div>
+        <div id="avatar-workspace" class="avatar-workspace">
+          <div class="avatar-surfaces">
+            <section data-avatar-surface="puntos" id="avatar-source" aria-label="Reconstrucción desde los puntos" hidden>
+              <h3 class="surface-title">Reconstrucción desde los puntos</h3><div id="model"></div>
+            </section>
+            <section data-avatar-surface="personaje" id="avatar-character" aria-label="Personaje articulado">
+              <h3 class="surface-title">Personaje articulado</h3>
+              <div id="pane-manus" class="manus-pane"><p role="status">Cargando el estudio MANUS…</p></div>
+            </section>
+          </div>
+        </div>
         <div id="sequence-controls" class="paging" hidden><button id="prior-frame" type="button">Cuadro anterior</button><output id="sequence-position"></output><button id="next-frame" type="button">Cuadro siguiente</button></div>
         <p id="caption" hidden></p><p id="clip-reference" hidden></p>
       </section>

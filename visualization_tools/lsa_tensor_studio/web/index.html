@@ -149,8 +149,7 @@
       <section class="panel player" aria-label="Visor sincronizado">
         <div class="view-tabs" role="tablist" aria-label="Vistas del cuadro">
           <button id="tab-video" data-view="video" role="tab" type="button" aria-selected="true" aria-controls="pane-video">Video y puntos</button>
-          <button id="tab-model" data-view="model" role="tab" type="button" aria-selected="false" aria-controls="pane-model" tabindex="-1">Avatar 3D</button>
-          <button id="tab-manus" data-view="manus" role="tab" type="button" aria-selected="false" aria-controls="pane-manus" tabindex="-1">Estudio MANUS</button>
+          <button id="tab-model" data-view="model" role="tab" type="button" aria-selected="false" aria-controls="pane-model" tabindex="-1">Avatar 3D · MANUS</button>
           <button id="tab-tensor" data-view="tensor" role="tab" type="button" aria-selected="false" aria-controls="pane-tensor" tabindex="-1">Tensores</button>
         </div>
         <div id="pane-video" role="tabpanel" aria-labelledby="tab-video">
@@ -163,11 +162,19 @@
           </div>
         </div>
         <div id="pane-model" role="tabpanel" aria-labelledby="tab-model" hidden>
-          <div id="model3d-mount"></div>
-          <p id="model3d-message" class="view-message" role="status">Abrí un paquete o iniciá una captura para animar el avatar.</p>
-        </div>
-        <div id="pane-manus" class="manus-pane" role="tabpanel" aria-labelledby="tab-manus" hidden>
-          <p role="status">Cargando el estudio MANUS…</p>
+          <div id="avatar-workspace" class="avatar-workspace">
+            <div class="avatar-surfaces">
+              <section data-avatar-surface="puntos" id="avatar-source" aria-label="Reconstrucción desde los puntos" hidden>
+                <h3 class="surface-title">Reconstrucción desde los puntos</h3>
+                <div id="model3d-mount"></div>
+                <p id="model3d-message" class="view-message" role="status">Abrí un paquete o iniciá una captura para animar el avatar.</p>
+              </section>
+              <section data-avatar-surface="personaje" id="avatar-character" aria-label="Personaje articulado">
+                <h3 class="surface-title">Personaje articulado</h3>
+                <div id="pane-manus" class="manus-pane"><p role="status">Cargando el estudio MANUS…</p></div>
+              </section>
+            </div>
+          </div>
         </div>
         <div id="pane-tensor" class="tensor-pane" role="tabpanel" aria-labelledby="tab-tensor" hidden>
           <div class="tensor-mode" aria-label="Tipo de inspección tensorial">
