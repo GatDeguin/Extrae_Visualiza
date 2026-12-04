@@ -14,6 +14,7 @@ import {demoDuration, demoFrame, detectedFrame, regionTensor, relationsFor} from
 
 const byId = id => document.getElementById(id);
 const video = byId('source'), overlay = byId('overlay'), ctx = overlay.getContext('2d');
+const sampledVideo = byId('sampled-video'), rgb = sampledVideo.getContext('2d', {alpha:false});
 const play = byId('play'), seek = byId('seek'), region = byId('region'), status = byId('status');
 const sourceButtons = {demo:byId('demo'), video:byId('open'), camera:byId('camera')};
 const regionNames = {hand_left:'Mano izquierda',hand_right:'Mano derecha',palm_left:'Palma izquierda',
@@ -137,17 +138,24 @@ function paintControls() {
   sourceButtons.camera.textContent=mode==='camera'?'Cerrar cámara':'Usar cámara';
 }
 function sampleVideo(force=false, metadata=null) {
-  if (!tracker || video.readyState<2 || (!force && lastVideoTime===video.currentTime)) return;
-  lastVideoTime=video.currentTime;
+  const time=metadata?.mediaTime ?? video.currentTime;
+  if (!tracker || video.seeking || video.readyState<2 || (!force && lastVideoTime===time)) return;
+  lastVideoTime=time;
   const began=performance.now();
-  const result=tracker.detect(video,began);
-  const f=detectedFrame(result,video.videoWidth,video.videoHeight,video.currentTime,frameIndex++);
+  if (sampledVideo.width!==video.videoWidth || sampledVideo.height!==video.videoHeight) {
+    sampledVideo.width=video.videoWidth;
+    sampledVideo.height=video.videoHeight;
+  }
+  rgb.drawImage(video,0,0);
+  const result=tracker.detect(sampledVideo,began);
+  const f=detectedFrame(result,sampledVideo.width,sampledVideo.height,time,frameIndex++);
   if(f.timestamp_us-lastOptical>=130000 || f.timestamp_us<lastOptical || force){
-    const optical=samplePixels(video,f);
+    const optical=samplePixels(sampledVideo,f);
     if(optical){f.hand_surface=optical.surface;f.optical_sections=optical.profiles;}
     lastOptical=f.timestamp_us;
   }
   display(f);
+  sampledVideo.hidden=false;
   const submitted=performance.now();
   costSamples.push(submitted-began);
   if(mode==='camera' && Number.isFinite(metadata?.captureTime) && metadata.captureTime<=began){
@@ -187,6 +195,7 @@ function stopMedia() {
   tracker?.close(); tracker=null;
   video.srcObject=null;
   video.removeAttribute('src'); video.load();video.hidden=true;
+  sampledVideo.hidden=true;
   if (url) URL.revokeObjectURL(url);
   url=null;
 }

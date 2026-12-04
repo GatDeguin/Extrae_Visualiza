@@ -56,3 +56,6 @@ h2{font-size:1.03rem;font-weight:650;letter-spacing:-.025em;margin:0 0 .9rem}.vi
   .viewer-head > .transport {flex: 1 1 100%}
   .viewer .manus-pane {margin-inline: -.65rem}
 }
+.scan #source { opacity: 0; pointer-events: none; }
+.scan #sampled-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.scan #sampled-video[hidden] { display: none; }

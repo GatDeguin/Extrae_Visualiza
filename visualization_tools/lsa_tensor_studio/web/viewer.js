@@ -171,31 +171,40 @@ export class Picture {
     this.draw();
   }
 
-  setFrame(frame, imageUrl = null) {
+  cancelPending() {
     this.imageRequest?.abort();
+    this.imageRequest = null;
+  }
+
+  async setFrame(frame, imageUrl = null, present = () => {}) {
+    this.cancelPending();
+    let image = null;
+    let warning = '';
+    if (frame && imageUrl) {
+      const request = new AbortController();
+      this.imageRequest = request;
+      try {
+        image = await fetchImage(imageUrl, frame.index, request.signal);
+      } catch (error) {
+        if (!request.signal.aborted) warning = 'Imagen no disponible para este cuadro. Se muestran los puntos guardados.';
+      }
+      if (request.signal.aborted) {
+        image?.close();
+        return false;
+      }
+      this.imageRequest = null;
+    }
+    // Commit pixels, observations and their clock in one browser paint.
     this.image?.close();
-    this.image = null;
+    this.image = image;
     this.frame = frame;
     this.canvas.hidden = !frame;
-    this.canvas.title = '';
+    this.canvas.title = warning;
     byId('stage-message').hidden = Boolean(frame);
     this.inspect();
     this.draw();
-    if (!frame || !imageUrl) return;
-    const request = new AbortController();
-    this.imageRequest = request;
-    fetchImage(imageUrl, frame.index, request.signal).then(image => {
-      if (request.signal.aborted || this.frame !== frame) {
-        image.close();
-        return;
-      }
-      this.image = image;
-      this.draw();
-    }).catch(error => {
-      if (error.name !== 'AbortError' && this.frame === frame) {
-        this.canvas.title = 'Imagen no disponible para este cuadro. Se muestran los puntos guardados.';
-      }
-    });
+    present();
+    return true;
   }
 
   pick(event) {

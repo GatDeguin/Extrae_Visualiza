@@ -67,7 +67,7 @@
       </section>
       <aside>
         <section class="panel"><h2>Puntos de la captura</h2>
-          <div class="scan"><video id="source" muted playsinline hidden></video><canvas id="overlay" width="640" height="480" tabindex="0" aria-label="Puntos de captura. Al medir, seleccioná dos extremos con puntero o flechas y Enter."></canvas></div>
+          <div class="scan"><video id="source" muted playsinline aria-hidden="true" hidden></video><canvas id="sampled-video" aria-hidden="true" hidden></canvas><canvas id="overlay" width="640" height="480" tabindex="0" aria-label="Puntos de captura. Al medir, seleccioná dos extremos con puntero o flechas y Enter."></canvas></div>
           <dl class="counts"><div><dt>Cuerpo</dt><dd id="n0">—</dd></div><div><dt>Rostro</dt><dd id="n1">—</dd></div><div><dt>Mano izq.</dt><dd id="n2">—</dd></div><div><dt>Mano der.</dt><dd id="n3">—</dd></div></dl>
         </section>
         <section class="panel tensor"><h2>Tensor del cuadro</h2><label for="region">Región</label><select id="region"></select><p>Covarianza de las posiciones 2D, en unidades de altura de imagen al cuadrado.</p><output id="matrix" aria-label="Matriz de covarianza 2 por 2">—</output>

@@ -107,8 +107,10 @@ function renderModel({ resize = false } = {}) {
 
 function setView(view, { focus = false, syncUrl = true } = {}) {
   if (!views.includes(view)) return;
+  const pendingSlot = picture.imageRequest && state.package && state.slot !== state.frame?.index
+    ? state.slot : null;
   const resume = state.playing && state.view !== view;
-  if (resume) setPlaying(false);
+  if (resume) setPlaying(false, 0, false);
   state.view = view;
   for (const name of views) {
     const selected = name === view;
@@ -128,6 +130,7 @@ function setView(view, { focus = false, syncUrl = true } = {}) {
   ensureCurves();
   renderCaptions();
   if (resume) setPlaying(true);
+  else if (pendingSlot !== null) navigate(pendingSlot);
   if (syncUrl) updateRoute();
 }
 
@@ -283,14 +286,21 @@ function renderJob(job) {
   }));
 }
 
-function showFrame(frame, imageUrl) {
-  state.frame = frame;
-  state.imageUrl = imageUrl;
-  if (!frame?.playbackOnly) picture.setFrame(frame, state.view === 'video' ? imageUrl : null);
-  else if (state.inspectorVisible && picture.selected !== null) {
+function showFrame(frame, imageUrl, onPresent) {
+  const commit = () => commitFrame(frame, imageUrl, onPresent);
+  if (!frame?.playbackOnly) return picture.setFrame(frame, state.view === 'video' ? imageUrl : null, commit);
+  if (state.inspectorVisible && picture.selected !== null) {
     picture.frame = frame;
     picture.inspect();
   }
+  commit();
+  return true;
+}
+
+function commitFrame(frame, imageUrl, onPresent) {
+  state.frame = frame;
+  state.imageUrl = imageUrl;
+  onPresent?.();
   if (state.view === 'model') renderModel();
   tensor.context(state.package, state.slot, frame);
   byId('frame-meta').hidden = !frame;
@@ -304,6 +314,7 @@ function showFrame(frame, imageUrl) {
 }
 
 function clearMediaRequests() {
+  picture.cancelPending();
   state.archiveRequest?.abort();
   state.frameRequest?.abort();
   state.curveRequest?.abort();
@@ -420,7 +431,7 @@ function followJob() {
 
 function renderLive(job) {
   const frame = job?.latest;
-  if (!state.follow || !frame) return;
+  if (!state.follow || !frame || picture.imageRequest) return;
   const previous = state.frame;
   if (frame.index === previous?.index && frame.timestamp_us === previous?.timestamp_us) return;
   byId('view-name').textContent = job.current_name ?? modeLabels[job.mode]?.[1] ?? 'Extracción en curso';
@@ -621,16 +632,16 @@ async function navigate(slot, { playback = false } = {}) {
   if (!playback) setPlaying(false, 0, false);
   const target = Math.max(0, Math.min(item.frames - 1, Number(slot)));
   state.frameRequest?.abort();
+  picture.cancelPending();
   const controller = new AbortController();
   state.frameRequest = controller;
-  state.slot = target;
+  if (!playback) state.slot = target;
   if (state.view === 'tensor') tensor.context(item, target, null);
   syncButtons();
   try {
     const frame = await request('frame', { params: { id: item.id, index: target }, signal: controller.signal });
     if (controller.signal.aborted) return false;
-    presentFrame(item, target, frame);
-    return true;
+    return await presentFrame(item, target, frame);
   } catch (error) {
     if (error.name !== 'AbortError') {
       showFrame(null);
@@ -641,16 +652,18 @@ async function navigate(slot, { playback = false } = {}) {
 }
 
 function presentFrame(item, index, frame) {
-  state.slot = index;
-  if (!frame.playbackOnly) byId('view-name').textContent = item.name ?? item.id;
-  showFrame(frame, item.has_video ? endpoint('image', { id: item.id, index }) : null);
-  if (state.chartVisible || !frame.playbackOnly) chart.setFrame(index, frame);
-  if (!frame.playbackOnly) syncButtons();
-  else {
-    byId('seek').value = String(index);
-    byId('back').disabled = index <= 0;
-    byId('next').disabled = index >= item.frames - 1;
-  }
+  const url = item.has_video ? endpoint('image', { id: item.id, index }) : null;
+  return showFrame(frame, url, () => {
+    state.slot = index;
+    if (!frame.playbackOnly) byId('view-name').textContent = item.name ?? item.id;
+    if (state.chartVisible || !frame.playbackOnly) chart.setFrame(index, frame);
+    if (!frame.playbackOnly) syncButtons();
+    else {
+      byId('seek').value = String(index);
+      byId('back').disabled = index <= 0;
+      byId('next').disabled = index >= item.frames - 1;
+    }
+  });
 }
 
 function frameDuration(item, slot) {
@@ -664,6 +677,10 @@ function frameDuration(item, slot) {
 }
 
 function setPlaying(playing, previousFrameCost = 0, restoreDetails = true) {
+  if (state.playing && !playing) {
+    state.frameRequest?.abort();
+    picture.cancelPending();
+  }
   const version = ++state.playbackVersion;
   clearTimeout(state.playTimer);
   state.playStartController?.abort();
@@ -682,15 +699,14 @@ function setPlaying(playing, previousFrameCost = 0, restoreDetails = true) {
   }
   const item = state.package;
   const current = state.slot;
-  if (current >= item.frames - 1 || avatarView() && state.frame?.index !== current) {
+  if (current >= item.frames - 1 || state.frame?.index !== current) {
     const index = current >= item.frames - 1 ? 0 : current;
     const controller = new AbortController();
     state.frameRequest?.abort();
     state.playStartController = controller;
-    request('frame', { params: { id: item.id, index }, signal: controller.signal }).then(frame => {
+    request('frame', { params: { id: item.id, index }, signal: controller.signal }).then(async frame => {
       if (version !== state.playbackVersion || controller.signal.aborted) return;
-      presentFrame(item, index, frame);
-      setPlaying(true);
+      if (await presentFrame(item, index, frame) && version === state.playbackVersion) setPlaying(true);
     }).catch(error => {
       if (error.name === 'AbortError' || version !== state.playbackVersion) return;
       setPlaying(false);

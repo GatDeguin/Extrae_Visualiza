@@ -83,9 +83,10 @@ export function measureHands(image,frame) {
 export function createOpticalSampler() {
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
   return (video,frame)=>{
-    if(!ctx || !video.videoWidth || ![511,532].some(k=>frame.usable[k+5] && frame.usable[k+17]))return null;
-    const scale=Math.min(1,800/Math.max(video.videoWidth,video.videoHeight));
-    const w=Math.round(video.videoWidth*scale),h=Math.round(video.videoHeight*scale);
+    const width=video.videoWidth ?? video.width, height=video.videoHeight ?? video.height;
+    if(!ctx || !width || !height || ![511,532].some(k=>frame.usable[k+5] && frame.usable[k+17]))return null;
+    const scale=Math.min(1,800/Math.max(width,height));
+    const w=Math.round(width*scale),h=Math.round(height*scale);
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     ctx.drawImage(video,0,0,w,h);
     return measureHands(ctx.getImageData(0,0,w,h),frame);
