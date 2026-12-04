@@ -1,0 +1,125 @@
+{
+  "date": "2026-12-04",
+  "asset_bytes": 1478056,
+  "contour": {
+    "137": {
+      "n": 38,
+      "prior_mae_px": 6.125,
+      "final_mae_px": 4.8355263157894735
+    },
+    "139": {
+      "n": 38,
+      "prior_mae_px": 3.3092105263157894,
+      "final_mae_px": 2.875
+    },
+    "142": {
+      "n": 38,
+      "prior_mae_px": 2.6907894736842106,
+      "final_mae_px": 3.5328947368421053
+    }
+  },
+  "frames": {
+    "left": [
+      94,
+      98,
+      103,
+      106
+    ],
+    "right": [
+      18
+    ]
+  },
+  "contour_protocol": "Mismas líneas perpendiculares a los centros de nudillos del video 1920x1080, 9 secciones por cuadro izquierdo, PIP y DIP del índice derecho. Máscara proyectada a cámara del video y tres umbrales del canal Lab a. Un clip.",
+  "hashes": {
+    "web/assets/avatar-blender.glb": "147bfed6561062e2f2a38f4f441a64318d2476eff09741a4eccabcccaced9a7c",
+    "blender/avatar-lsa.blend": "d74fbb80fdb3d6d3d55f3dd28772523e1ecf716edc1d40edc99e5853cb54e50d",
+    "blender/build_avatar.py": "e9ccc5badcfe6f630318ed641446091884e543028431ef50129edee11e00d87d",
+    "web/model3d.js": "fd103a12506508f903626f30556f47d2fa38a4ed4b14b47ff7a33bc1f727c22e",
+    "web/avatar-blender.js": "7d1d6d3f2eaa313b0c109e4be30edad160dc409c48ae50caca490a4769ad73a5",
+    "web/hand-kinematics.js": "3bfc84c54ffdd10fc3f5613f0bce3ecd73bbecbe02161e03756a647268f3276c",
+    "web/hand-surface.js": "f8bd7a8a5ed63ef1ad2a6df4e59256485972d37ecb2a574aefb48e1310cdd21f",
+    "web/hand-tissue.js": "b2e4f1bbe8297c74fc8a78321fa3060fd26e8794118b8dd765d2cfb170d5f484",
+    "hand_motion.py": "5cc05dfdcca6fabd51aedb9c23344538a56f10e405ac69d8521237fd96883dcd",
+    "hand_appearance.py": "615642fe7d762922adb79de1d56254de28479cb635013ddfa8c8dde4693d0d22"
+  },
+  "references": {
+    "canto.png": {
+      "sha256": "b195b8b6eb345e8b5714f913eb943607dfc42b6f48484458aa55909ab8460ea1",
+      "pixels": [
+        1254,
+        1254
+      ]
+    },
+    "dorso.png": {
+      "sha256": "c8ba38c0b8105626b5614b1af27c4603f8cbab8c488ed1820af8c7aee115cffa",
+      "pixels": [
+        1254,
+        1254
+      ]
+    },
+    "palma.png": {
+      "sha256": "3fba9b565533242b9456f6fdaff470fe835ad295729381c0c759bcdfdaf923b6",
+      "pixels": [
+        1254,
+        1254
+      ]
+    },
+    "pinza.png": {
+      "sha256": "f0e59d707b0b7d9843fd5903164181c755a47348330b1cc6bc994a065380d04e",
+      "pixels": [
+        1254,
+        1254
+      ]
+    }
+  },
+  "captures": {
+    "detalle-articulaciones-calidad-final.png": {
+      "sha256": "5456b1f51c75af8846f24650e6d7c87560d84ba2f0a80df7d9f59e62cbda6cc6",
+      "skin_colour_pixels": 219777
+    },
+    "detalle-completo-calidad-final.png": {
+      "sha256": "992a47cd431761d7c10bb56105e41f4137e66642b5249cfd8ffe48e9549db7de",
+      "skin_colour_pixels": 222360
+    },
+    "detalle-dorso-indice-calidad-final.png": {
+      "sha256": "81313a42df76d4663cd314b2de30262ad367958d6eeaa0b1fb7f2477283ba803",
+      "skin_colour_pixels": 273566
+    },
+    "detalle-palma-abierta-calidad-final.png": {
+      "sha256": "2d3a24bead07751f987d36d0237d22de5c6f8893be7d83baf7067cdc0164d793",
+      "skin_colour_pixels": 263503
+    },
+    "detalle-pinza-calidad-final.png": {
+      "sha256": "15f2c306a9eb8f92a7082a085577dd7860f954f4436251331e75910edb81a3c2",
+      "skin_colour_pixels": 153791
+    },
+    "detalle-pinza-movil-calidad-final.png": {
+      "sha256": "8efc7b36c0687951067f5618dc2be1334ac039206c11786fafe66fbba8a05709",
+      "skin_colour_pixels": 24957
+    },
+    "detalle-pinza-oblicua-calidad-final.png": {
+      "sha256": "131a0a393b84db1a93e3ffc1145e02fb3729839bc8cc5db9ecc4ba7d532a74d5",
+      "skin_colour_pixels": 237528
+    }
+  },
+  "geometry_triangles": {
+    "full_hand": 21592,
+    "distant_hand": 8392,
+    "full_nail": 1436,
+    "distant_nail": 236
+  },
+  "physical_phone": false,
+  "tests": {
+    "python": 62,
+    "javascript": 36
+  },
+  "comparison_capture_sha256": "4188d23794ba5130ae44cbc1ec12a9f28c20ba51b6701278f393635813064648",
+  "wifi": {
+    "port": 8768,
+    "authenticated_bytes_match": true
+  },
+  "mobile_emulation": {
+    "receipt": "hand50-mobile-emulation.json",
+    "sha256": "a9841b7f2291efb24fbcbb82066502f7089c703f2f425e94a55bb5ed9f94c1a4"
+  }
+}

@@ -1,0 +1,11 @@
+* text=auto
+*.py text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.blend binary
+*.glb binary
+*.task binary
+*.jpg binary
+*.png binary

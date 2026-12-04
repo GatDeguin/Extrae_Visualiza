@@ -1,0 +1,1078 @@
+{
+  "schema": "lsa-studio-hand-motion-audit/1",
+  "units": "XYZ registered to the scene in image heights; XY endpoint residual converted to original source pixels for square-pixel recordings.",
+  "scope": "Source landmark agreement. Hand labels came from the detector, except documented bilateral geometric reassignment. No annotated touch, measured 3-D truth, physical device or individual cross-recording identities.",
+  "packages": [
+    {
+      "package": "noticias-en-lengua-de-senas-argentina-resumen-semanal-2103-7b02d0617dbbd848",
+      "video": "noticias-en-lengua-de-senas-argentina-resumen-semanal-21032021_66.mp4",
+      "points_sha256": "8ac2f1a2731163d09537e29a3f03d6ba484920690f7867349e0d1cccf8e919a7",
+      "source_sha256": "f14b15c69122b28be1ed29f954724afb30f00e02c94d404ba004b6db885a1c0a",
+      "frames": 111,
+      "segments": 1,
+      "sides_left_right": [
+        {
+          "tip_xy_px_median_p95": [
+            4.6151,
+            27.0303
+          ],
+          "supported_tips": 555,
+          "joint_error_deg_median_p95": [
+            3.7511,
+            11.3651
+          ],
+          "max_fixed_length_range": 1.3530843112619095e-16,
+          "inferred_landmarks": 1
+        },
+        {
+          "tip_xy_px_median_p95": [
+            4.2471,
+            18.7939
+          ],
+          "supported_tips": 555,
+          "joint_error_deg_median_p95": [
+            3.7116,
+            7.9023
+          ],
+          "max_fixed_length_range": 1.1102230246251565e-16,
+          "inferred_landmarks": 0
+        }
+      ],
+      "bilateral_reassignment_frames": [],
+      "identical_pause_block_indices": [
+        0,
+        15,
+        40,
+        72,
+        103,
+        110
+      ],
+      "before_and_after_angles_deg": {
+        "15": {
+          "raw": [
+            [
+              [
+                9.04,
+                31.39
+              ],
+              [
+                38.65,
+                25.04
+              ],
+              [
+                72.31,
+                55.25
+              ],
+              [
+                74.67,
+                53.63
+              ],
+              [
+                60.82,
+                37.07
+              ]
+            ],
+            [
+              [
+                26.45,
+                3.96
+              ],
+              [
+                11.53,
+                14.04
+              ],
+              [
+                55.5,
+                19.74
+              ],
+              [
+                39.83,
+                23.57
+              ],
+              [
+                33.36,
+                67.54
+              ]
+            ]
+          ],
+          "avatar": [
+            [
+              [
+                11.81,
+                23.81
+              ],
+              [
+                34.43,
+                24.66
+              ],
+              [
+                68.99,
+                62.4
+              ],
+              [
+                71.09,
+                61.21
+              ],
+              [
+                57.31,
+                43.57
+              ]
+            ],
+            [
+              [
+                22.52,
+                6.96
+              ],
+              [
+                7.75,
+                6.4
+              ],
+              [
+                51.68,
+                15.98
+              ],
+              [
+                35.99,
+                19.82
+              ],
+              [
+                29.57,
+                63.7
+              ]
+            ]
+          ]
+        },
+        "72": {
+          "raw": [
+            [
+              [
+                19.56,
+                9.52
+              ],
+              [
+                6.54,
+                28.28
+              ],
+              [
+                13.48,
+                8.31
+              ],
+              [
+                19.51,
+                4.25
+              ],
+              [
+                23.37,
+                7.24
+              ]
+            ],
+            [
+              [
+                38.01,
+                20.19
+              ],
+              [
+                12.91,
+                32.04
+              ],
+              [
+                15.88,
+                4.61
+              ],
+              [
+                13.87,
+                5.85
+              ],
+              [
+                14.57,
+                6.22
+              ]
+            ]
+          ],
+          "avatar": [
+            [
+              [
+                18.22,
+                7.79
+              ],
+              [
+                3.8,
+                29.92
+              ],
+              [
+                12.7,
+                4.87
+              ],
+              [
+                15.06,
+                4.84
+              ],
+              [
+                19.67,
+                3.68
+              ]
+            ],
+            [
+              [
+                33.87,
+                16.31
+              ],
+              [
+                14.89,
+                27.22
+              ],
+              [
+                10.51,
+                1.24
+              ],
+              [
+                11.59,
+                6.28
+              ],
+              [
+                12.21,
+                3.14
+              ]
+            ]
+          ]
+        },
+        "103": {
+          "raw": [
+            [
+              [
+                4.55,
+                17.0
+              ],
+              [
+                15.29,
+                29.44
+              ],
+              [
+                22.39,
+                3.29
+              ],
+              [
+                23.19,
+                3.51
+              ],
+              [
+                26.24,
+                7.6
+              ]
+            ],
+            [
+              [
+                24.83,
+                7.87
+              ],
+              [
+                10.9,
+                23.54
+              ],
+              [
+                19.66,
+                3.11
+              ],
+              [
+                29.82,
+                5.68
+              ],
+              [
+                35.71,
+                10.56
+              ]
+            ]
+          ],
+          "avatar": [
+            [
+              [
+                11.23,
+                16.51
+              ],
+              [
+                11.44,
+                25.31
+              ],
+              [
+                18.58,
+                2.19
+              ],
+              [
+                19.45,
+                4.2
+              ],
+              [
+                19.77,
+                9.86
+              ]
+            ],
+            [
+              [
+                18.94,
+                6.29
+              ],
+              [
+                9.4,
+                19.84
+              ],
+              [
+                15.85,
+                4.53
+              ],
+              [
+                25.24,
+                7.81
+              ],
+              [
+                30.84,
+                13.7
+              ]
+            ]
+          ]
+        }
+      },
+      "profile": [
+        {
+          "width": 0.08639006837690796,
+          "palmLength": 0.14219793178334314,
+          "palmDepth": 0.034556027350763185,
+          "palmBreadthRatio": 1.3849633778543733,
+          "palmFrontSamples": 3,
+          "palmSideSamples": 0,
+          "digitWidth": [
+            1.215466712204878,
+            1.2404951063951875,
+            1.1106421162276932,
+            1.1310360491210114,
+            1.2229535339328041
+          ],
+          "digitDepth": [
+            1.32,
+            1.32,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "profileSource": "segment",
+          "lengthSamples": 109,
+          "breadthSamples": [
+            8,
+            17,
+            20,
+            5,
+            37
+          ],
+          "depthSamples": [
+            10,
+            4,
+            1,
+            3,
+            1
+          ],
+          "lengths": [
+            [
+              0.052516039372341394,
+              0.05119867945607336,
+              0.03789576373412135
+            ],
+            [
+              0.05002586004787055,
+              0.03397168515229014,
+              0.04504535209871785
+            ],
+            [
+              0.056139257815626786,
+              0.04438506080063405,
+              0.04060773073135174
+            ],
+            [
+              0.050990342014290195,
+              0.039236284677172675,
+              0.036123832422781034
+            ],
+            [
+              0.039118470878141,
+              0.030793931682280153,
+              0.02973017673682926
+            ]
+          ]
+        },
+        {
+          "width": 0.08928728368405,
+          "palmLength": 0.14302138647733947,
+          "palmDepth": 0.035714913473620005,
+          "palmBreadthRatio": null,
+          "palmFrontSamples": 0,
+          "palmSideSamples": 0,
+          "digitWidth": [
+            1.2957980884160751,
+            1.2864257677210251,
+            1.2273880624530482,
+            1.32,
+            1.32
+          ],
+          "digitDepth": [
+            0.9741871100453412,
+            1.0,
+            1.0,
+            1.0910994704124972,
+            1.1958808906170741
+          ],
+          "profileSource": "segment",
+          "lengthSamples": 107,
+          "breadthSamples": [
+            17,
+            13,
+            4,
+            12,
+            7
+          ],
+          "depthSamples": [
+            4,
+            1,
+            0,
+            6,
+            5
+          ],
+          "lengths": [
+            [
+              0.055389598015000575,
+              0.04944691192465598,
+              0.03712585876635752
+            ],
+            [
+              0.055164684412443585,
+              0.035312843910470355,
+              0.03707610474563325
+            ],
+            [
+              0.05846772344446049,
+              0.04287886519770746,
+              0.038536006447840235
+            ],
+            [
+              0.05173386986384574,
+              0.03766460276209709,
+              0.034544637557455946
+            ],
+            [
+              0.03847688823976098,
+              0.0323481907506177,
+              0.026174648686095262
+            ]
+          ]
+        }
+      ],
+      "hand_profile_sha256": "9113514f2102b3e000d64ffd30d486fb1d88d7755ddc8a17c7f0dab2e468aff6",
+      "front_contour_holdout": {
+        "frame_indices": [
+          98,
+          103,
+          106
+        ],
+        "observed_ratios": [
+          1.385,
+          1.36,
+          1.37
+        ],
+        "fitted_ratio": 1.3849633778543733,
+        "mean_abs_error_ratio": 0.013321125951457699
+      },
+      "derived_timeline_cold_ms": 84.2,
+      "hand_surface_manifest_sha256": "1466c1af02ab2a100fa44f6801e9e99c86785164d33659d5fe5740e8f65cad52",
+      "contact_estimates_by_phase": {
+        "onset": 2,
+        "hold": 2,
+        "release": 2
+      }
+    },
+    {
+      "package": "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal--4f68a19228698be4",
+      "video": "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal-24102021_49.mp4",
+      "points_sha256": "948b23c2002158ebdcebb6b8ff8604ed1d97c1dad95775e1213436f9acc5da80",
+      "source_sha256": "17c22843ec0b2d9630b8086ff013260d285aed5328407905ddc043a6cd424ad7",
+      "frames": 98,
+      "segments": 1,
+      "sides_left_right": [
+        {
+          "tip_xy_px_median_p95": [
+            1.253,
+            7.2146
+          ],
+          "supported_tips": 490,
+          "joint_error_deg_median_p95": [
+            4.4514,
+            10.5684
+          ],
+          "max_fixed_length_range": 7.632783294297951e-17,
+          "inferred_landmarks": 0
+        },
+        {
+          "tip_xy_px_median_p95": [
+            2.4889,
+            10.4579
+          ],
+          "supported_tips": 490,
+          "joint_error_deg_median_p95": [
+            3.395,
+            7.555
+          ],
+          "max_fixed_length_range": 6.245004513516506e-17,
+          "inferred_landmarks": 0
+        }
+      ],
+      "bilateral_reassignment_frames": [],
+      "derived_timeline_cold_ms": 73.3,
+      "hand_surface_manifest_sha256": null,
+      "contact_estimates_by_phase": {
+        "onset": 4,
+        "hold": 1,
+        "release": 4
+      }
+    },
+    {
+      "package": "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal--7f90660e130f1b2b",
+      "video": "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal-05092021_120.mp4",
+      "points_sha256": "bcb7289cfa0cd110a8b79c38081162b975ecfdb0f7c13e459cb43bd40a39678b",
+      "source_sha256": "5e8220ef8b17facc7e8b77a0d376c7f5c68a58108de572d1a17bde817fe7a721",
+      "frames": 78,
+      "segments": 1,
+      "sides_left_right": [
+        {
+          "tip_xy_px_median_p95": [
+            6.2114,
+            15.2828
+          ],
+          "supported_tips": 390,
+          "joint_error_deg_median_p95": [
+            3.7578,
+            5.721
+          ],
+          "max_fixed_length_range": 6.938893903907228e-17,
+          "inferred_landmarks": 0
+        },
+        {
+          "tip_xy_px_median_p95": [
+            3.7914,
+            14.1119
+          ],
+          "supported_tips": 385,
+          "joint_error_deg_median_p95": [
+            3.8636,
+            8.674
+          ],
+          "max_fixed_length_range": 1.0408340855860843e-16,
+          "inferred_landmarks": 21
+        }
+      ],
+      "bilateral_reassignment_frames": [],
+      "derived_timeline_cold_ms": 56.2,
+      "hand_surface_manifest_sha256": "634f48ae298d08fab8bf562ea3d00ca7d7908f8c40f784d508c69606c7e11cb2",
+      "contact_estimates_by_phase": {
+        "onset": 6,
+        "hold": 4,
+        "release": 6
+      }
+    },
+    {
+      "package": "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal--d5f779523fee1abd",
+      "video": "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal-29082021_93.mp4",
+      "points_sha256": "30d4e9bbab6a5c8d8004cf672d5dc7a0b128d98c89e262101505efe7cb608584",
+      "source_sha256": "62d0e9b21417eed455acc527baed3e4b4644def86b3bef58c64562a159bf1d3d",
+      "frames": 86,
+      "segments": 1,
+      "sides_left_right": [
+        {
+          "tip_xy_px_median_p95": [
+            7.4768,
+            18.2615
+          ],
+          "supported_tips": 430,
+          "joint_error_deg_median_p95": [
+            3.8714,
+            8.7617
+          ],
+          "max_fixed_length_range": 1.1102230246251565e-16,
+          "inferred_landmarks": 0
+        },
+        {
+          "tip_xy_px_median_p95": [
+            3.2747,
+            14.1715
+          ],
+          "supported_tips": 430,
+          "joint_error_deg_median_p95": [
+            4.358,
+            9.754
+          ],
+          "max_fixed_length_range": 1.3877787807814457e-16,
+          "inferred_landmarks": 0
+        }
+      ],
+      "bilateral_reassignment_frames": [],
+      "derived_timeline_cold_ms": 71.0,
+      "hand_surface_manifest_sha256": null,
+      "contact_estimates_by_phase": {
+        "onset": 11,
+        "hold": 32,
+        "release": 11
+      }
+    },
+    {
+      "package": "noticias-en-lengua-de-senas-argentina-lsa-resumen-semanal--d7be51ebef954de1",
+      "video": "noticias-en-lengua-de-senas-argentina-lsa-resumen-semanal-19122021_54.mp4",
+      "points_sha256": "ac2912d32167566783f01c9fd84ec2fda52eecfa5fc0a97f50289349702c939d",
+      "source_sha256": "5cc39a8b580d4c920c6f92477123a759a1f399e3fc1a2818b37e7ac70e2c0ec3",
+      "frames": 77,
+      "segments": 1,
+      "sides_left_right": [
+        {
+          "tip_xy_px_median_p95": [
+            10.2568,
+            28.4543
+          ],
+          "supported_tips": 385,
+          "joint_error_deg_median_p95": [
+            3.8766,
+            9.5183
+          ],
+          "max_fixed_length_range": 7.632783294297951e-17,
+          "inferred_landmarks": 0
+        },
+        {
+          "tip_xy_px_median_p95": [
+            2.8687,
+            13.4662
+          ],
+          "supported_tips": 380,
+          "joint_error_deg_median_p95": [
+            4.3001,
+            12.8155
+          ],
+          "max_fixed_length_range": 1.3877787807814457e-16,
+          "inferred_landmarks": 21
+        }
+      ],
+      "bilateral_reassignment_frames": [],
+      "derived_timeline_cold_ms": 69.7,
+      "hand_surface_manifest_sha256": null,
+      "contact_estimates_by_phase": {
+        "onset": 7,
+        "hold": 1,
+        "release": 7
+      }
+    },
+    {
+      "package": "noticias-en-lengua-de-senas-argentina-resumen-semanal-0301-37ee26a932e2a984",
+      "video": "noticias-en-lengua-de-senas-argentina-resumen-semanal-03012021_141.mp4",
+      "points_sha256": "2d6707d576c991f4076b67e839ce131d69dfaed4b69e9e6eb1c6326eef375f08",
+      "source_sha256": "1e63f1e5ea91ab064f823c798457efdfc27034e72c9747634de27edd8536838f",
+      "frames": 55,
+      "segments": 1,
+      "sides_left_right": [
+        {
+          "tip_xy_px_median_p95": [
+            3.3452,
+            13.4749
+          ],
+          "supported_tips": 270,
+          "joint_error_deg_median_p95": [
+            3.7399,
+            7.876
+          ],
+          "max_fixed_length_range": 6.591949208711867e-17,
+          "inferred_landmarks": 0
+        },
+        {
+          "tip_xy_px_median_p95": [
+            3.1762,
+            9.9041
+          ],
+          "supported_tips": 275,
+          "joint_error_deg_median_p95": [
+            3.6228,
+            7.6787
+          ],
+          "max_fixed_length_range": 7.632783294297951e-17,
+          "inferred_landmarks": 0
+        }
+      ],
+      "bilateral_reassignment_frames": [],
+      "derived_timeline_cold_ms": 57.7,
+      "hand_surface_manifest_sha256": null,
+      "contact_estimates_by_phase": {
+        "onset": 28,
+        "hold": 39,
+        "release": 28
+      }
+    },
+    {
+      "package": "noticias-en-lengua-de-senas-argentina-resumen-semanal-0703-1c554a99d97c2b04",
+      "video": "noticias-en-lengua-de-senas-argentina-resumen-semanal-07032021_293.mp4",
+      "points_sha256": "8f3e76da47fc42f7fd3d638a05414a5cf109d9afd14c82ee008feb124207063e",
+      "source_sha256": "be1ea0a856e5661454f54bbc32fd265bf816236f23834653488ef7c380ae1c5a",
+      "frames": 86,
+      "segments": 1,
+      "sides_left_right": [
+        {
+          "tip_xy_px_median_p95": [
+            3.1371,
+            11.9761
+          ],
+          "supported_tips": 95,
+          "joint_error_deg_median_p95": [
+            3.6092,
+            9.6673
+          ],
+          "max_fixed_length_range": 9.020562075079397e-17,
+          "inferred_landmarks": 84
+        },
+        {
+          "tip_xy_px_median_p95": [
+            4.4448,
+            20.4492
+          ],
+          "supported_tips": 340,
+          "joint_error_deg_median_p95": [
+            3.7535,
+            7.8487
+          ],
+          "max_fixed_length_range": 6.245004513516506e-17,
+          "inferred_landmarks": 189
+        }
+      ],
+      "bilateral_reassignment_frames": [],
+      "derived_timeline_cold_ms": 71.3,
+      "hand_surface_manifest_sha256": null,
+      "contact_estimates_by_phase": {
+        "onset": 8,
+        "hold": 5,
+        "release": 8
+      }
+    },
+    {
+      "package": "noticias-en-lengua-de-senas-argentina-resumen-semanal-1001-0826cc6b56a1397e",
+      "video": "noticias-en-lengua-de-senas-argentina-resumen-semanal-10012021_72.mp4",
+      "points_sha256": "671db389da09294af4c2d37f8160e07db98fffd147b0e5e77c10ef944934facd",
+      "source_sha256": "36eec0107fa0fed41262b376a91a289264c8da40ce285ec71fb41b0f2e761239",
+      "frames": 95,
+      "segments": 1,
+      "sides_left_right": [
+        {
+          "tip_xy_px_median_p95": [
+            4.605,
+            11.6464
+          ],
+          "supported_tips": 475,
+          "joint_error_deg_median_p95": [
+            4.4895,
+            14.4015
+          ],
+          "max_fixed_length_range": 1.0755285551056204e-16,
+          "inferred_landmarks": 0
+        },
+        {
+          "tip_xy_px_median_p95": [
+            2.624,
+            13.5534
+          ],
+          "supported_tips": 470,
+          "joint_error_deg_median_p95": [
+            3.6596,
+            8.0108
+          ],
+          "max_fixed_length_range": 8.326672684688674e-17,
+          "inferred_landmarks": 0
+        }
+      ],
+      "bilateral_reassignment_frames": [],
+      "derived_timeline_cold_ms": 67.2,
+      "hand_surface_manifest_sha256": null,
+      "contact_estimates_by_phase": {
+        "onset": 0,
+        "hold": 0,
+        "release": 0
+      }
+    },
+    {
+      "package": "noticias-en-lengua-de-senas-argentina-resumen-semanal-1312-0c4bd8b6e9e48b86",
+      "video": "noticias-en-lengua-de-senas-argentina-resumen-semanal-13122020_228.mp4",
+      "points_sha256": "338c995f0fc20f328de686b9e5b22db73cb907d025d17fade70eef2e44dcda64",
+      "source_sha256": "23adb46ffeb985493863bdf7bbec5ba80468e8ad2ddc839c5500fc6c612377c0",
+      "frames": 57,
+      "segments": 1,
+      "sides_left_right": [
+        {
+          "tip_xy_px_median_p95": [
+            12.903,
+            58.7038
+          ],
+          "supported_tips": 254,
+          "joint_error_deg_median_p95": [
+            4.0512,
+            9.0584
+          ],
+          "max_fixed_length_range": 1.1102230246251565e-16,
+          "inferred_landmarks": 21
+        },
+        {
+          "tip_xy_px_median_p95": [
+            9.6694,
+            50.0404
+          ],
+          "supported_tips": 281,
+          "joint_error_deg_median_p95": [
+            4.0785,
+            8.9152
+          ],
+          "max_fixed_length_range": 1.5265566588595902e-16,
+          "inferred_landmarks": 0
+        }
+      ],
+      "bilateral_reassignment_frames": [],
+      "derived_timeline_cold_ms": 58.0,
+      "hand_surface_manifest_sha256": null,
+      "contact_estimates_by_phase": {
+        "onset": 3,
+        "hold": 1,
+        "release": 3
+      }
+    },
+    {
+      "package": "noticias-en-lengua-de-senas-argentina-resumen-semanal-1402-c12fe2219e9cf244",
+      "video": "noticias-en-lengua-de-senas-argentina-resumen-semanal-14022021_148.mp4",
+      "points_sha256": "ac1e67b4ed206b96c59e8ca699bb22fb3ae74286d067f8c432ce3842ace482f6",
+      "source_sha256": "2cb3a2d0ff52986bfa9214fd51617596a5bd5ef3c9d6f15ba89263f0c18368bd",
+      "frames": 59,
+      "segments": 1,
+      "sides_left_right": [
+        {
+          "tip_xy_px_median_p95": [
+            2.1315,
+            11.1359
+          ],
+          "supported_tips": 285,
+          "joint_error_deg_median_p95": [
+            3.8401,
+            7.9042
+          ],
+          "max_fixed_length_range": 1.1796119636642288e-16,
+          "inferred_landmarks": 0
+        },
+        {
+          "tip_xy_px_median_p95": [
+            3.8917,
+            21.3354
+          ],
+          "supported_tips": 260,
+          "joint_error_deg_median_p95": [
+            3.8776,
+            10.5289
+          ],
+          "max_fixed_length_range": 8.673617379884035e-17,
+          "inferred_landmarks": 21
+        }
+      ],
+      "bilateral_reassignment_frames": [],
+      "derived_timeline_cold_ms": 59.0,
+      "hand_surface_manifest_sha256": null,
+      "contact_estimates_by_phase": {
+        "onset": 8,
+        "hold": 0,
+        "release": 7
+      }
+    },
+    {
+      "package": "noticias-en-lengua-de-senas-argentina-resumen-semanal-1403-1f90249204ce036c",
+      "video": "noticias-en-lengua-de-senas-argentina-resumen-semanal-14032021_81.mp4",
+      "points_sha256": "ac3476e744dce51c7f76e9f5d180c410def198dba367ae9494c92a322e3280be",
+      "source_sha256": "50f99e641a5a3e1faac8e7a90ab72e75602aecd49ad9b815563da8f6717c9738",
+      "frames": 60,
+      "segments": 2,
+      "sides_left_right": [
+        {
+          "tip_xy_px_median_p95": [
+            1.423,
+            8.0701
+          ],
+          "supported_tips": 265,
+          "joint_error_deg_median_p95": [
+            3.7656,
+            8.8075
+          ],
+          "max_fixed_length_range": 8.326672684688674e-17,
+          "inferred_landmarks": 0
+        },
+        {
+          "tip_xy_px_median_p95": [
+            6.6467,
+            32.0431
+          ],
+          "supported_tips": 180,
+          "joint_error_deg_median_p95": [
+            4.4807,
+            14.4763
+          ],
+          "max_fixed_length_range": 6.245004513516506e-17,
+          "inferred_landmarks": 0
+        }
+      ],
+      "bilateral_reassignment_frames": [],
+      "derived_timeline_cold_ms": 62.8,
+      "hand_surface_manifest_sha256": null,
+      "contact_estimates_by_phase": {
+        "onset": 10,
+        "hold": 2,
+        "release": 10
+      }
+    },
+    {
+      "package": "noticias-en-lengua-de-senas-argentina-resumen-semanal-1701-f2eaf85c07ff3e29",
+      "video": "noticias-en-lengua-de-senas-argentina-resumen-semanal-17012021_272.mp4",
+      "points_sha256": "648221b54c23cc6d4a3c22210af30c6fbe47a4b496499409206636dfa8e8e423",
+      "source_sha256": "09c1290ad16014e80c7014c91b1a556c47bc1b6c73bf2b73b60b6345d1528d03",
+      "frames": 83,
+      "segments": 1,
+      "sides_left_right": [
+        {
+          "tip_xy_px_median_p95": [
+            4.587,
+            14.9628
+          ],
+          "supported_tips": 415,
+          "joint_error_deg_median_p95": [
+            3.5667,
+            8.1025
+          ],
+          "max_fixed_length_range": 4.85722573273506e-17,
+          "inferred_landmarks": 0
+        },
+        {
+          "tip_xy_px_median_p95": [
+            4.6356,
+            20.0824
+          ],
+          "supported_tips": 415,
+          "joint_error_deg_median_p95": [
+            3.3964,
+            7.8815
+          ],
+          "max_fixed_length_range": 8.326672684688674e-17,
+          "inferred_landmarks": 0
+        }
+      ],
+      "bilateral_reassignment_frames": [],
+      "derived_timeline_cold_ms": 69.0,
+      "hand_surface_manifest_sha256": null,
+      "contact_estimates_by_phase": {
+        "onset": 7,
+        "hold": 1,
+        "release": 7
+      }
+    },
+    {
+      "package": "noticias-en-lengua-de-senas-argentina-resumen-semanal-2103-6b93894ab64b996e",
+      "video": "noticias-en-lengua-de-senas-argentina-resumen-semanal-21032021_76.mp4",
+      "points_sha256": "65124b150e31eb4f9e1ed29224272747cccd100da62422ee8ef55a47ca0d14c9",
+      "source_sha256": "bfba4fe2d70ae8711cb5cc564d2082de9770f4ff0521e89bf64f2c37dcbef159",
+      "frames": 59,
+      "segments": 1,
+      "sides_left_right": [
+        {
+          "tip_xy_px_median_p95": [
+            5.7025,
+            26.1601
+          ],
+          "supported_tips": 181,
+          "joint_error_deg_median_p95": [
+            3.8699,
+            11.0239
+          ],
+          "max_fixed_length_range": 9.71445146547012e-17,
+          "inferred_landmarks": 0
+        },
+        {
+          "tip_xy_px_median_p95": [
+            7.1428,
+            26.9588
+          ],
+          "supported_tips": 275,
+          "joint_error_deg_median_p95": [
+            3.768,
+            8.4704
+          ],
+          "max_fixed_length_range": 9.020562075079397e-17,
+          "inferred_landmarks": 0
+        }
+      ],
+      "bilateral_reassignment_frames": [],
+      "derived_timeline_cold_ms": 56.3,
+      "hand_surface_manifest_sha256": null,
+      "contact_estimates_by_phase": {
+        "onset": 1,
+        "hold": 1,
+        "release": 1
+      }
+    },
+    {
+      "package": "que-son-los-ecoladrillos-y-las-botellas-de-amor-episodio-7-67cea5b90ea02895",
+      "video": "que-son-los-ecoladrillos-y-las-botellas-de-amor-episodio-7-en-lengua-de-senas-argentina-lsa_107.mp4",
+      "points_sha256": "2608682ecd2d0e801909995b9a7fb4d66c511d2be260f3702153a2236e6c879e",
+      "source_sha256": "8f5d3176f9b2a00fedc2423823598d3b38638b23751c509f3d640bce71a30a9a",
+      "frames": 84,
+      "segments": 1,
+      "sides_left_right": [
+        {
+          "tip_xy_px_median_p95": [
+            11.8306,
+            44.3648
+          ],
+          "supported_tips": 385,
+          "joint_error_deg_median_p95": [
+            4.485,
+            12.8972
+          ],
+          "max_fixed_length_range": 8.326672684688674e-17,
+          "inferred_landmarks": 63
+        },
+        {
+          "tip_xy_px_median_p95": [
+            5.8243,
+            21.8459
+          ],
+          "supported_tips": 385,
+          "joint_error_deg_median_p95": [
+            3.7841,
+            9.0822
+          ],
+          "max_fixed_length_range": 6.938893903907228e-17,
+          "inferred_landmarks": 84
+        }
+      ],
+      "bilateral_reassignment_frames": [],
+      "derived_timeline_cold_ms": 69.7,
+      "hand_surface_manifest_sha256": "b378f94bbe1705a6ee4eca9d583565b49907eb4d15a2c6253d0399f5d9333cdb",
+      "contact_estimates_by_phase": {
+        "onset": 12,
+        "hold": 6,
+        "release": 12
+      }
+    }
+  ],
+  "total_frames": 1088,
+  "all_packages_and_sources_verified": true,
+  "module_sha256": {
+    "visualization_tools\\lsa_tensor_studio\\hand_motion.py": "5cc05dfdcca6fabd51aedb9c23344538a56f10e405ac69d8521237fd96883dcd",
+    "visualization_tools\\lsa_tensor_studio\\web\\hand-kinematics.js": "3bfc84c54ffdd10fc3f5613f0bce3ecd73bbecbe02161e03756a647268f3276c",
+    "visualization_tools\\lsa_tensor_studio\\web\\avatar-motion.js": "ba6976ba6a7fdeb4d69ab7ca2da3f70409e2291df62d1dbdb20d688fd9860896"
+  },
+  "long_synthetic_take": {
+    "frames": 9000,
+    "fps": 30,
+    "first_timeline_s": 2.23,
+    "process_baseline_MiB": 36.38,
+    "process_peak_MiB": 75.48,
+    "process_after_fit_MiB": 50.2,
+    "method": "Windows GetProcessMemoryInfo in a fresh Python process; synthetic two-hand take generated as needed in 256-frame raw chunks. Includes generation and projection; excludes video decoding."
+  }
+}

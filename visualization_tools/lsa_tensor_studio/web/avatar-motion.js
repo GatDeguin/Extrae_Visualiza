@@ -1,0 +1,184 @@
+import {interpolateHandMotion} from './hand-kinematics.js';
+
+const MAX_GAP_US = 250_000;
+const BLOCK_SIZE = 12;
+const RIGHT_HAND = 532;
+const LEFT_HAND = 511;
+
+function sameRect(left, right) {
+  return left === right || Array.isArray(left) && Array.isArray(right)
+    && left.length === right.length && left.every((value, i) => value === right[i]);
+}
+
+export function canInterpolate(from, to) {
+  if (!from?.time_valid || !to?.time_valid || !Number.isInteger(from.segment_id) || from.segment_id < 0
+    || to.segment_id !== from.segment_id || !Number.isInteger(from.frame_index) || to.frame_index !== from.frame_index + 1
+    || !Number.isSafeInteger(from.timestamp_us) || !Number.isSafeInteger(to.timestamp_us)) return false;
+  const elapsed = to.timestamp_us - from.timestamp_us;
+  return elapsed > 0 && elapsed <= MAX_GAP_US
+    && from.width === to.width && from.height === to.height
+    && from.sample_aspect_num === to.sample_aspect_num && from.sample_aspect_den === to.sample_aspect_den
+    && sameRect(from.roi, to.roi);
+}
+
+function blend(a, b, fraction) {
+  return Number.isFinite(a) && Number.isFinite(b) ? a + (b - a) * fraction : null;
+}
+
+function blendVector(a, b, fraction, size) {
+  if (!Array.isArray(a) || !Array.isArray(b)) return null;
+  return Array.from({ length: size }, (_, component) => blend(a[component], b[component], fraction));
+}
+
+export function interpolateFrame(from, to, fraction) {
+  if (!Number.isFinite(fraction) || fraction <= 0 || !canInterpolate(from, to)
+    || !Array.isArray(from.xy) || !Array.isArray(to.xy)) return from;
+  if (fraction >= 1) return to;
+  const xy = from.xy.map((point, i) => {
+    if (from.usable?.[i] === false || to.usable?.[i] === false) return null;
+    const value = blendVector(point, to.xy[i], fraction, 2);
+    return value?.every(Number.isFinite) ? value : null;
+  });
+  const usable = xy.map(point => point !== null);
+  const vectorAt = (a, b, i) => usable[i] ? blendVector(a, b, fraction, 3) : null;
+  const native_xyz = from.native_xyz?.map((point, i) => vectorAt(point, to.native_xyz?.[i], i));
+  const world = from.world && to.world ? {
+    pose: from.world.pose?.map((point, i) => vectorAt(point, to.world.pose?.[i], i)),
+    hands: from.world.hands?.map((hand, side) => hand?.map((point, i) => {
+      const base = side === 0 ? LEFT_HAND : RIGHT_HAND;
+      return vectorAt(point, to.world.hands?.[side]?.[i], base + i);
+    })),
+  } : undefined;
+  const hand_motion = interpolateHandMotion(from.hand_motion, to.hand_motion, fraction);
+  const hand_surface = from.hand_surface && to.hand_surface
+    ? from.hand_surface.map((hand, s) => hand.map((measure, d) => {
+      const next = to.hand_surface[s]?.[d];
+      if (!measure || !next) return null;
+      const blended = blendVector(measure, next, fraction, 5);
+      // A missing optical observation at either endpoint cannot acquire confidence by blending.
+      blended[2] = Math.min(measure[2], next[2]);
+      blended[4] = Math.min(measure[4], next[4]);
+      return blended;
+    })) : undefined;
+  return { ...from, xy, usable, native_xyz, world, hand_motion, hand_surface,
+    timestamp_us: Math.round(blend(from.timestamp_us, to.timestamp_us, fraction)), interpolated: true };
+}
+
+// A padded JSON header carries the original clocks and projection. The body contains
+// native XYZ, optional world XYZ and optional relation distances, in that order per frame.
+export function decodeAvatarBlock(buffer) {
+  const headerSize = new DataView(buffer).getUint32(0, true);
+  const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, headerSize)));
+  if (header.version !== 1) throw new Error('Versión de reproducción desconocida.');
+  const values = new Float32Array(buffer, 4 + headerSize);
+  let offset = 0;
+  function vector() {
+    const x = values[offset++], y = values[offset++], z = values[offset++];
+    return [Number.isFinite(x) ? x : null, Number.isFinite(y) ? y : null, Number.isFinite(z) ? z : null];
+  }
+  const frames = header.frames.map(meta => {
+    const native_xyz = Array.from({length: 553}, vector);
+    const xy = native_xyz.map(([x, y]) => x === null || y === null ? null : [x, y]);
+    const world = meta.world ? {
+      pose: Array.from({length: 33}, vector),
+      hands: [Array.from({length: 21}, vector), Array.from({length: 21}, vector)],
+    } : undefined;
+    const relations = [];
+    for (const [source, target] of header.edges) {
+      const value = values[offset++];
+      if (Number.isFinite(value)) relations.push({source, target, value});
+    }
+    return {...meta, playbackOnly: true, xy, native_xyz, world, relations, usable: xy.map(Boolean)};
+  });
+  if (offset !== values.length) throw new Error('El bloque de reproducción está incompleto.');
+  return frames;
+}
+
+export function playAvatar({ frame, length, speed, readFrames, frameDuration, draw, commit, finish,
+  minInterpolationInterval = 0,
+  schedule = requestAnimationFrame, cancel = cancelAnimationFrame }) {
+  const controller = new AbortController();
+  const buffer = new Map();
+  let current = frame;
+  let started = null;
+  let requestId;
+  let loading = false;
+  let nextToRead = current.index + 1;
+  let lastDraw = -Infinity;
+
+  function stop() {
+    controller.abort();
+    if (requestId !== undefined) cancel(requestId);
+    buffer.clear();
+  }
+
+  async function advanceBuffer() {
+    if (loading || nextToRead >= length || buffer.size > BLOCK_SIZE / 2) return;
+    loading = true;
+    const start = nextToRead;
+    const end = Math.min(length, start + BLOCK_SIZE);
+    try {
+      const batch = await readFrames(start, end, controller.signal);
+      if (controller.signal.aborted) return;
+      if (batch.length !== end - start || batch.some((value, i) => value?.index !== start + i)) {
+        throw new Error('Los cuadros del avatar no coinciden con el bloque solicitado.');
+      }
+      for (const value of batch) buffer.set(value.index, value);
+      nextToRead = end;
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        stop();
+        finish(error);
+      }
+    } finally {
+      loading = false;
+    }
+  }
+
+  function tick(now) {
+    if (controller.signal.aborted) return;
+    let advanced = false;
+    let next = buffer.get(current.index + 1);
+    while (next) {
+      started ??= now;
+      const elapsed = next.timestamp_us - current.timestamp_us;
+      const interval = current.time_valid && next.time_valid && Number.isFinite(elapsed) && elapsed > 0
+        ? elapsed / 1000 : frameDuration(current.index);
+      const displayInterval = interval / speed;
+      const deadline = started + displayInterval;
+      if (now < deadline) {
+        if (!advanced && now > started && displayInterval >= minInterpolationInterval
+          && now - lastDraw >= minInterpolationInterval / 2) {
+          const blended = interpolateFrame(current, next, (now - started) / displayInterval);
+          if (blended !== current) {
+            draw(blended);
+            lastDraw = now;
+          }
+        }
+        break;
+      }
+      started = deadline;
+      current = next;
+      buffer.delete(current.index);
+      next = buffer.get(current.index + 1);
+      advanced = true;
+    }
+    if (advanced) {
+      commit(current);
+      lastDraw = now;
+      if (controller.signal.aborted) return;
+      if (current.index >= length - 1) {
+        stop();
+        finish();
+        return;
+      }
+      advanceBuffer();
+    }
+    if (!next) started = null; // Hold the last observation through a network stall.
+    requestId = schedule(tick);
+  }
+
+  advanceBuffer();
+  requestId = schedule(tick);
+  return stop;
+}

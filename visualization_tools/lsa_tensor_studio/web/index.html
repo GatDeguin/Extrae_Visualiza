@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Estudio LSA · Visor de puntos y tensores</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/model3d.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#viewer">Ir al visor</a>
+  <header class="masthead">
+    <div class="brand" aria-label="Estudio LSA">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span>Estudio <strong>LSA</strong></span>
+    </div>
+    <span id="connection" class="status-pill" role="status">Conectando al motor local</span>
+  </header>
+
+  <main class="workspace">
+    <aside class="sidebar" aria-label="Fuentes y paquetes">
+      <section class="panel source-panel" aria-labelledby="source-title">
+        <h2 id="source-title">Fuente</h2>
+        <div class="segmented" aria-label="Tipo de fuente">
+          <button type="button" data-mode="video" aria-pressed="true">Video</button>
+          <button type="button" data-mode="camera" aria-pressed="false">Webcam</button>
+          <button type="button" data-mode="batch" aria-pressed="false">Lote</button>
+        </div>
+        <form id="source-form">
+          <div id="video-fields" class="field-group">
+            <label for="video-path">Ruta local del video</label>
+            <input id="video-path" type="text" spellcheck="false" placeholder="D:\Videos\seña.mp4" autocomplete="off">
+            <label class="file-label" for="video-input">Elegir un video</label>
+            <input id="video-input" type="file" accept=".mp4,.mov,.mkv,.avi,.webm,.m4v">
+          </div>
+          <div id="camera-fields" class="field-group" hidden>
+            <label for="camera-index">Índice de cámara</label>
+            <input id="camera-index" type="number" min="0" max="32" step="1" value="0">
+            <p class="hint">El video de cámara se mantiene en memoria.</p>
+          </div>
+          <div id="batch-fields" class="field-group" hidden>
+            <label for="batch-paths">Rutas locales</label>
+            <textarea id="batch-paths" rows="3" spellcheck="false" placeholder="Una ruta por línea"></textarea>
+            <label class="file-label" for="batch-input">Elegir videos</label>
+            <input id="batch-input" type="file" multiple accept=".mp4,.mov,.mkv,.avi,.webm,.m4v">
+            <label for="batch-manifest">Manifiesto de lote <span class="optional">opcional</span></label>
+            <input id="batch-manifest" type="text" spellcheck="false" placeholder="D:\Videos\lote.json" autocomplete="off">
+          </div>
+          <details id="roi-fields">
+            <summary>Recorte y referencia</summary>
+            <label for="roi">Recorte en píxeles</label>
+            <input id="roi" type="text" autocomplete="off" placeholder="izq., arriba, der., abajo" aria-describedby="roi-help">
+            <p id="roi-help" class="hint">Cuatro números separados por comas, sobre el cuadro original.</p>
+            <div id="reference-fields">
+              <label for="track-receipt">Recibo de pista <span class="optional">opcional</span></label>
+              <input id="track-receipt" type="text" spellcheck="false" autocomplete="off">
+              <label for="subtitle">Subtítulo del turno <span class="optional">opcional</span></label>
+              <textarea id="subtitle" rows="2"></textarea>
+            </div>
+          </details>
+          <details>
+            <summary>Opciones de extracción</summary>
+            <label for="profile">Perfil MediaPipe</label>
+            <select id="profile">
+              <option value="tasks">Holistic Tasks</option>
+              <option value="legacy">Holistic refinado</option>
+            </select>
+            <label class="check" for="points-only"><input id="points-only" type="checkbox"> Guardar sólo puntos</label>
+          </details>
+          <div class="actions">
+            <button id="start" type="submit" class="primary">Extraer puntos</button>
+            <button id="stop" type="button" hidden>Detener</button>
+          </div>
+          <p id="form-message" class="form-message" role="alert" hidden></p>
+        </form>
+        <div id="job-panel" class="job-section" hidden>
+          <div class="job-header">
+            <p id="job-message" role="status"></p>
+            <span id="job-count" class="num"></span>
+          </div>
+          <progress id="job-progress" aria-label="Progreso"></progress>
+          <button id="follow-job" type="button" hidden>Ver en vivo</button>
+          <ul id="job-results" class="result-list" aria-label="Resultados de la extracción"></ul>
+          <button id="retry" type="button" hidden>Reanudar o reintentar</button>
+        </div>
+      </section>
+
+      <section class="panel archive-panel" aria-labelledby="archive-title">
+        <div class="section-head">
+          <h2 id="archive-title">Paquetes</h2>
+          <button id="reload" type="button" class="icon-button" aria-label="Actualizar paquetes" title="Actualizar paquetes">↻</button>
+        </div>
+        <p id="package-empty" class="hint">Los puntos y tensores guardados aparecerán acá.</p>
+        <ul id="packages" class="package-list"></ul>
+        <details id="legacy-fields">
+          <summary>Importar H553 + KP79</summary>
+          <form id="legacy-form">
+            <label for="h553-path">Ruta del NPZ H553</label>
+            <input id="h553-path" type="text" required spellcheck="false" autocomplete="off">
+            <label for="kp79-path">Ruta del NPZ KP79</label>
+            <input id="kp79-path" type="text" required spellcheck="false" autocomplete="off">
+            <label for="legacy-receipt">Recibo de las dos huellas</label>
+            <input id="legacy-receipt" type="text" required spellcheck="false" autocomplete="off">
+            <label for="legacy-video">Video de referencia <span class="optional">opcional</span></label>
+            <input id="legacy-video" type="text" spellcheck="false" autocomplete="off">
+            <button type="submit">Importar puntos</button>
+          </form>
+        </details>
+      </section>
+    </aside>
+
+    <article id="viewer" class="viewer" tabindex="-1" aria-labelledby="viewer-title">
+      <header class="viewer-header">
+        <div class="viewer-heading">
+          <h1 id="viewer-title">Visor de puntos</h1>
+          <p id="view-name">Elegí una fuente o abrí un paquete guardado.</p>
+        </div>
+        <div id="frame-meta" class="frame-meta" hidden>
+          <span id="view-size" class="num"></span>
+          <span id="view-segment" class="num"></span>
+        </div>
+      </header>
+
+      <section class="panel player" aria-label="Visor sincronizado">
+        <div class="view-tabs" role="tablist" aria-label="Vistas del cuadro">
+          <button id="tab-video" data-view="video" role="tab" type="button" aria-selected="true" aria-controls="pane-video">Video y puntos</button>
+          <button id="tab-model" data-view="model" role="tab" type="button" aria-selected="false" aria-controls="pane-model" tabindex="-1">Avatar 3D</button>
+          <button id="tab-tensor" data-view="tensor" role="tab" type="button" aria-selected="false" aria-controls="pane-tensor" tabindex="-1">Tensores</button>
+        </div>
+        <div id="pane-video" role="tabpanel" aria-labelledby="tab-video">
+          <div id="stage" class="stage">
+            <canvas id="picture" tabindex="0" aria-label="Imagen y puntos. Usá las flechas para cambiar el cuadro o seleccioná un punto con el puntero." hidden></canvas>
+            <div id="stage-message" class="stage-message">
+              <div class="stage-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+              <p id="stage-label">Todavía no hay un cuadro para inspeccionar</p>
+            </div>
+          </div>
+        </div>
+        <div id="pane-model" role="tabpanel" aria-labelledby="tab-model" hidden>
+          <div id="model3d-mount"></div>
+          <p id="model3d-message" class="view-message" role="status">Abrí un paquete o iniciá una captura para animar el avatar.</p>
+        </div>
+        <div id="pane-tensor" class="tensor-pane" role="tabpanel" aria-labelledby="tab-tensor" hidden>
+          <div class="tensor-mode" aria-label="Tipo de inspección tensorial">
+            <button id="tensor-inspect" type="button" aria-pressed="true">Inventario</button>
+            <button id="tensor-compare" type="button" aria-pressed="false">Matriz entre regiones</button>
+          </div>
+          <div id="tensor-controls" hidden>
+            <div id="tensor-inventory" class="tensor-fields">
+              <label for="tensor-search">Buscar array
+                <input id="tensor-search" type="search" placeholder="Nombre o descripción" spellcheck="false" autocomplete="off">
+              </label>
+              <label for="tensor-group">Grupo <select id="tensor-group"></select></label>
+              <label for="tensor-name">Array <select id="tensor-name"></select></label>
+            </div>
+            <div id="tensor-relations" class="tensor-fields" hidden>
+              <label for="matrix-source">Región de origen <select id="matrix-source"></select></label>
+              <label for="matrix-target">Región de destino <select id="matrix-target"></select></label>
+              <label for="matrix-channel">Canal
+                <select id="matrix-channel">
+                  <option value="distance">Distancia</option>
+                  <option value="dx">Desplazamiento horizontal</option>
+                  <option value="dy">Desplazamiento vertical</option>
+                  <option value="speed">Velocidad relativa</option>
+                </select>
+              </label>
+            </div>
+            <div id="tensor-meta" class="tensor-meta" hidden>
+              <dl>
+                <div><dt>Forma</dt><dd id="tensor-shape" class="num"></dd></div>
+                <div><dt>Tipo</dt><dd id="tensor-dtype" class="num"></dd></div>
+                <div><dt>Ejes</dt><dd id="tensor-axes"></dd></div>
+                <div id="tensor-unit-row"><dt>Unidad</dt><dd id="tensor-unit"></dd></div>
+              </dl>
+              <p id="tensor-description" class="hint"></p>
+              <div id="tensor-outer" class="tensor-slices"></div>
+            </div>
+          </div>
+          <div id="tensor-result" class="tensor-result">
+            <p id="tensor-message" class="view-message" role="status">Abrí un paquete guardado para inspeccionar sus arrays.</p>
+            <div id="tensor-map" class="tensor-map" hidden>
+              <div class="tensor-plot-title"><span id="tensor-plane"></span><span id="tensor-validity"></span></div>
+              <div class="tensor-plot">
+                <canvas id="tensor-canvas" tabindex="0" aria-label="Mapa de valores tensoriales. Usá las flechas para inspeccionar celdas. Presioná Enter para fijar una celda." aria-describedby="tensor-cell"></canvas>
+              </div>
+              <div class="tensor-key">
+                <div class="tensor-scale">
+                  <div id="tensor-scale-ramp"></div>
+                  <div class="num"><span id="tensor-scale-min"></span><span id="tensor-scale-middle"></span><span id="tensor-scale-max"></span></div>
+                </div>
+                <span class="tensor-missing"><i aria-hidden="true"></i> Enmascarado</span>
+              </div>
+              <output id="tensor-cell" class="tensor-cell num">Seleccioná una celda para inspeccionarla.</output>
+              <form id="tensor-cell-form" class="tensor-cell-form">
+                <label for="tensor-row">Fila <input id="tensor-row" type="number" min="0" max="0" value="0" required></label>
+                <label for="tensor-column">Columna <input id="tensor-column" type="number" min="0" max="0" value="0" required></label>
+                <button type="submit">Fijar celda</button>
+              </form>
+              <p id="tensor-pin" class="tensor-cell num" aria-live="polite" hidden></p>
+            </div>
+          </div>
+        </div>
+        <div id="caption-band" class="caption-band" role="group" aria-label="Subtítulos del cuadro actual" hidden>
+          <p id="caption-text"></p>
+        </div>
+        <div class="player-controls">
+          <div class="transport">
+            <div class="transport-buttons">
+              <button id="back" type="button" class="icon-button" aria-label="Cuadro anterior" title="Cuadro anterior" disabled>‹</button>
+              <button id="play" type="button" class="icon-button play" aria-label="Reproducir" title="Reproducir" disabled>▶</button>
+              <button id="next" type="button" class="icon-button" aria-label="Cuadro siguiente" title="Cuadro siguiente" disabled>›</button>
+            </div>
+            <div class="position">
+              <label class="visually-hidden" for="seek">Cuadro</label>
+              <input id="seek" type="range" min="0" max="0" value="0" disabled>
+              <output id="time" for="seek" class="num">00:00.000</output>
+            </div>
+            <label class="visually-hidden" for="speed">Velocidad de reproducción</label>
+            <select id="speed" disabled>
+              <option value="0.25">0,25×</option>
+              <option value="0.5">0,5×</option>
+              <option value="1" selected>1×</option>
+              <option value="1.5">1,5×</option>
+              <option value="2">2×</option>
+            </select>
+          </div>
+          <details id="subtitle-controls" class="subtitle-controls" hidden>
+            <summary>Subtítulos</summary>
+            <label class="check" for="captions-enabled"><input id="captions-enabled" type="checkbox" checked> Mostrar subtítulos</label>
+            <p id="caption-status" class="hint" role="status"></p>
+            <form id="caption-form" class="caption-form">
+              <label for="caption-file">Archivo SRT o VTT <input id="caption-file" type="file" accept=".srt,.vtt,application/x-subrip,text/vtt" required></label>
+              <label for="caption-offset">Desfase (ms) <input id="caption-offset" type="number" step="1" value="0"></label>
+              <button type="submit">Adjuntar subtítulos</button>
+            </form>
+            <p id="caption-error" class="form-message" role="alert" hidden></p>
+          </details>
+          <div id="video-overlays" class="overlays">
+            <label for="zoom">Vista
+              <select id="zoom" aria-label="Zoom por región">
+                <option value="">Cuadro completo</option>
+              </select>
+            </label>
+            <label class="opacity" for="opacity">Puntos <input id="opacity" type="range" min="0" max="100" value="90"></label>
+            <label class="check" for="mirror"><input id="mirror" type="checkbox"> Espejo</label>
+            <label class="check" for="video-layer"><input id="video-layer" type="checkbox" checked> Imagen</label>
+            <label class="check" for="relations"><input id="relations" type="checkbox"> Relaciones</label>
+            <label class="check" for="roi-layer"><input id="roi-layer" type="checkbox"> Recorte</label>
+          </div>
+          <details id="layer-details" class="layer-details">
+            <summary>Capas anatómicas</summary>
+            <div id="layers" class="layer-grid"></div>
+          </details>
+        </div>
+      </section>
+
+      <div class="analysis-grid">
+        <section class="panel energy-panel" aria-labelledby="energy-title">
+          <h2 id="energy-title">Energía y cobertura</h2>
+          <div id="curve-controls" class="curve-controls" hidden>
+            <label for="series">Serie <select id="series"></select></label>
+            <label for="window">Ventana <select id="window"></select></label>
+          </div>
+          <p id="energy-message" class="hint">Abrí un paquete con tensores para explorar las series.</p>
+          <div id="chart-wrap" class="chart-wrap" hidden>
+            <canvas id="chart" aria-label="Curvas de energía y cobertura" role="img"></canvas>
+            <div class="chart-legend" aria-hidden="true"><span>Energía</span><span>Cobertura</span></div>
+            <p id="chart-value" class="chart-value num"></p>
+          </div>
+        </section>
+        <section class="panel inspector" aria-labelledby="point-title">
+          <h2 id="point-title">Inspector de puntos</h2>
+          <form id="point-form" class="point-form">
+            <label for="point-id">Índice <input id="point-id" type="number" min="0" max="552" placeholder="0–552" required></label>
+            <button type="submit">Consultar</button>
+          </form>
+          <p id="point-message" class="hint">Seleccioná un punto sobre el cuadro o consultá su índice.</p>
+          <dl id="point-data" class="point-data num" hidden></dl>
+        </section>
+      </div>
+
+      <section id="export-panel" class="panel export-panel" aria-labelledby="export-title" hidden>
+        <div class="section-head">
+          <h2 id="export-title">Archivos del paquete</h2>
+          <button id="convert" type="button">Regenerar tensores</button>
+        </div>
+        <div id="downloads" class="download-list"></div>
+        <form id="range-form" class="range-form" hidden>
+          <label for="range-start">Desde <input id="range-start" type="number" min="0" required></label>
+          <label for="range-end">Hasta (excluido) <input id="range-end" type="number" min="1" required></label>
+          <button type="submit">Exportar tramo</button>
+        </form>
+      </section>
+    </article>
+  </main>
+</body>
+</html>

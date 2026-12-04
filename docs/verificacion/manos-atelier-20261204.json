@@ -1,0 +1,110 @@
+{
+  "compared_attachment": {
+    "name": "Mano_Atelier_v03.html",
+    "sha256": "a025633536ddd0ceaff0fd7d6121e991bfe3e0282de6c19cc52f2babf3b41875",
+    "vertices": 14097,
+    "triangles": 27920,
+    "bone_matrices": 20
+  },
+  "package": {
+    "id": "noticias-en-lengua-de-senas-argentina-resumen-semanal-2103-7b02d0617dbbd848",
+    "manifest_sha256": "ff9dce5993af3598b19804aa5ca220009de2644628f6a3ce70d97c0ff436ae58",
+    "video_sha256": "f14b15c69122b28be1ed29f954724afb30f00e02c94d404ba004b6db885a1c0a",
+    "points_chunk_sha256": "0c13310fe1a225cdfedebf19561d240e5a0e43c86956b2e9c0fe067f02a50c77",
+    "frames": {
+      "abierta": [
+        103,
+        "left",
+        "frontal"
+      ],
+      "flexion": [
+        18,
+        "right",
+        "frontal"
+      ],
+      "aproximacion": [
+        15,
+        "left",
+        "tres cuartos"
+      ],
+      "completo": [
+        72,
+        "avatar",
+        "frontal"
+      ]
+    }
+  },
+  "old_glb_sha256": "147bfed6561062e2f2a38f4f441a64318d2476eff09741a4eccabcccaced9a7c",
+  "glb_bytes": 1478152,
+  "blend_sha256": "e6334346ebdca2b90e7835e112011cbe370f6f01dff9e92fb6de9bfa9e0f4e12",
+  "builder_sha256": "bad9dd781f7359efc498f9b74cba289d89f2fb8f4332cb55aee9bf9c4fc85933",
+  "wifi_emulation": {
+    "viewport": [
+      390,
+      844
+    ],
+    "renderer": "Chrome headless SwiftShader",
+    "seek": "0",
+    "report": "20.5 s de reproducción · 20.7 actualizaciones/s · intervalo P90 53.2 ms · 165 cuadros de fuente omitidos",
+    "errors": [
+      "/favicon.ico Failed to load resource: the server responded with a status of 400 (Bad Request)"
+    ],
+    "hashes": {
+      "assets/avatar-blender.glb": "a8738f92393350a69f14d84190e692fd1d3e6548d029ccd3aec4126e7a24354e",
+      "model3d.js": "32e2b3f8cda9357346ab5a4595c9714322d2913dc198115bb087f5cfa1165eeb",
+      "hand-tissue.js": "44dc9f3ed08bf8c321a760f2ddc1d6a946ac7c24503475beb3b977f49086f6ee",
+      "hand-surface.js": "a214a3e11960f29d903aac884431ec662fd63144e9cf9b09ca459f474152c914",
+      "avatar-blender.js": "98e93e256f72ce1fe880224d35600b306d774ae2f032aa7eff5f01668867b920"
+    }
+  },
+  "screenshots": {
+    "lsa-previo-abierta.png": "fabc19cf71148f749e486be02759e98c73c5512c04cfaac7927ce61cb342910f",
+    "lsa-previo-completo.png": "1a61000dd93fdc408425387a1fbeebec22069b1c41c2fa87daa08c65865856f2",
+    "lsa-previo-flexion.png": "95c53dfadca7d302cc5b75e5c1237b2886f44262fbeec128ad18ed97efc7445b",
+    "lsa-previo-pinza.png": "6a28f2f399c663a730c35c4be99eaed4fbef12dbf17d38490dfd20bb9bd1be05",
+    "lsa-definitiva-abierta.png": "207e63577e9c33eb34c875fabec21d1dc5cd673169b6da86e0bb83350b95767c",
+    "lsa-definitiva-completo.png": "63e2b3dca2f4caec85de0230f542886684bfa681bd5691fb98b3a87a6d67c451",
+    "lsa-definitiva-flexion.png": "90cf39148e2326684467e26139a5948c27ceec5aee7b89508daafd88f6adeebc",
+    "lsa-definitiva-pinza.png": "77950c9e7c8b22b6e0dd434517f158e4d0853308b00d125b93f141853d787657",
+    "atelier-adjunto.png": "987929de98b865c395aac09a454b246a283923ca3b8e03033741b7f590345280",
+    "movil-abierta.png": "a5c04e010069436ba1f26aaf9707b50378dd5f9450f15741181e3e2b40a0f61c",
+    "comparacion-manos.jpg": "209a5889f6cb88293a047e38423bef79b0780d0d4eda2c5fe5ddf797bfe1179d"
+  },
+  "indentation": {
+    "image_pixels": [
+      813,
+      503
+    ],
+    "rows": [
+      264,
+      344
+    ],
+    "method": "Máximo retroceso horizontal hacia el interior respecto de la cuerda que une los extremos del contorno radial entre ambas filas. Mismo encuadre, cuadro 103. Esta métrica mide la muesca del avatar, no distancias físicas.",
+    "thresholds": [
+      {
+        "red_minus_green": 8,
+        "green_minus_blue": 2,
+        "before_px": 24.25,
+        "after_px": 3.55
+      },
+      {
+        "red_minus_green": 12,
+        "green_minus_blue": 5,
+        "before_px": 24.26,
+        "after_px": 2.66
+      },
+      {
+        "red_minus_green": 18,
+        "green_minus_blue": 8,
+        "before_px": 23.55,
+        "after_px": 2.66
+      }
+    ]
+  },
+  "tests": {
+    "python_passed": 62,
+    "javascript_passed": 39,
+    "blender_reopened": "5.3.0",
+    "physical_phone": false
+  }
+}
