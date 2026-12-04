@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 from visualization_tools.lsa_tensor_studio import jobs, packages
+from visualization_tools.lsa_tensor_studio import library, subtitles
 from visualization_tools.lsa_tensor_studio.server import StudioData, WifiAccess, create_server, make_handler, wifi_binding
 
 
@@ -39,6 +40,62 @@ def prepare(root, count, options=None, item_id="test-clip"):
         return writer.publish()
     finally:
         writer.discard()
+
+
+@pytest.mark.parametrize("wifi", [False, True])
+def test_library_and_clock_on_desktop_and_wifi(tmp_path, wifi):
+    legacy = prepare(tmp_path, 3)
+    path = prepare(tmp_path, 3, item_id="sign-clip")
+    package = packages.Package(path)
+    jobs.write_dataset(path, package.data, {"clip_id": "054_008_003", "text": "Aterrizar",
+                       "split": "dev", "provenance": "repos_train_video_manifest"})
+    jobs.convert_package(path)
+    # Legacy LSA64 pairs used the same target_unit as translation.
+    assert library.descriptor(package)["participant"] == "008"
+    assert subtitles.get_subtitles(package)["cues"] == []
+    indexed = {"package_id": path.name, "points_sha256": package.data["points_sha256"],
+               "corpus": "LSA64", "split": "dev", "participant": 8, "repetition": 3,
+               "task": "isolated_sign", "text": "Aterrizar", "private_path": str(tmp_path)}
+    with pytest.raises(ValueError, match="texto"):
+        library.descriptor(package, {**indexed, "text": "Opaco"})
+    packages.write_json(tmp_path / "library.jsonl", indexed)
+    data = StudioData(jobs.JobRunner(tmp_path))
+    access = WifiAccess(IPv4Network("127.0.0.1/32")) if wifi else None
+    with ThreadingHTTPServer(("127.0.0.1", 0), make_handler(data, access)) as server:
+        thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": .02})
+        thread.start()
+        url = f"http://127.0.0.1:{server.server_port}"
+        web = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(CookieJar()))
+
+        def read(route):
+            with web.open(url + route, timeout=5) as response:
+                return json.load(response)
+        try:
+            if wifi:
+                with pytest.raises(urllib.error.HTTPError) as denied:
+                    read("/api/library")
+                assert denied.value.code == 403
+                with web.open(url + "/acceso?clave=" + access.key + "&dataset=lsa64", timeout=5) as response:
+                    assert response.url == url + "/?dataset=lsa64"
+            cards = read("/api/library")["packages"]
+            assert {card["id"] for card in cards} == {legacy.name, path.name}
+            assert "private_path" not in str(cards) and str(tmp_path) not in str(cards)
+            ref = next(item["library"] for item in cards if item["id"] == path.name)
+            assert (ref["official_split"], ref["participant"], ref["text"]) == ("dev", 8, "Aterrizar")
+            card = read("/api/package?id=sign-clip")
+            assert card["library"] == ref and card["timestamps_us"] == [0, 40000, 80000]
+            assert read("/api/frame?id=sign-clip&index=1")["timestamp_us"] == 40000
+            assert read("/api/subtitles?id=sign-clip")["cues"] == []
+            assert read("/api/tensor-index?id=sign-clip")["arrays"]
+            assert "packages" not in read("/api/state?summary=1")
+            if wifi:
+                assert "source" not in card
+            subtitles.attach_subtitles(package, "1\n00:00:00,000 --> 00:00:01,000\nPista real", "srt")
+            assert read("/api/subtitles?id=sign-clip")["cues"][0]["text"] == "Pista real"
+        finally:
+            server.shutdown()
+            thread.join()
+            data.preview.close()
 
 
 def test_avatar_blocks_preserve_clock_masks_and_optional_relations_across_chunks(tmp_path, monkeypatch):

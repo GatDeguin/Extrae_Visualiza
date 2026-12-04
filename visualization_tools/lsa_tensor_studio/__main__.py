@@ -53,9 +53,18 @@ def parser():
     hub.add_argument("--catalog", type=Path, required=True, help="Carpeta docs/catalog de repos_train.")
     hub.add_argument("--dataset", choices=("lsa64", "lsat"), required=True)
     hub.add_argument("--split", choices=("train", "dev", "test"), required=True)
-    inputs = hub.add_mutually_exclusive_group(required=True)
-    inputs.add_argument("--cache-manifest", type=Path, help="Extraer los videos de un manifest.jsonl de repos_train.")
-    inputs.add_argument("--packages", type=Path, nargs="+", help="Paquetes H553 con recibo, tensor y texto.")
+    hub.add_argument("--cache-manifest", type=Path, nargs="+", metavar="JSONL",
+                     help="Manifiestos RGB de repos_train. Con --packages coteja y reutiliza los tensores existentes.")
+    hub.add_argument("--packages", type=Path, nargs="+", metavar="DIR",
+                     help="Paquetes H553 existentes. Para LSA64 acompañar con --cache-manifest.")
+    hub.add_argument("--annotations", type=Path, metavar="CSV",
+                     help="LSA-T: meta.csv oficial o annotations.csv de GloSL, verificado por SHA-256.")
+    hub.add_argument("--track-receipts", type=Path, metavar="DIR",
+                     help="Al extraer LSA-T desde caché: directorio de recibos de identidad <clip_id>.json.")
+    hub.add_argument("--track-archives-root", type=Path, metavar="DIR",
+                     help="Directorio base para rutas NPZ relativas en los recibos. Por defecto, junto al recibo.")
+    hub.add_argument("--local-partition", type=Path, metavar="JSON",
+                     help="LSA-T: manifiesto local de ajuste o desarrollo sobre Train de repos_train.")
     hub.add_argument("--stride", type=int, default=1)
     hub.add_argument("--index", required=True, type=Path, help="Archivo JSONL de salida para esa partición.")
     return result

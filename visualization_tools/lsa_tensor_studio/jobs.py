@@ -77,6 +77,7 @@ class VideoInput:
     identity: dict
     subtitle: dict | None
     stride: int
+    verified_frames: frozenset[int] | None = None
 
 
 def video_input(entry: dict, base: Path = ROOT) -> VideoInput:
@@ -141,12 +142,14 @@ def write_dataset(path: Path, manifest: dict, subtitle: dict | None) -> None:
         "source_video_sha256": manifest["source"].get("sha256"),
         "track": manifest["source"]["identity"].get("track"),
         "points_sha256": manifest["points_sha256"], "tensors_index": "derived.json",
-        "target_unit": "complete_video_published_text", "word_sign_alignment": None,
+        "target_unit": "isolated_sign_class" if subtitle.get("task") == "isolated_sign" else "complete_video_published_text",
+        "word_sign_alignment": None,
     }
     store.atomic_bytes(path / "dataset.jsonl", lambda file: file.write(store.canonical(row) + b"\n"))
 
 
-def _extract(writer, stream, model, profile, roi, stride, stop, progress, live, camera, subtitle=None):
+def _extract(writer, stream, model, profile, roi, stride, stop, progress, live, camera, subtitle=None,
+             verified_frames=None):
     from .capture import Landmarker
 
     clocks = Counter()
@@ -160,7 +163,7 @@ def _extract(writer, stream, model, profile, roi, stride, stop, progress, live, 
         for frame in stream:
             if stop.is_set():
                 break
-            if frame.index % stride:
+            if frame.index % stride or (verified_frames is not None and frame.index not in verified_frames):
                 continue
             before = time.perf_counter()
             row = tracker.detect(frame, roi)
@@ -186,6 +189,8 @@ def _extract(writer, stream, model, profile, roi, stride, stop, progress, live, 
         capabilities = tracker.capabilities
     if stop.is_set() and not camera:
         return None
+    if verified_frames is not None and count != len(verified_frames):
+        raise ValueError("El video decodificado no contiene todos los cuadros de identidad seleccionados.")
     if not count:
         if stop.is_set():
             return None
@@ -218,7 +223,7 @@ def extract_video(item: VideoInput, root=DEFAULT_OUTPUT, model=DEFAULT_MODEL, pr
     try:
         stream = video_frames(item.path)
         path = _extract(writer, stream, model, profile, item.roi, item.stride,
-                        stop or threading.Event(), progress, live, False, item.subtitle)
+                        stop or threading.Event(), progress, live, False, item.subtitle, item.verified_frames)
         return path, False
     finally:
         writer.discard()

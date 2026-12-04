@@ -2,6 +2,7 @@ import { Picture, Chart, byId, number, timeLabel } from './viewer.js';
 import { TensorView } from './tensor-view.js';
 import { decodeAvatarBlock, playAvatar } from './avatar-motion.js';
 import { createStudioBridge } from './studio-bridge.js';
+import { createLibrary, referenceSummary, referenceText } from './library-view.js';
 
 const modeLabels = {
   video: ['Extraer puntos', 'Extracción desde video'],
@@ -31,6 +32,7 @@ const picture = new Picture();
 const chart = new Chart(slot => navigate(slot));
 const tensor = new TensorView(request);
 const studio = createStudioBridge(byId('pane-manus'));
+const renderLibrary = createLibrary(byId, openPackage, formatPackage);
 const views = ['video', 'model', 'manus', 'tensor'];
 const publicViews = { video: 'video', model: 'avatar', manus: 'manus', tensor: 'tensors' };
 const initialRoute = new URL(window.location.href).searchParams;
@@ -239,26 +241,7 @@ function formatPackage(item) {
 }
 
 function renderPackages(packages) {
-  const visible = [state.package?.id, packages];
-  if (arraysEqual(state.packageDigest, visible)) return;
-  state.packageDigest = JSON.stringify(visible);
-  byId('package-empty').hidden = packages.length > 0;
-  const items = packages.map(item => {
-    const li = document.createElement('li');
-    const button = document.createElement('button');
-    const name = document.createElement('span');
-    const details = document.createElement('small');
-    button.type = 'button';
-    button.dataset.packageId = item.id;
-    button.setAttribute('aria-current', String(state.package?.id === item.id));
-    name.textContent = item.name ?? item.id;
-    details.textContent = formatPackage(item);
-    button.append(name, details);
-    button.addEventListener('click', () => openPackage(item.id, { focus: true }));
-    li.append(button);
-    return li;
-  });
-  byId('packages').replaceChildren(...items);
+  renderLibrary(packages, state.package?.id);
 }
 
 function renderJob(job) {
@@ -420,6 +403,8 @@ function followJob() {
   clearMediaRequests();
   state.follow = true;
   state.package = null;
+  byId('view-reference').hidden = true;
+  byId('web-sequence').hidden = true;
   updateRoute();
   state.slot = 0;
   chart.setCurves(null, 'Las curvas se habilitan al guardar los tensores.');
@@ -454,12 +439,19 @@ async function refresh() {
   state.polling = true;
   const generation = state.generation;
   try {
-    const result = await request('state');
+    const result = await request('state', { params: { summary: '1' } });
     if (generation !== state.generation) return;
     const previous = state.job;
     state.job = result?.job ?? null;
-    state.packages = result?.packages ?? [];
     const active = isActive();
+    if (!state.packages || state.libraryVersion !== result.library_version || state.reloadLibrary
+        || activeStates.has(previous?.state) && !active) {
+      state.reloadLibrary = false;
+      const library = await request('library');
+      if (generation !== state.generation) return;
+      state.packages = library.packages;
+      state.libraryVersion = result.library_version;
+    }
     if (!state.starting) {
       const wifi = document.body.classList.contains('wifi-view');
       status(wifi ? 'Visor por Wi-Fi' : active ? 'Procesando en este equipo' : 'Motor local conectado');
@@ -531,7 +523,7 @@ function exportsFor(item) {
   byId('range-end').value = String(item.frames);
   const files = [['manifest', 'Manifiesto'], ['points', 'Puntos']];
   if (item.has_tensors) files.push(['tensors', 'Tensores'], ['spaces', 'Espacios tensoriales']);
-  if (item.has_dataset || item.dataset) files.push(['dataset', 'Índice con subtítulos']);
+  if (item.has_dataset || item.dataset) files.push(['dataset', item.library?.task === 'isolated_sign' ? 'Índice con etiqueta' : 'Índice con texto']);
   byId('downloads').replaceChildren(...files.map(([file, name]) => {
     const link = document.createElement('a');
     link.className = 'download';
@@ -582,7 +574,7 @@ new IntersectionObserver(([entry]) => {
   state.inspectorVisible = entry.isIntersecting;
 }).observe(byId('point-title').parentElement);
 
-async function openPackage(id, { focus = false, slot = 0 } = {}) {
+async function openPackage(id, { focus = false, slot = 0, view } = {}) {
   setPlaying(false, 0, false);
   clearMediaRequests();
   state.follow = false;
@@ -596,15 +588,23 @@ async function openPackage(id, { focus = false, slot = 0 } = {}) {
     state.package = item;
     state.slot = 0;
     if (changedPackage) showFrame(null);
+    if (view) setView(view, { syncUrl: false });
     updateRoute();
     byId('view-name').textContent = item.name ?? id;
+    const reference = byId('view-reference');
+    reference.textContent = [referenceSummary(item.library), referenceText(item.library)].filter(Boolean).join('\n');
+    reference.hidden = !reference.textContent;
+    const sequence = byId('web-sequence');
+    sequence.hidden = !item.has_dataset || !['LSA64', 'LSA-T'].includes(item.library?.corpus)
+      || !['train', 'dev', 'test'].includes(item.library?.official_split);
+    sequence.href = endpoint('web-sequence', { id });
     exportsFor(item);
     renderPackages(state.packages ?? []);
     chart.setCurves(null, 'Abriendo las series del paquete…');
     ensureCurves();
     loadCaptions(item);
     await navigate(slot);
-    if (focus) byId('viewer').focus({ preventScroll: true });
+    if (focus && !controller.signal.aborted) byId('viewer').focus({ preventScroll: !window.matchMedia('(max-width: 700px)').matches });
   } catch (error) {
     if (error.name === 'AbortError') return;
     byId('view-name').textContent = error.message;
@@ -769,7 +769,7 @@ byId('stop').addEventListener('click', async () => {
   }
 });
 byId('retry').addEventListener('click', () => start(() => state.lastInput));
-byId('reload').addEventListener('click', refresh);
+byId('reload').addEventListener('click', () => { state.reloadLibrary = true; refresh(); });
 byId('follow-job').addEventListener('click', followJob);
 byId('back').addEventListener('click', () => navigate(state.slot - 1));
 byId('next').addEventListener('click', () => navigate(state.slot + 1));

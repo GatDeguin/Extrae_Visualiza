@@ -22,6 +22,49 @@
 
   <main class="workspace">
     <aside class="sidebar" aria-label="Fuentes y paquetes">
+      <section class="panel archive-panel" aria-labelledby="archive-title">
+        <div class="section-head">
+          <h2 id="archive-title">Biblioteca de datasets</h2>
+          <button id="reload" type="button" class="icon-button" aria-label="Actualizar paquetes" title="Actualizar paquetes">↻</button>
+        </div>
+        <div class="library-links" aria-label="Catálogos completos">
+          <a href="/explorar/?dataset=lsat">Catálogo completo LSA-T</a>
+          <a href="/explorar/?dataset=lsa64">Catálogo completo LSA64</a>
+        </div>
+        <div class="library-filters">
+          <label>Corpus <select id="library-corpus">
+            <option value="">Todos</option><option value="LSA-T">LSA-T</option>
+            <option value="LSA64">LSA64</option><option value="local">Sin corpus identificado</option>
+          </select></label>
+          <label>Partición <select id="library-split"><option value="">Todas</option></select></label>
+          <label class="full-width">Participante o pista <select id="library-person"><option value="">Todos</option></select></label>
+          <label class="full-width">Buscar etiqueta, texto o clip
+            <input id="library-query" type="search" autocomplete="off" spellcheck="false">
+          </label>
+        </div>
+        <p id="library-count" class="hint" role="status"></p>
+        <p id="package-empty" class="hint">Los paquetes guardados aparecerán acá.</p>
+        <ul id="packages" class="package-list" aria-label="Paquetes guardados"></ul>
+        <div id="library-pages" class="library-pages" hidden>
+          <button id="library-prev" type="button">Anteriores</button>
+          <button id="library-next" type="button">Siguientes</button>
+        </div>
+        <details id="legacy-fields">
+          <summary>Importar H553 + KP79</summary>
+          <form id="legacy-form">
+            <label for="h553-path">Ruta del NPZ H553</label>
+            <input id="h553-path" type="text" required spellcheck="false" autocomplete="off">
+            <label for="kp79-path">Ruta del NPZ KP79</label>
+            <input id="kp79-path" type="text" required spellcheck="false" autocomplete="off">
+            <label for="legacy-receipt">Recibo de las dos huellas</label>
+            <input id="legacy-receipt" type="text" required spellcheck="false" autocomplete="off">
+            <label for="legacy-video">Video de referencia <span class="optional">opcional</span></label>
+            <input id="legacy-video" type="text" spellcheck="false" autocomplete="off">
+            <button type="submit">Importar puntos</button>
+          </form>
+        </details>
+      </section>
+
       <section class="panel source-panel" aria-labelledby="source-title">
         <h2 id="source-title">Fuente</h2>
         <div class="segmented" aria-label="Tipo de fuente">
@@ -87,29 +130,6 @@
           <button id="retry" type="button" hidden>Reanudar o reintentar</button>
         </div>
       </section>
-
-      <section class="panel archive-panel" aria-labelledby="archive-title">
-        <div class="section-head">
-          <h2 id="archive-title">Paquetes</h2>
-          <button id="reload" type="button" class="icon-button" aria-label="Actualizar paquetes" title="Actualizar paquetes">↻</button>
-        </div>
-        <p id="package-empty" class="hint">Los puntos y tensores guardados aparecerán acá.</p>
-        <ul id="packages" class="package-list"></ul>
-        <details id="legacy-fields">
-          <summary>Importar H553 + KP79</summary>
-          <form id="legacy-form">
-            <label for="h553-path">Ruta del NPZ H553</label>
-            <input id="h553-path" type="text" required spellcheck="false" autocomplete="off">
-            <label for="kp79-path">Ruta del NPZ KP79</label>
-            <input id="kp79-path" type="text" required spellcheck="false" autocomplete="off">
-            <label for="legacy-receipt">Recibo de las dos huellas</label>
-            <input id="legacy-receipt" type="text" required spellcheck="false" autocomplete="off">
-            <label for="legacy-video">Video de referencia <span class="optional">opcional</span></label>
-            <input id="legacy-video" type="text" spellcheck="false" autocomplete="off">
-            <button type="submit">Importar puntos</button>
-          </form>
-        </details>
-      </section>
     </aside>
 
     <article id="viewer" class="viewer" tabindex="-1" aria-labelledby="viewer-title">
@@ -117,6 +137,8 @@
         <div class="viewer-heading">
           <h1 id="viewer-title">Visor de puntos</h1>
           <p id="view-name">Elegí una fuente o abrí un paquete guardado.</p>
+          <p id="view-reference" hidden></p>
+          <a id="web-sequence" class="sequence-download" download hidden>Descargar secuencia para Pages</a>
         </div>
         <div id="frame-meta" class="frame-meta" hidden>
           <span id="view-size" class="num"></span>

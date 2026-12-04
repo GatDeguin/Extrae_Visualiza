@@ -26,6 +26,32 @@ h2{font-size:1.03rem;font-weight:650;letter-spacing:-.025em;margin:0 0 .9rem}.vi
 .avatar-views button {min-height: 2.65rem; padding: .5rem .75rem; border: 1px solid transparent; border-radius: .4rem; color: #b7c9c1; background: transparent; font-weight: 650}
 .avatar-views button[aria-pressed=true] {border-color: #729785; color: #c9eed7; background: #253c32}
 .viewer .manus-pane {overflow: hidden; border-radius: .55rem}
+.library {border:1px solid #b6c7b9; border-radius:.8rem; background:#fbfcf8; margin:0 0 1rem; padding:.8rem 1rem}
+.library summary {font-weight:650; cursor:pointer}
+.library summary span {color:#476954; margin-left:.5rem; font-size:.85rem; font-weight:500}
+.library [hidden], #sequence-controls[hidden] {display:none}
+.filters {display:flex; flex-wrap:wrap; align-items:end; gap:.65rem; margin:1rem 0}
+.filters label,.imports label,.file-action {font-size:.82rem; font-weight:600}
+.filters label {display:grid; gap:.28rem; flex:1 1 8rem}
+.filters .wide {flex:2 1 15rem}
+.filters input,.filters select,.library button,.paging button {min-height:2.35rem; max-width:100%; padding:.35rem .55rem; font:inherit; color:var(--ink); border:1px solid #a7baac; border-radius:.35rem; background:white}
+.library-results {display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:1rem}
+.library-results ul {margin:0; padding:0; list-style:none; border-top:1px solid #d2dbd2}
+.library-results li {border-bottom:1px solid #d2dbd2}
+.library-results li button {display:block; width:100%; text-align:left; overflow-wrap:anywhere; padding:.35rem .5rem; border:0; border-left:3px solid transparent; border-radius:0; background:transparent; font-size:.86rem}
+.library-results li button[aria-pressed=true] {border-left-color:#23724d; background:#e5eee4}
+.library-results li small {margin-left:.45rem; color:#4d6054}
+.library-results article {align-self:start; background:#edf2e9; border-radius:.6rem; padding:1rem; overflow-wrap:anywhere}
+.library-results h2 {margin-bottom:.3rem}
+.library-results p,.imports p,.library output {font-size:.86rem; line-height:1.45}
+#corpus-id {font-family:ui-monospace,monospace}
+.file-action,.imports label {display:block; margin:.65rem 0}
+.file-action input,.imports input {display:block; max-width:100%; margin-top:.25rem}
+.paging {display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:.4rem; margin:.65rem 0; font-size:.84rem}
+.imports {border-top:1px solid #c7d3c7; margin-top:.7rem; padding-top:.65rem}
+#clip-reference {border-top:1px solid #425450; padding:.65rem 0 0; margin:.65rem 0 0; font-size:.9rem}
+#sequence-controls button {min-height:2rem; background:#253c32; color:#e4f1e8; border-color:#719481}
+@media(max-width:700px) {.library-results {grid-template-columns:minmax(0,1fr)}}
 @media(max-width: 580px) {
   .viewer-head > .transport {flex: 1 1 100%}
   .viewer .manus-pane {margin-inline: -.65rem}

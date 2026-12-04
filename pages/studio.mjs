@@ -3,7 +3,9 @@ import {createPoseDerivatives} from '../visualization_tools/lsa_tensor_studio/we
 import {createOpticalSampler} from '../visualization_tools/lsa_tensor_studio/web/hand-optics.js';
 import {createStudioBridge} from '../visualization_tools/lsa_tensor_studio/web/studio-bridge.js';
 import {setupCalibration} from './calibration.mjs';
-import {readVideoManifest, matchVideo} from './repos-train.mjs';
+import {setupCorpus} from './corpus-browser.mjs';
+import {corpusNames} from './corpus.mjs';
+import {frameAt,sequenceFrame} from './corpus-sequence.mjs';
 import {createPoseLibrary} from './manus-poses.mjs';
 import {setupRecorder} from './record-viewport.mjs';
 import {readCues,captionAt} from './subtitulos.mjs';
@@ -28,7 +30,8 @@ const recorder = setupRecorder(
 );
 const solver=createPoseDerivatives(), samplePixels=createOpticalSampler();
 const calibration=setupCalibration(overlay,()=>frame,()=>{if(frame){plot(frame);showMeasurements(frame);}});
-let lastOptical=-Infinity, costSamples=[], hubRows=[], hubProvenance=null,hubRequest=0, personalProfile=null;
+let lastOptical=-Infinity, costSamples=[], hubProvenance=null, personalProfile=null;
+let sequence=null, sequenceTime=0;
 let videoCallback=null, captureDelay=[], skippedSource=0, priorPresented=null;
 let topology, canonical, poseLibrary, frame, mode, epoch=0, url, stream, tracker, factory, ready=false;
 let frameIndex=0, demoTime=0, playing=false, previousWall=0, lastVideoTime=-1, animation=0, cues=[];
@@ -100,7 +103,7 @@ function showMeasurements(f) {
 }
 function display(f) {
   frame=f;
-  f.segment_id=epoch;
+  if (mode!=='sequence') f.segment_id=epoch;
   f.playbackOnly=playing;
   f.relations=relationsFor(f,topology.relationships);
   if (!f.avatar_derivative) f.avatar_derivative=solver.update(f,projectFrame(f,'avatar').positions,
@@ -115,13 +118,21 @@ function display(f) {
   caption.textContent=captionAt(cues,t);
   caption.hidden=!caption.textContent;
   studio.update(f,sourceLabel,caption.textContent);
+  if (mode==='sequence') {
+    byId('sequence-position').textContent=(f.index+1)+' / '+sequence.frames.length+' · '+t.toFixed(3)+' s'+(f.time_valid===false?' (estimado)':'');
+    byId('prior-frame').disabled=f.index===0;
+    byId('next-frame').disabled=f.index===sequence.frames.length-1;
+  }
   byId('download').disabled=false;
 }
 function paintControls() {
-  play.disabled=!ready || mode==='camera';
+  play.disabled=!ready || mode==='camera' || (sequence && sequence.frames.length===1);
   play.textContent=mode==='camera'?'En vivo':playing?'Pausar':'Reproducir';
   seek.disabled=!ready || mode==='camera' || (mode==='video' && !Number.isFinite(video.duration));
-  seek.max=mode==='demo'?demoDuration:Number.isFinite(video.duration)?video.duration:1;
+  seek.min=sequence ? sequence.frames[0].timestamp_us/1e6 : 0;
+  seek.max=sequence ? sequence.frames.at(-1).timestamp_us/1e6 : mode==='demo'?demoDuration:Number.isFinite(video.duration)?video.duration:1;
+  seek.step=sequence ? 'any' : '.01';
+  byId('sequence-controls').hidden=mode!=='sequence';
   for (const [name,button] of Object.entries(sourceButtons)) button.setAttribute('aria-pressed',String(name===mode));
   sourceButtons.camera.textContent=mode==='camera'?'Cerrar cámara':'Usar cámara';
 }
@@ -181,12 +192,13 @@ function stopMedia() {
 }
 function select(name, label) {
   recorder.stop();
-  ++hubRequest;hubProvenance=null;solver.reset();calibration.reset();costSamples=[];lastOptical=-Infinity;
+  hubProvenance=null;sequence=null;solver.reset();calibration.reset();costSamples=[];lastOptical=-Infinity;
   captureDelay=[];skippedSource=0;priorPresented=null;
   byId('timing').textContent='Las mediciones de tiempo empiezan al abrir la cámara o un video.';
   ++epoch; ++seekGeneration; ready=false;playing=false;stopMedia();mode=name;frame=null;frameIndex=0;lastVideoTime=-1;previousWall=0;
   sourceLabel=label;
   seek.value=0;byId('clock').textContent='0:00';byId('caption').textContent='';byId('caption').hidden=true;byId('download').disabled=true;
+  byId('clip-reference').textContent=''; byId('clip-reference').hidden=true;
   byId('matrix').textContent='—';components.forEach((_,i)=>byId('n'+i).textContent='—');
   cues=[];byId('subs').value='';byId('subStatus').textContent='';
   ctx.clearRect(0,0,overlay.width,overlay.height);
@@ -195,6 +207,38 @@ function select(name, label) {
   return epoch;
 }
 function example(t){return demoFrame(canonical,t,poseLibrary,byId('exercise').value);}
+function corpusReference(source) {
+  hubProvenance=source;
+  const ref=byId('clip-reference');
+  ref.textContent=source.text ? (source.dataset==='lsa64'?'Etiqueta de clase · ':'Referencia del fragmento · ')+source.text : '';
+  ref.hidden=!ref.textContent;
+}
+function corpusLabel(source) {
+  const label=corpusNames[source.dataset]+' · '+source.id;
+  return source.dataset==='lsa64' && source.text ? label+' · Clase '+source.class_id+' · '+source.text : label;
+}
+function refreshCorpusReference(getRow) {
+  if (!hubProvenance) return;
+  const row=getRow(hubProvenance.dataset,hubProvenance.id);
+  if (row?.text && row.text!==hubProvenance.text) {
+    corpusReference({...hubProvenance,text:row.text});
+    sourceLabel=corpusLabel(hubProvenance);
+    if (frame) studio.update(frame,sourceLabel,captionAt(cues,frame.timestamp_us/1e6));
+  }
+}
+function openSequence(data,source) {
+  const label=corpusNames[source.dataset]+' · '+source.id;
+  select('sequence',corpusLabel(source));
+  sequence=data; ready=true; sequenceTime=data.frames[0].timestamp_us/1e6; cues=data.cues;
+  corpusReference(source); paintControls(); display(sequenceFrame(data,0));
+  byId('subStatus').textContent=cues.length ? cues.length+' intervalos de la secuencia.' : '';
+  status.textContent=label+' · '+(data.formatLabel || 'H553 local');
+}
+function showSequencePosition(t,force=false) {
+  sequenceTime=t;
+  const offset=frameAt(sequence.frames,Math.round(t*1e6));
+  if (force || frame?.index!==offset) display(sequenceFrame(sequence,offset));
+}
 function showDemo(message='Ejemplo sintético · poses de MANUS') {
   select('demo','Ejemplo · '+byId('exercise').selectedOptions[0].textContent);
   demoTime=0;ready=true;display(example(0));paintControls();status.textContent=message;
@@ -211,6 +255,10 @@ function tick(now) {
       if (mode==='demo') {
         demoTime=(demoTime+(now-previousWall)/1000)%demoDuration;
         display(example(demoTime));
+      } else if (mode==='sequence') {
+        const end=sequence.frames.at(-1).timestamp_us/1e6;
+        showSequencePosition(Math.min(end,sequenceTime+(now-previousWall)/1000));
+        if (sequenceTime>=end) {playing=false; paintControls(); return;}
       } else sampleVideo();
     } catch (err) {fail(err);return;}
     previousWall=now;
@@ -219,7 +267,7 @@ function tick(now) {
 }
 function runClock() {
   cancelAnimationFrame(animation);stopVideoClock();previousWall=0;
-  if(playing && mode!=='demo' && video.requestVideoFrameCallback)videoCallback=video.requestVideoFrameCallback(eachVideoFrame);
+  if(playing && (mode==='video' || mode==='camera') && video.requestVideoFrameCallback)videoCallback=video.requestVideoFrameCallback(eachVideoFrame);
   else if(playing)animation=requestAnimationFrame(tick);
   paintControls();
 }
@@ -239,8 +287,9 @@ async function resetAfterSeek() {
   } catch (error) {if(version===epoch && sequence===seekGeneration) fail(error);}
 }
 async function startMedia(name,file,provenance=null) {
-  const version=select(name,name==='camera'?'Cámara en vivo':file.name);
-  hubProvenance=provenance;
+  const label=provenance ? corpusNames[provenance.dataset]+' · '+provenance.id : name==='camera'?'Cámara en vivo':file.name;
+  const version=select(name,provenance ? corpusLabel(provenance) : label);
+  if (provenance) corpusReference(provenance);
   status.textContent=name==='camera'?'Solicitando acceso a la cámara…':'Abriendo video…';
   try {
     if (name==='camera') {
@@ -259,7 +308,7 @@ async function startMedia(name,file,provenance=null) {
     const fresh=await detector();
     if (version!==epoch) {fresh.close();return;}
     tracker=fresh;ready=true;playing=name==='camera';
-    status.textContent=name==='camera'?'Cámara en vivo · procesamiento local':file.name;
+    status.textContent=name==='camera'?'Cámara en vivo · procesamiento local':label;
     sampleVideo(true);runClock();
   } catch (err) {if(version===epoch) fail(err);}
 }
@@ -268,7 +317,10 @@ play.onclick=async()=>{
   if(mode==='video') {
     try {if(video.paused) await video.play();else video.pause();}
     catch(err){status.textContent='No se pudo reproducir el video. '+err.message;}
-  } else {playing=!playing;runClock();}
+  } else {
+    if (mode==='sequence' && !playing && frame.index===sequence.frames.length-1) showSequencePosition(sequence.frames[0].timestamp_us/1e6);
+    playing=!playing;runClock();
+  }
 };
 video.onplay=()=>{if(mode==='video' && ready){playing=true;runClock();}};
 video.onpause=video.onended=()=>{if(mode==='video' && ready){playing=false;paintControls();}};
@@ -276,7 +328,16 @@ video.onloadeddata=()=>{if(mode==='video' && ready){try{sampleVideo(true);paintC
 video.ondurationchange=()=>{if(mode==='video')paintControls();};
 video.onseeked=resetAfterSeek;
 video.onerror=()=>{if(mode==='video' && url && video.error)fail(Error('El navegador no pudo decodificar este video.'));};
-seek.oninput=()=>{if(mode==='demo') {demoTime=Number(seek.value);display(example(demoTime));previousWall=0;}};
+seek.oninput=()=>{
+  if(mode==='demo') {demoTime=Number(seek.value);display(example(demoTime));previousWall=0;}
+  if(mode==='sequence') {showSequencePosition(Number(seek.value),true);previousWall=0;}
+};
+for (const [id,delta] of [['prior-frame',-1],['next-frame',1]]) byId(id).onclick=()=>{
+  if (!sequence) return;
+  playing=false; runClock();
+  const index=Math.max(0,Math.min(sequence.frames.length-1,frame.index+delta));
+  showSequencePosition(sequence.frames[index].timestamp_us/1e6,true);
+};
 seek.onchange=()=>{if(mode==='video' && ready)video.currentTime=Number(seek.value);};
 byId('demo').onclick=()=>showDemo();
 function refreshProfile(){
@@ -302,29 +363,13 @@ byId('open').onclick=()=>byId('file').click();
 byId('file').onchange=()=>{const file=byId('file').files[0];byId('file').value='';if(file)startMedia('video',file);};
 byId('camera').onclick=()=>{if(mode==='camera')showDemo();else startMedia('camera');};
 region.onchange=()=>{matrix();if(frame)showMeasurements(frame);};
-byId('hub-manifest').onchange=async e=>{
-  const request=++hubRequest,file=e.target.files[0];
-  hubRows=[];byId('hub-video').disabled=true;
-  if(!file)return;
-  try {
-    const rows=readVideoManifest(await file.text());if(request!==hubRequest)return;
-    hubRows=rows;byId('hub-video').disabled=false;byId('hub-status').textContent=rows.length+' registros de video disponibles.';
-  } catch(err){if(request===hubRequest)byId('hub-status').textContent=err.message;}
-};
-byId('hub-video').onchange=async e=>{
-  const request=++hubRequest,file=e.target.files[0];e.target.value='';if(!file)return;
-  try {
-    const hit=await matchVideo(hubRows,file);if(request!==hubRequest)return;
-    byId('hub-status').textContent=hit.dataset+' · '+hit.id+' · '+hit.split+' · SHA-256 verificado';
-    await startMedia('video',file,hit);
-  } catch(err){if(request===hubRequest)byId('hub-status').textContent=err.message;}
-};
 byId('download').onclick=()=>{
   if(!frame)return;
   const tensors=Object.fromEntries(Object.entries(topology.regions).map(([name,ids])=>[name,regionTensor(frame,ids)]));
   const result={format:'lsa-pages-frame-v1',source:mode,synthetic:mode==='demo',time_unit:'us',
     covariance_units:'squared image heights',relation_units:'image heights',frame,tensors,
-    calibration:calibration.reference, repos_train:hubProvenance};
+    calibration:calibration.reference, repos_train:hubProvenance,
+    subtitle:captionAt(cues,frame.timestamp_us/1e6) || null};
   const blob=new Blob([JSON.stringify(result)],{type:'application/json'});
   const link=document.createElement('a');link.href=URL.createObjectURL(blob);
   link.download='lsa-'+mode+'-'+frame.timestamp_us+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000);
@@ -363,6 +408,8 @@ try {
   if(Array.from(exercise.options).some(option=>option.value===query.get('ejercicio')))exercise.value=query.get('ejercicio');
   setAvatarView(query.get('view')==='manus'?'manus':'model');
   showDemo();
+  setupCorpus({openVideo:(file,source)=>startMedia('video',file,source),openSequence,sourceVersion:()=>epoch,
+    refreshReference:refreshCorpusReference});
   const start=Number(query.get('t'));
   if(Number.isFinite(start) && start>0){
     demoTime=Math.min(start,demoDuration);display(example(demoTime));

@@ -26,7 +26,9 @@ Podés abrir directamente el [primer plano de oposición y pinza](https://gatdeg
 
 ## Usar material de repos_train
 
-En Pages abrí **Material local de repos_train**, elegí el `manifest.jsonl` de tu caché y después el video. El cuadro exportado conserva el ID, la partición, el texto de referencia y el SHA-256 del video. El texto de un clip sirve como referencia para la secuencia entera. Los tiempos de palabras o señas requieren anotaciones temporales. [Repositorio del catálogo](https://github.com/GatDeguin/repos_train)
+Abrí el catálogo de [LSA-T en Pages](https://gatdeguin.github.io/Extrae_Visualiza/?dataset=lsat) o el de [LSA64 en Pages](https://gatdeguin.github.io/Extrae_Visualiza/?dataset=lsa64). Podés buscar en las 8.459 referencias de noticias por ID o grabación y en las 3.200 señas aisladas por clase, participante y repetición. Para buscar por el texto de una noticia, abrí el archivo oficial `meta.csv` con el selector de anotaciones de la página. Los archivos elegidos se leen en el navegador.
+
+Desde una ficha podés reproducir la pose de la fuente o abrir la secuencia H553 guardada en el escritorio, probar Estudio MANUS y examinar las regiones y sus relaciones. Las poses originales tienen 543 puntos en GloSL LSA-T y 75 en LSA64. El extractor H553 guarda hasta 553 puntos, máscaras y reloj propio. En LSA-T la referencia en español supervisa la secuencia tensorial entera. En LSA64 la etiqueta identifica una clase de seña aislada. [Guía de integración de los dos corpus](docs/corpus-lsa.md)
 
 Desde el extractor, este ejemplo usa la caché local y el catálogo de la revisión `0f28c0ed9c9950a843aba86506b3fa9c7ea7a520`. Reemplazá las rutas por las tuyas. El comando procesa los videos de la partición seleccionada y escribe un índice de pares de texto y tensores H553.
 
@@ -34,7 +36,7 @@ Desde el extractor, este ejemplo usa la caché local y el catálogo de la revisi
 python -m visualization_tools.lsa_tensor_studio --output ./paquetes repos-train --catalog ../repos_train/docs/catalog --cache-manifest ./cache/manifest.jsonl --dataset lsa64 --split train --index ./indices/lsa64-train.jsonl
 ```
 
-Para vincular un paquete LSAT ya extraído, elegí `--dataset lsat` y usá `--packages RUTA_DEL_PAQUETE` en lugar de `--cache-manifest`. El paquete debe incluir su recibo de identidad, puntos, tensores y par de texto. Se cotejan la partición del catálogo y las huellas antes de escribir el índice.
+Para vincular paquetes LSA-T ya extraídos, elegí `--dataset lsat` e indicá `--packages RUTA_DEL_PAQUETE --annotations RUTA_META_CSV`. Para desarrollo local dentro de Train, agregá `--split dev --local-partition RUTA_DEL_MANIFIESTO_DEV`. El índice guarda tanto la partición de repos_train como el uso local.
 
 ## Ejecutar en Windows
 

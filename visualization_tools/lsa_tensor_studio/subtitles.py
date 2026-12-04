@@ -7,11 +7,10 @@ from bisect import bisect_left
 import csv
 from functools import lru_cache
 from html.parser import HTMLParser
-import json
 from pathlib import Path
 import re
 
-from . import packages
+from . import library, packages
 
 
 SUBTITLE_SCHEMA = "lsa-studio-subtitles/1"
@@ -104,23 +103,10 @@ def parse_cues(text: str, format: str, offset_ms: int = 0) -> list[dict]:
 
 
 def _published_row(package: packages.Package) -> dict | None:
-    path = package.path / "dataset.jsonl"
-    if not path.is_file():
+    row = package.dataset_row()
+    catalog_row = library.index(package.path.parent).get(package.path.name, {})
+    if row is None or library.is_isolated(row) or library.is_isolated(catalog_row):
         return None
-    rows = []
-    with path.open(encoding="utf-8-sig") as handle:
-        for line in handle:
-            if line.strip():
-                row = json.loads(line)
-                if isinstance(row, dict) and row.get("package_id") == package.data["id"]:
-                    rows.append(row)
-    if len(rows) > 1:
-        raise ValueError("Hay más de un subtítulo publicado para este paquete.")
-    if not rows:
-        return None
-    row = rows[0]
-    if row.get("points_sha256") not in (None, package.data["points_sha256"]):
-        raise ValueError("El subtítulo publicado corresponde a otro registro de puntos.")
     return row if isinstance(row.get("text"), str) and row["text"].strip() else None
 
 
@@ -163,12 +149,13 @@ def match_editorial_cues(raw: str, reference: str, windows: list[tuple[int, int]
 def official_parts(package: packages.Package, row: dict, windows: list[tuple[int, int]]) -> list[str] | None:
     source = package.data["source"]
     status = (source.get("identity") or {}).get("status")
+    metadata = LSAT_META if LSAT_META.is_file() else package.path.parent.parent / "lsa_t_official_release" / "meta.csv"
     if (len(windows) < 2 or status not in {"roi_de_recibo", "historico_acreditado_por_muestra"}
             or not source.get("sha256") or row.get("source_video_sha256") != source["sha256"]
-            or not LSAT_META.is_file()):
+            or not metadata.is_file()):
         return None
-    stat = LSAT_META.stat()
-    raw = official_cues(LSAT_META, stat.st_mtime_ns, stat.st_size).get(row.get("clip_id"))
+    stat = metadata.stat()
+    raw = official_cues(metadata, stat.st_mtime_ns, stat.st_size).get(row.get("clip_id"))
     return match_editorial_cues(raw, row["text"], windows) if raw else None
 
 

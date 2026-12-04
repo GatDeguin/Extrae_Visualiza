@@ -84,6 +84,26 @@ def test_studio_assets_and_media_types(viewer):
     assert get("/manus-estudio/atlas-no-publicado.js")[0] == 404
 
 
+def test_full_catalog_is_local_and_uses_the_viewer_session(viewer):
+    get, wifi = viewer
+    html = "/explorar/?dataset=lsa64"
+    if wifi:
+        assert get(html, authenticated=False)[0] == 403
+    assert b"corpus-panel" in get(html)[2]
+    web = "/explorar/visualization_tools/lsa_tensor_studio/web/"
+    for local, shared in [("studio-bridge.js", "/studio-bridge.js"),
+                          ("manus-estudio/contract-placeholder", None),
+                          ("vendor/three/three.module.min.js", "/vendor/three/three.module.min.js")]:
+        if shared:
+            assert get(web+local)[2] == get(shared)[2]
+        else:
+            assert get(web+local)[0] == 404
+    assert get("/explorar/pages/corpus-browser.mjs")[1].get_content_type() == "text/javascript"
+    assert get("/explorar/safari_prototype/site/vendor/mediapipe/wasm/vision_wasm_internal.wasm")[1].get_content_type() == "application/wasm"
+    assert get("/explorar/pages/../README.md")[0] == 404
+    assert get(web + "api/state")[0] == 404
+
+
 def test_only_files_in_studio_manifest_are_served(tmp_path, monkeypatch):
     studio = tmp_path / "manus-estudio"
     studio.mkdir()

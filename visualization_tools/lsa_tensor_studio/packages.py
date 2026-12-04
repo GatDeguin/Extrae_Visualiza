@@ -219,6 +219,22 @@ class Package:
         for chunk in self.data["chunks"]:
             yield chunk, read_npz(self.path / chunk["file"])
 
+    def dataset_row(self) -> dict | None:
+        path = self.path / "dataset.jsonl"
+        if not path.is_file():
+            return None
+        with path.open(encoding="utf-8-sig") as handle:
+            rows = [json.loads(line) for line in handle if line.strip()]
+        matches = [row for row in rows if isinstance(row, dict) and row.get("package_id") == self.data["id"]]
+        if len(matches) > 1:
+            raise ValueError("Hay más de una referencia para este paquete.")
+        if not matches:
+            return None
+        row = matches[0]
+        if row.get("points_sha256") not in (None, self.data["points_sha256"]):
+            raise ValueError("La referencia corresponde a otro registro de puntos.")
+        return row
+
     def derived(self, verify: bool = False) -> dict:
         manifest = read_json(self.path / "derived.json")
         self.validate_chunks(manifest)

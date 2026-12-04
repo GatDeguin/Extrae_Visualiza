@@ -13,15 +13,48 @@
 <body>
   <header><div class="bar"><a class="brand" href="./" aria-label="Extrae Visualiza, inicio"><span class="logomark" aria-hidden="true"></span>Extrae<span class="slash">/</span>Visualiza</a><a class="repo" href="https://github.com/GatDeguin/Extrae_Visualiza">Repositorio <span aria-hidden="true">↗</span></a></div></header>
   <main>
-    <div class="intro"><div><p class="eyebrow">Lengua de Señas Argentina</p><h1>Explorador de señas</h1></div><p>Explorá el avatar con el ejemplo o seguí tus propios movimientos en el navegador.</p></div>
+    <div class="intro"><div><p class="eyebrow">Lengua de Señas Argentina</p><h1>Explorador de señas</h1></div><p>Explorá LSA-T y LSA64, abrí una captura o seguí tus movimientos en el avatar.</p></div>
     <div class="sources" aria-label="Fuente de movimiento">
       <button id="demo" aria-pressed="true">Ejemplo</button>
       <select id="exercise" aria-label="Movimiento del ejemplo"><option value="sequence">Secuencia de manos</option><option value="pinch">Oposición y pinza</option><option value="wrist">Muñeca y base del pulgar</option><option value="curl">Palma y puño</option><option value="point">Índice y dos dedos</option><option value="stance">Cuerpo entero y apoyos</option></select>
       <button id="open" aria-pressed="false">Abrir video</button><input id="file" type="file" accept="video/*" hidden>
       <button id="camera" aria-pressed="false">Usar cámara</button><span id="status" role="status">Cargando el ejemplo…</span>
     </div>
+    <details id="corpus-panel" class="library">
+      <summary>Explorar los corpus <span>LSA-T y LSA64</span></summary>
+      <div class="filters">
+        <label>Corpus<select id="corpus"><option value="lsat">LSA-T · frases</option><option value="lsa64">LSA64 · señas aisladas</option></select></label>
+        <label>Partición del catálogo<select id="corpus-split"><option value="">Todas</option><option>train</option><option>dev</option><option>test</option></select></label>
+        <label class="wide">Buscar por ID, texto o grabación<input type="search" id="corpus-query" autocomplete="off"></label>
+        <label id="class-filter" hidden>Clase<select id="corpus-class"></select></label>
+        <label id="signer-filter" hidden>Participante<select id="corpus-signer"></select></label>
+        <label>Material<select id="corpus-material"><option value="">Todo el catálogo</option><option value="points">Con referencia H553</option><option value="video">Con huella de video</option></select></label>
+      </div>
+      <div class="library-results">
+        <div>
+          <p id="corpus-count" role="status"></p>
+          <ul id="corpus-rows" aria-label="Resultados del catálogo"></ul>
+          <div class="paging"><button id="corpus-prev" type="button">Anterior</button><output id="corpus-page"></output><button id="corpus-next" type="button">Siguiente</button></div>
+        </div>
+        <article id="corpus-card" aria-label="Material de la referencia" hidden>
+          <h2 id="corpus-title"></h2><p id="corpus-id"></p><p id="corpus-meta"></p><p id="corpus-text"></p>
+          <button id="corpus-native" type="button">Ver pose desde la fuente</button>
+          <label class="file-action">Abrir secuencia H553 local <input id="corpus-sequence" type="file" accept=".json,application/json"></label>
+          <label class="file-action">Abrir video local <input id="corpus-video" type="file" accept="video/*,.mp4,.mov,.webm"></label>
+          <p id="corpus-availability"></p><p id="corpus-links"></p><output id="corpus-file-status" role="status"></output>
+        </article>
+      </div>
+      <details class="imports"><summary>Incorporar textos, índices o manifiestos locales</summary>
+        <p>Con el <code>meta.csv</code> de LSA-T podés buscar por subtítulo. Los índices H553 identifican paquetes de puntos y los manifiestos RGB permiten cotejar un video por SHA-256. Estos archivos se leen en tu dispositivo.</p>
+        <label>Textos de LSA-T <input type="file" id="corpus-csv" accept=".csv,text/csv"></label>
+        <label>Índice H553 o manifiesto de videos <input type="file" id="hub-manifest" accept=".jsonl,.ndjson" multiple></label>
+        <label>Buscar un video importado por huella <input type="file" id="hub-video" accept="video/*" disabled></label>
+        <output id="hub-status" role="status"></output>
+        <p><a href="https://github.com/GatDeguin/repos_train">Catálogo y preparación de material en repos_train</a></p>
+      </details>
+    </details>
     <div class="workspace">
-      <section class="viewer" aria-label="Visor sincronizado"><div class="viewer-head">
+      <section id="active-viewer" class="viewer" aria-label="Visor sincronizado" tabindex="-1"><div class="viewer-head">
         <div class="avatar-views" role="group" aria-label="Vista del avatar">
           <button id="tab-model" type="button" aria-pressed="true" aria-controls="model">Avatar 3D</button>
           <button id="tab-manus" type="button" aria-pressed="false" aria-controls="pane-manus">Estudio MANUS</button>
@@ -29,7 +62,8 @@
         <div class="transport"><button id="play" disabled>Reproducir</button><input id="seek" type="range" aria-label="Tiempo de reproducción" min="0" max="6" step=".01" value="0" disabled><output id="clock">0:00</output></div></div>
         <div id="model"></div>
         <div id="pane-manus" class="manus-pane" hidden><p role="status">Cargando el estudio MANUS…</p></div>
-        <p id="caption" hidden></p>
+        <div id="sequence-controls" class="paging" hidden><button id="prior-frame" type="button">Cuadro anterior</button><output id="sequence-position"></output><button id="next-frame" type="button">Cuadro siguiente</button></div>
+        <p id="caption" hidden></p><p id="clip-reference" hidden></p>
       </section>
       <aside>
         <section class="panel"><h2>Puntos de la captura</h2>
@@ -49,12 +83,6 @@
       <p>Guardá un perfil de proporciones para probarlo en otra toma de la misma persona. Las longitudes se expresan respecto del ancho de hombros.</p>
       <button id="save-profile">Guardar perfil</button> <label>Aplicar perfil <input id="load-profile" type="file" accept=".json"></label>
       <button id="clear-profile">Usar medidas de la toma</button> <output id="profile-status" role="status"></output>
-    </details>
-    <details class="help"><summary>Material local de repos_train</summary>
-      <p>Elegí el <code>manifest.jsonl</code> de un lote de videos y después su archivo local. El visor coteja el SHA-256 y guarda el ID, la partición y el texto de referencia junto al cuadro. <a href="https://github.com/GatDeguin/repos_train">Abrir el catálogo</a></p>
-      <label>Manifiesto <input type="file" id="hub-manifest" accept=".jsonl,.ndjson"></label>
-      <label>Video del manifiesto <input type="file" id="hub-video" accept="video/*" disabled></label>
-      <output id="hub-status" role="status"></output>
     </details>
     <details class="help"><summary>Subtítulos y herramientas de escritorio</summary>
       <p>Cargá un archivo SRT o VTT para leer los subtítulos en el tiempo del video. Las capturas se procesan en tu dispositivo.</p>

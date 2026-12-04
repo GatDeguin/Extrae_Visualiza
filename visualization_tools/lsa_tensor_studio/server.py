@@ -27,7 +27,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 import numpy as np
 
-from . import hand_appearance, hand_motion, jobs, packages, tensor_preview
+from . import hand_appearance, hand_motion, jobs, library, packages, tensor_preview
 
 WEB = Path(__file__).with_name("web")
 LOG = logging.getLogger(__name__)
@@ -36,9 +36,25 @@ WIFI_COOKIE = "lsa_wifi"
 PRIVATE_RANGES = tuple(map(IPv4Network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
 CLIENT_DISCONNECTED = (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)
 MANUS_PREFIX = "/manus-estudio/"
+EXPLORER_WEB = "/explorar/visualization_tools/lsa_tensor_studio/web"
+EXPLORER_FILES = {
+    "index.html", "pages/studio.mjs", "pages/studio.css", "pages/profiles.mjs", "pages/frames.mjs",
+    "pages/corpus-browser.mjs", "pages/corpus.mjs", "pages/corpus-native.mjs", "pages/corpus-sequence.mjs", "pages/repos-train.mjs",
+    "pages/local-digest.mjs",
+    "pages/datasets/lsat.json", "pages/datasets/lsa64.json", "pages/manus-poses.json", "pages/manus-poses.mjs",
+    "pages/topology.json", "pages/canonical-face.json", "pages/calibration.mjs", "pages/record-viewport.mjs",
+    "pages/subtitulos.mjs", "pages/evaluacion.html", "pages/evaluacion.mjs", "safari_prototype/site/landmarker.mjs",
+    "safari_prototype/site/vendor/mediapipe/vision_bundle.mjs", "safari_prototype/site/vendor/mediapipe/holistic_landmarker.task",
+    "safari_prototype/site/vendor/mediapipe/wasm/vision_wasm_internal.js",
+    "safari_prototype/site/vendor/mediapipe/wasm/vision_wasm_internal.wasm",
+}
+EXPLORER_POLICY = ("default-src 'self'; img-src 'self' blob: data:; "
+                   "connect-src 'self' blob: https://raw.githubusercontent.com https://huggingface.co https://*.hf.co; "
+                   "media-src 'self' blob:; style-src 'self'; style-src-attr 'unsafe-inline'; "
+                   "script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; frame-ancestors 'none'")
 STATIC_TYPES = {
     ".js": "text/javascript", ".mjs": "text/javascript", ".bin": "application/octet-stream",
-    ".glb": "model/gltf-binary", ".html": "text/html; charset=utf-8",
+    ".glb": "model/gltf-binary", ".html": "text/html; charset=utf-8", ".wasm": "application/wasm",
 }
 VIEWER_POLICY = ("default-src 'self'; img-src 'self' blob:; connect-src 'self' blob:; "
                  "style-src 'self'; script-src 'self'; frame-ancestors 'none'")
@@ -90,7 +106,9 @@ def wifi_binding(value: str) -> tuple[str, WifiAccess]:
 
 
 def wifi_card(card: dict) -> dict:
-    return {name: value for name, value in card.items() if name != "source"}
+    public = {name: value for name, value in card.items() if name != "source"}
+    public["name"] = Path(str(card["name"]).replace("\\", "/")).name
+    return public
 
 
 @functools.lru_cache(maxsize=8)
@@ -246,6 +264,7 @@ class StudioData:
 
     def card(self, package):
         card = package.card()
+        card["library"] = library.descriptor(package, library.index(self.runner.root).get(package.path.name))
         if card["frames"] <= 2500:
             times = [load_chunk(package.path, chunk)["timestamp_us"] for chunk in package.data["chunks"]]
             card["timestamps_us"] = np.concatenate(times).tolist()
@@ -460,7 +479,7 @@ def make_handler(data: StudioData, wifi: WifiAccess | None = None):
             query = parse_qs(url.query)
             key = query.get("clave", [""])[0] if url.path == "/acceso" else ""
             if wifi.accepts_key(key):
-                destination = urlencode({name: query[name][0] for name in ("package", "view") if name in query})
+                destination = urlencode({name: query[name][0] for name in ("package", "view", "dataset") if name in query})
                 self.begin(HTTPStatus.SEE_OTHER, "text/plain", 0, {
                     "Location": "/" + ("?" + destination if destination else ""),
                     "Set-Cookie": f"{WIFI_COOKIE}={wifi.key}; Path=/; HttpOnly; SameSite=Lax",
@@ -527,8 +546,20 @@ def make_handler(data: StudioData, wifi: WifiAccess | None = None):
         def get_resource(self):
             url = urlsplit(self.path)
             query = {key: value[0] for key, value in parse_qs(url.query).items()}
-            if url.path.startswith(MANUS_PREFIX):
-                name = url.path[len(MANUS_PREFIX):]
+            resource = url.path
+            if resource.startswith(EXPLORER_WEB + "/"):
+                resource = resource[len(EXPLORER_WEB):]
+            elif resource.startswith("/explorar/"):
+                name = resource[len("/explorar/"):] or "index.html"
+                if name not in EXPLORER_FILES:
+                    raise FileNotFoundError("Recurso del explorador desconocido.")
+                path = WEB.parents[2] / name
+                with path.open("rb") as file:
+                    self.begin(HTTPStatus.OK, static_type(path), os.fstat(file.fileno()).st_size, policy=EXPLORER_POLICY)
+                    shutil.copyfileobj(file, self.wfile, 256 * 1024)
+                return
+            if resource.startswith(MANUS_PREFIX):
+                name = resource[len(MANUS_PREFIX):]
                 if not name or name.endswith("/"):
                     name += "index.html"
                 path = manus_file(name)
@@ -542,9 +573,9 @@ def make_handler(data: StudioData, wifi: WifiAccess | None = None):
                     shutil.copyfileobj(resource, self.wfile, 256 * 1024)
                 return
             static = {
-                "/", "/index.html", "/app.js", "/viewer.js", "/style.css", "/tensor-view.js", "/model3d.js",
+                "/", "/index.html", "/app.js", "/viewer.js", "/library-view.js", "/style.css", "/tensor-view.js", "/model3d.js",
                 "/model3d.css", "/avatar-materials.js", "/avatar-motion.js", "/hand-kinematics.js",
-                "/hand-surface.js", "/hand-tissue.js", "/anthropometry.js", "/pose-derivatives.js", "/hand-reconstruction.js",
+                "/hand-surface.js", "/hand-tissue.js", "/hand-optics.js", "/anthropometry.js", "/pose-derivatives.js", "/hand-reconstruction.js",
                 "/body-anatomy.js", "/face-anatomy.js",
                 "/manus-hand.js", "/manus-skin.js", "/manus-lod.js", "/assets/manus/left.glb", "/assets/manus/right.glb",
                 "/assets/manus/left-thickness.bin", "/assets/manus/right-thickness.bin", "/assets/manus/skin-dark.jpg",
@@ -556,18 +587,27 @@ def make_handler(data: StudioData, wifi: WifiAccess | None = None):
                 "/vendor/three/GLTFLoader.js", "/vendor/three/BufferGeometryUtils.js",
                 "/vendor/three/LICENSE", "/studio-bridge.js",
             }
-            if url.path in static:
-                path = WEB / (url.path.strip("/") or "index.html")
+            if resource in static:
+                path = WEB / (resource.strip("/") or "index.html")
                 content = path.read_bytes()
                 if wifi and path.name == "index.html":
                     content = content.replace(b"<body>", b'<body class="wifi-view">', 1)
                 self.send(content, static_type(path))
                 return
+            if resource != url.path:
+                raise FileNotFoundError("Recurso del explorador desconocido.")
             if url.path == "/api/state":
-                if wifi:
+                if query.get("summary") == "1":
+                    with data.runner.lock:
+                        job = None if wifi or data.runner.job is None else dict(data.runner.job)
+                    self.json({"job": job, "library_version": library.version(data.runner.root)})
+                elif wifi:
                     self.json({"job": None, "packages": [wifi_card(card) for card in data.runner.cards()]})
                 else:
                     self.json(data.runner.state())
+                return
+            if url.path == "/api/library":
+                self.json({"packages": library.cards(data.runner.root)})
                 return
             if url.path == "/api/topology":
                 from .tensors import topology
@@ -581,6 +621,13 @@ def make_handler(data: StudioData, wifi: WifiAccess | None = None):
             if url.path == "/api/package":
                 card = data.card(package)
                 self.json(wifi_card(card) if wifi else card)
+            elif url.path == "/api/web-sequence":
+                from .web_sequence import export_sequence
+                reference = library.descriptor(package, library.index(data.runner.root).get(package.path.name))
+                sequence = export_sequence(package, reference)
+                name = f"{package.path.name}-secuencia.json"
+                self.send(packages.canonical(sequence), "application/json; charset=utf-8",
+                          headers={"Content-Disposition": f'attachment; filename="{name}"'})
             elif url.path == "/api/frame":
                 self.json(data.frame(package, int(query["index"])))
             elif url.path == "/api/avatar-frames":

@@ -29,7 +29,7 @@ flowchart LR
 | `spaces.json` y archivos `.npz` del directorio indicado por el índice | Descripción de los espacios y sus ejes, valores tensoriales y máscaras. |
 | `dataset.jsonl` | Índice que vincula `tensors_index` con el texto de referencia `text`. También registra el origen (`clip_id`) y la partición del corpus. |
 
-En los paquetes importados desde `repos_train`, el campo `target_unit` conserva el valor histórico `complete_video_published_text`. Describe el alcance del **texto publicado**. El campo `word_sign_alignment` vale `null`. Al preparar los datos se sigue `tensors_index` para cargar los valores numéricos y se tokeniza `text` de la misma referencia. [Generación del índice de pares](../visualization_tools/lsa_tensor_studio/jobs.py) · [Importación de repos_train](../visualization_tools/lsa_tensor_studio/repos_train.py)
+En el índice `lsa-repos-train-pair/2`, LSA-T usa `task=translation` y `target_unit=complete_video_published_text`. LSA64 usa `task=isolated_sign` y `target_unit=isolated_sign_class`, con clase, participante y repetición. El lector interpreta también los paquetes históricos. En ambos casos `word_sign_alignment` vale `null`. Se sigue `tensors_index` para cargar los valores y se tokeniza `text` de la misma referencia. [Integración de los corpus](corpus-lsa.md) · [Importación de repos_train](../visualization_tools/lsa_tensor_studio/repos_train.py)
 
 ## Ejecutar el entrenamiento
 
