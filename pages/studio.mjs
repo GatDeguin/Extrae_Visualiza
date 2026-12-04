@@ -102,7 +102,7 @@ function showMeasurements(f) {
   const distance=a&&b?Math.hypot((a[0]-b[0])*f.width/f.height,a[1]-b[1]):null;
   byId('measurement').textContent=ref && distance?'Distancia proyectada índice–meñique ('+(hand===511?'izq.':'der.')+') · '+(distance*ref.mm_per_image_height).toFixed(1)+' mm.':'';
 }
-function display(f) {
+function display(f,continuous=playing) {
   frame=f;
   if (mode!=='sequence') f.segment_id=epoch;
   f.playbackOnly=playing;
@@ -118,7 +118,7 @@ function display(f) {
   const caption=byId('caption');
   caption.textContent=captionAt(cues,t);
   caption.hidden=!caption.textContent;
-  studio.update(f,sourceLabel,caption.textContent);
+  studio.update(f,sourceLabel,caption.textContent,playing && continuous,epoch);
   if (mode==='sequence') {
     byId('sequence-position').textContent=(f.index+1)+' / '+sequence.frames.length+' · '+t.toFixed(3)+' s'+(f.time_valid===false?' (estimado)':'');
     byId('prior-frame').disabled=f.index===0;
@@ -154,7 +154,7 @@ function sampleVideo(force=false, metadata=null) {
     if(optical){f.hand_surface=optical.surface;f.optical_sections=optical.profiles;}
     lastOptical=f.timestamp_us;
   }
-  display(f);
+  display(f,!force);
   sampledVideo.hidden=false;
   const submitted=performance.now();
   costSamples.push(submitted-began);
@@ -232,7 +232,7 @@ function refreshCorpusReference(getRow) {
   if (row?.text && row.text!==hubProvenance.text) {
     corpusReference({...hubProvenance,text:row.text});
     sourceLabel=corpusLabel(hubProvenance);
-    if (frame) studio.update(frame,sourceLabel,captionAt(cues,frame.timestamp_us/1e6));
+    if (frame) studio.update(frame,sourceLabel,captionAt(cues,frame.timestamp_us/1e6),playing,epoch);
   }
 }
 function openSequence(data,source) {
@@ -246,7 +246,7 @@ function openSequence(data,source) {
 function showSequencePosition(t,force=false) {
   sequenceTime=t;
   const offset=frameAt(sequence.frames,Math.round(t*1e6));
-  if (force || frame?.index!==offset) display(sequenceFrame(sequence,offset));
+  if (force || frame?.index!==offset) display(sequenceFrame(sequence,offset),!force);
 }
 function showDemo(message='Ejemplo sintético · poses de MANUS') {
   select('demo','Ejemplo · '+byId('exercise').selectedOptions[0].textContent);
@@ -261,13 +261,17 @@ function tick(now) {
   if (previousWall===0) previousWall=now;
   if (now-previousWall>=1000/15) {
     try {
+      const elapsed=(now-previousWall)/1000;
+      const stalled=activeView==='manus' && elapsed>0.25;
       if (mode==='demo') {
-        demoTime=(demoTime+(now-previousWall)/1000)%demoDuration;
+        demoTime=(demoTime+(stalled?1/15:elapsed))%demoDuration;
         display(example(demoTime));
       } else if (mode==='sequence') {
         const end=sequence.frames.at(-1).timestamp_us/1e6;
-        showSequencePosition(Math.min(end,sequenceTime+(now-previousWall)/1000));
-        if (sequenceTime>=end) {playing=false; paintControls(); return;}
+        const next=sequence.frames[frame.index+1]?.timestamp_us/1e6;
+        const target=sequenceTime+elapsed;
+        showSequencePosition(Math.min(end,stalled && Number.isFinite(next)?Math.min(target,next):target));
+        if (sequenceTime>=end) {playing=false; runClock(); return;}
       } else sampleVideo();
     } catch (err) {fail(err);return;}
     previousWall=now;
@@ -276,6 +280,7 @@ function tick(now) {
 }
 function runClock() {
   cancelAnimationFrame(animation);stopVideoClock();previousWall=0;
+  if(!playing && frame)studio.update(frame,sourceLabel,byId('caption').textContent,false,epoch);
   if(playing && (mode==='video' || mode==='camera') && video.requestVideoFrameCallback)videoCallback=video.requestVideoFrameCallback(eachVideoFrame);
   else if(playing)animation=requestAnimationFrame(tick);
   paintControls();
@@ -332,13 +337,13 @@ play.onclick=async()=>{
   }
 };
 video.onplay=()=>{if(mode==='video' && ready){playing=true;runClock();}};
-video.onpause=video.onended=()=>{if(mode==='video' && ready){playing=false;paintControls();}};
+video.onpause=video.onended=()=>{if(mode==='video' && ready){playing=false;runClock();}};
 video.onloadeddata=()=>{if(mode==='video' && ready){try{sampleVideo(true);paintControls();}catch(err){fail(err);}}};
 video.ondurationchange=()=>{if(mode==='video')paintControls();};
 video.onseeked=resetAfterSeek;
 video.onerror=()=>{if(mode==='video' && url && video.error)fail(Error('El navegador no pudo decodificar este video.'));};
 seek.oninput=()=>{
-  if(mode==='demo') {demoTime=Number(seek.value);display(example(demoTime));previousWall=0;}
+  if(mode==='demo') {demoTime=Number(seek.value);display(example(demoTime),false);previousWall=0;}
   if(mode==='sequence') {showSequencePosition(Number(seek.value),true);previousWall=0;}
 };
 for (const [id,delta] of [['prior-frame',-1],['next-frame',1]]) byId(id).onclick=()=>{
@@ -398,7 +403,7 @@ document.addEventListener('visibilitychange',()=>{
   if(!document.hidden)return;
   if(mode==='camera'){showDemo('Cámara cerrada al salir de la página.');return;}
   if(mode==='video')video.pause();
-  playing=false;cancelAnimationFrame(animation);paintControls();
+  playing=false;runClock();
 });
 window.addEventListener('pagehide',()=>{++epoch;ready=false;recorder.stop(true);stopMedia();});
 window.addEventListener('pageshow',e=>{if(e.persisted && canonical)showDemo();});

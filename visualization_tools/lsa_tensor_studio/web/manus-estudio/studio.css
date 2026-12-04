@@ -12,6 +12,8 @@ dialog.model-dialog{width:min(510px,calc(100vw - 32px));max-height:90svh;overflo
 @media(prefers-reduced-motion:reduce){.spinner{animation-duration:2.1s}}
 .lsa-linked .av-editor{grid-template-rows:minmax(0,1fr) auto auto}
 .lsa-linked.is-following .transport,#capturePanel[hidden]{display:none}
+#captureNotice{position:absolute;bottom:58px;left:50%;transform:translateX(-50%);max-width:85%;width:max-content;padding:3px 8px;border-radius:4px;background:#202624e8;color:#f4f4ee;text-align:center;pointer-events:none}
+#captureNotice:empty{display:none}
 #capturePanel{display:flex;align-items:center;gap:16px;padding:10px clamp(12px,2.5vw,36px);background:#232726;border-top:1px solid #464c48}
 .capture-mode{display:flex;gap:2px;flex:none;border:1px solid #676b64;border-radius:6px;padding:2px}
 .capture-mode button{color:#e6e8e2;padding:6px 9px;border-radius:4px;font-size:13px}

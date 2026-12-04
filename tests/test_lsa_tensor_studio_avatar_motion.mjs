@@ -124,3 +124,17 @@ test('stopping cancels a block in flight and stale deliveries never change the d
   tick(2000);
   assert.deepEqual(seen, []);
 });
+
+test('MANUS resumes from the next sample after a long renderer stall, then uses source time',async()=>{
+  const frames=Array.from({length:12},(_,i)=>frame(i,.2));
+  const seen=[];
+  let tick;
+  const stop=playAvatar({frame:frames[0],length:frames.length,speed:.25,maxCatchUpMs:250,
+    minInterpolationInterval:Infinity,readFrames:async(a,b)=>frames.slice(a,b),frameDuration:()=>40,
+    draw:()=>assert.fail(),commit:f=>seen.push(f.index),finish:()=>{},
+    schedule:fn=>{tick=fn;return 1;},cancel(){}});
+  await Promise.resolve();
+  for(const time of [0,16,3016,3032,3175,3176,3336])tick(time);
+  assert.deepEqual(seen,[1,2,3]);
+  stop();
+});

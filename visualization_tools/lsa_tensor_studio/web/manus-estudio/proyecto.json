@@ -43,6 +43,7 @@
     "avatar-animation.js",
     "avatar-app.js",
     "avatar-binding.js",
+    "capture-playback.js",
     "avatar-export.js",
     "avatar-poses.js",
     "avatar-raster.js",

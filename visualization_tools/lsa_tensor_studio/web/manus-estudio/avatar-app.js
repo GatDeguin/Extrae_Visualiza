@@ -4,6 +4,7 @@ import {createAvatarViewer} from './avatar-viewer.js';
 import {attachHandPanel,getHandJoint} from './studio-hands.js';
 import {actors,native,regions,frames,commonClips,initialState,matchClip,poseDocument,parsePoseFile,fold} from './studio-session.js';
 import {capturePose} from './lsa-capture.js';
+import {createCapturePlayback} from './capture-playback.js';
 
 drawIcons();
 const $=id=>document.getElementById(id);
@@ -14,6 +15,8 @@ const rawAxes=['x','y','z'].map(k=>({id:k,label:'Rotación local '+k.toUpperCase
 const route=new URLSearchParams(location.search);
 const linked=route.get('lsa')==='1' && window.parent!==window;
 let following=linked,latest=null,displayed=null,activeSurface=true;
+const capturePlayback=createCapturePlayback();
+let presentation=null,exportingPose=false;
 const firstId=actors.some(a=>a.id===route.get('actor'))?route.get('actor'):'female';
 let state=initialState(),appearance={variant:firstId,outfit:native(firstId)?'studio':'original',color:null};
 let info={},viewer,handPanel,importFile=null,activeTab='pose',activeFocus='body',activeMode='skin',activeSide=route.get('side')==='left'?'left':'right';
@@ -49,8 +52,12 @@ function slider(node,id,row,value,format,change){
   const update=()=>{fill(input);out.value=format(+input.value);};
   input.oninput=()=>{update();change(+input.value);};update();return input;
 }
-const runtimeState=()=>({...state,rawBones:state.rawByActor[appearance.variant]||{},waitingForCapture:following&&!state.capture});
-function update(){viewer?.applyState(runtimeState());}
+function runtimeState(useDisplay=true){
+  const capture=useDisplay && following && state.capture ? presentation?.capture ?? state.capture : state.capture;
+  return {...state,capture,face:capture && capture.face!==state.capture?.face?{...state.face,...capture.face}:state.face,
+    rawBones:state.rawByActor[appearance.variant]||{},waitingForCapture:following&&!capture};
+}
+function update(){if(!exportingPose)viewer?.applyState(runtimeState());}
 function captureStatus() {
   const c=state.capture;
   $('captureStatus').textContent=c?[(following?'':'Copia · ')+c.source,
@@ -58,6 +65,7 @@ function captureStatus() {
     c.segment_id==null?'':'Segmento '+c.segment_id].filter(Boolean).join(' · '):
     following?'Esperando el cuadro H553…':'Edición manual';
   $('captureCaption').textContent=c?.caption||'';
+  $('captureNotice').textContent=following ? presentation?.notice||'' : '';
   $('captureSupport').textContent=c?['Cuerpo','Rostro','Mano izq.','Mano der.'].map((label,i)=>
     label+' '+(c.support[i]?c.support[i]+'/'+[33,478,21,21][i]:'sin observación')).join(' · '):'';
 }
@@ -65,6 +73,7 @@ function applyCapture(){
   if(!ready||!following||!activeSurface)return;
   displayed=latest;
   const capture=latest?capturePose(latest.frame,latest.source,latest.caption):null;
+  presentation=capturePlayback.update(capture,latest?.playing??!!latest?.frame?.playbackOnly,latest?.stream??latest?.source);
   state=initialState();state.autoBlink=false;
   if(capture){state.capture=capture;state.face={...state.face,...capture.face};}
   update();captureStatus();
@@ -72,7 +81,7 @@ function applyCapture(){
 }
 function setFollowing(next,refreshInspector=true){
   if(!linked||following===next)return;
-  playback(false);following=next;
+  playback(false);following=next;capturePlayback.reset();presentation=null;
   document.body.classList.toggle('is-following',next);
   $('followCapture').setAttribute('aria-pressed',String(next));
   $('editCapture').setAttribute('aria-pressed',String(!next));
@@ -87,6 +96,7 @@ if(linked){
     const data=e.data;
     if(data?.type==='lsa:visibility' && typeof data.visible==='boolean'){
       activeSurface=data.visible;viewer?.setVisible(activeSurface);
+      if(!activeSurface){capturePlayback.reset();displayed=null;presentation=null;}
       if(activeSurface&&displayed!==latest)applyCapture();
     }else if(data?.type==='lsa:frame'){
       latest=data.frame?data:null;applyCapture();
@@ -378,7 +388,11 @@ async function save(kind){
   await run('Preparando la descarga…',async()=>{
     if(kind==='image')download(await viewer.image(),base+'.png');
     else{const suffix={complete:'completo',skin:'en-pose',anatomy:'anatomia',hand:'mano-'+activeSide,handAnatomy:'anatomia-mano-'+activeSide};
-      download(await viewer.exportModel(kind,state.movement==='none'?null:state.movement,currentClip?.duration),base+'-'+suffix[kind]+'.glb');}
+      exportingPose=true;
+      try{
+        viewer.applyState(runtimeState(false));
+        download(await viewer.exportModel(kind,state.movement==='none'?null:state.movement,currentClip?.duration),base+'-'+suffix[kind]+'.glb');
+      }finally{exportingPose=false;update();}}
     tell('Descarga preparada.');
   });
 }

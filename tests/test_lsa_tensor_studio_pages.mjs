@@ -55,11 +55,17 @@ test('MANUS reutiliza su ventana y recibe el último cuadro al cargar o volver a
   ready(url.origin, {});
   assert.equal(messages.length, 0);
   iframe.dispatchEvent(new Event('load'));
-  assert.deepEqual(messages.at(-1), {data: {type: 'lsa:frame', frame, source: 'Ejemplo', caption: 'Primera seña'}, origin: url.origin});
+  assert.deepEqual(messages.at(-1), {data: {type: 'lsa:frame', frame, source: 'Ejemplo', caption: 'Primera seña', playing:false, stream:'Ejemplo'}, origin: url.origin});
   ready(url.origin, child);
   assert.equal(studio.recordingCanvas(), canvas);
   studio.update(frame, 'Ejemplo', 'Subtítulo corregido');
   assert.equal(messages.at(-1).data.caption, 'Subtítulo corregido');
+  studio.update(frame, 'Ejemplo', 'Subtítulo corregido', true, 'paquete-1');
+  assert.equal(messages.at(-1).data.playing, true);
+  const duringPlayback=messages.length;
+  studio.update(frame, 'Ejemplo', 'Subtítulo corregido', false, 'paquete-1');
+  assert.equal(messages.length, duringPlayback+1);
+  assert.equal(messages.at(-1).data.playing, false);
   studio.setVisible(false);
   assert.deepEqual(messages.at(-1).data, {type: 'lsa:visibility', visible: false});
   assert.equal(studio.recordingCanvas(), null);
@@ -68,6 +74,6 @@ test('MANUS reutiliza su ventana y recibe el último cuadro al cargar o volver a
   assert.equal(messages.length, count);
   studio.setVisible(true);
   assert.equal(children.length, 1);
-  assert.deepEqual(messages.at(-1).data, {type: 'lsa:frame', frame: next, source: 'Webcam', caption: ''});
+  assert.deepEqual(messages.at(-1).data, {type: 'lsa:frame', frame: next, source: 'Webcam', caption: '', playing:false, stream:'Webcam'});
 });
 

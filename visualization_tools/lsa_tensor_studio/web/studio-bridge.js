@@ -49,9 +49,10 @@ export function createStudioBridge(host) {
         host.append(iframe);
       } else if (ready) synchronize();
     },
-    update(frame, source, caption) {
-      if (latest.frame === frame && latest.source === source && latest.caption === caption) return;
-      latest = {type: 'lsa:frame', frame, source, caption};
+    update(frame, source, caption, playing = Boolean(frame?.playbackOnly), stream = source) {
+      if (latest.frame === frame && latest.source === source && latest.caption === caption &&
+          latest.playing === playing && latest.stream === stream) return;
+      latest = {type: 'lsa:frame', frame, source, caption, playing, stream};
       if (visible && ready) send(latest);
     },
     recordingCanvas() {

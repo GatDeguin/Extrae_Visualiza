@@ -343,7 +343,8 @@ function renderCaptions() {
   byId('caption-band').hidden = !visible;
   const source = state.package?.name ?? state.package?.id
     ?? (state.follow ? state.job?.current_name ?? modeLabels[state.job?.mode]?.[1] : '');
-  studio.update(state.frame, source ?? '', text);
+  const advancing=Boolean((state.playing && state.frame?.playbackOnly) || (state.follow && isActive()));
+  studio.update(state.frame, source ?? '', text, advancing, state.package?.id ?? source);
 }
 
 function publishCaptions(track) {
@@ -695,6 +696,7 @@ function setPlaying(playing, previousFrameCost = 0, restoreDetails = true) {
   state.playing = playing;
   syncButtons();
   if (!playing || !state.package?.frames) {
+    if (avatarWasPlaying && state.view==='manus') renderCaptions();
     if (avatarWasPlaying) renderModel();
     if (avatarWasPlaying && restoreDetails && state.frame?.playbackOnly) {
       navigate(state.slot, {playback: true});
@@ -727,6 +729,7 @@ function setPlaying(playing, previousFrameCost = 0, restoreDetails = true) {
       frame: state.frame, length: item.frames, speed,
       // MANUS receives source observations on commit, at the original timestamps.
       minInterpolationInterval: manus ? Infinity : window.matchMedia('(max-width: 700px), (pointer: coarse)').matches ? 45 : 0,
+      maxCatchUpMs: manus ? 250 : Infinity,
       readFrames: async (start, end, signal) => {
         const block = await request('avatar-frames', {
           params: {id: item.id, start, end, links}, signal, binary: true,

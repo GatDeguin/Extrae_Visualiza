@@ -54,6 +54,12 @@ function basis(a,b) {
   return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x,z.clone().cross(x),z));
 }
 
+// Use the same two measured axes for the independent HD wrist and its playback limit.
+export function palmOrientation(points) {
+  if (![0,5,9,17].every(i=>points[i])) return null;
+  return basis(vector(points[9]).sub(vector(points[0])),vector(points[5]).sub(vector(points[17])));
+}
+
 // Two corresponding axes retain twist (notably the palm); a single measured
 // segment supplies swing only and keeps the authored axial rotation.
 export function aim(bone,current,target,currentHint,targetHint) {

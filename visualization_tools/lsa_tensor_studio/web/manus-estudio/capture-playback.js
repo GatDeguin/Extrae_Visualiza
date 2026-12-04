@@ -1,0 +1,93 @@
+import {Quaternion,Vector3} from './vendor/three.core.min.js';
+import {palmOrientation} from './lsa-capture.js';
+
+// Media time, independent of display refresh and the user's playback speed.
+const HOLD_US=120000;
+const WRIST_RAD_PER_US=1440*Math.PI/180/1e6;
+const sideNames=['izquierda','derecha'];
+const sideIds=['L','R'];
+
+function limitWrist(view,prior,side,step) {
+  const key='hand.'+sideIds[side], before=prior.rotations[key], after=view.rotations[key];
+  if(before && after){
+    const from=new Quaternion().fromArray(before), to=new Quaternion().fromArray(after);
+    if(from.angleTo(to)>step) view.rotations[key]=from.rotateTowards(to,step).toArray();
+  }
+  // In HD the rig follows measured vectors. A rigid rotation about the wrist
+  // preserves the finger lengths, bends and missing landmarks of this sample.
+  const points=view.hands[side], from=palmOrientation(prior.hands[side]), to=palmOrientation(points);
+  if(!from || !to || from.angleTo(to)<=step)return;
+  const delta=from.rotateTowards(to,step).multiply(to.invert());
+  const wrist=new Vector3().fromArray(points[0]);
+  view.hands[side]=points.map(p=>p?new Vector3().fromArray(p).sub(wrist).applyQuaternion(delta).add(wrist).toArray():null);
+}
+
+function holdHand(view,prior,side){
+  view.hands[side]=prior.hands[side];
+  view.support[2+side]=prior.support[2+side];
+  for(const field of ['rotations','channels']){
+    for(const [key,value] of Object.entries(prior[field])){
+      if(key.endsWith('.'+sideIds[side]) && /^(hand|thumb|index|middle|ring|pinky)/.test(key))view[field][key]=value;
+    }
+  }
+}
+
+function displayCopy(c){
+  return {...c,hands:c.hands.slice(),support:c.support.slice(),rotations:{...c.rotations},channels:{...c.channels}};
+}
+
+export function createCapturePlayback(){
+  let prev,streamId,lastObserved,lastFace,hands=[],result;
+  function reset(){prev=null;lastObserved=null;lastFace=null;hands=[];result=null;streamId=null;}
+  function update(raw,playing,stream){
+    if(!raw){reset();return {capture:null,notice:''};}
+    const t=raw.timestamp_us;
+    const timed=Number.isSafeInteger(t) && Number.isSafeInteger(raw.index);
+    if(playing && timed && prev && streamId===stream && t===prev.timestamp_us && raw.index===prev.index && raw.segment_id===prev.segment_id){
+      return result;
+    }
+    const continuous=!!(playing && timed && prev && streamId===stream && Number.isSafeInteger(prev.timestamp_us)
+      && raw.index>prev.index && t>prev.timestamp_us && t-prev.timestamp_us<=HOLD_US);
+    if(!continuous)reset();
+    const sameSegment=continuous && prev.segment_id===raw.segment_id;
+    if(!sameSegment){hands=[];lastFace=null;}
+    let capture=raw,notice='';
+    if(raw.support.some(Boolean)){
+      if(sameSegment){
+        capture=displayCopy(raw);
+        for(const [side,last] of hands.entries()){
+          if(last && raw.support[side+2] && t-last.timestamp_us<=HOLD_US)
+            limitWrist(capture,last,side,(t-last.timestamp_us)*WRIST_RAD_PER_US);
+        }
+      }
+      lastObserved=capture;
+      const held=[];
+      if(raw.support[1])lastFace=raw;
+      else if(lastFace && t-lastFace.timestamp_us<=HOLD_US){
+        capture=displayCopy(lastObserved);
+        capture.face=lastFace.face;
+        capture.blendshapes=lastFace.blendshapes;
+        capture.support[1]=lastFace.support[1];
+        // If pose landmarks still locate the head, use that current rotation.
+        if(!capture.rotations.head && lastFace.rotations.head)capture.rotations.head=lastFace.rotations.head;
+        held.push('rostro');
+      }else lastFace=null;
+      for(let side=0;side<2;side++){
+        if(raw.support[side+2])hands[side]=lastObserved;
+        else if(hands[side] && t-hands[side].timestamp_us<=HOLD_US){
+          if(!held.length)capture=displayCopy(lastObserved);
+          holdHand(capture,hands[side],side);
+          held.push('mano '+sideNames[side]);
+        }else hands[side]=null;
+      }
+      if(held.length)notice='Pose anterior de '+held.join(' y ')+' · sin observación';
+    }else if(continuous && lastObserved && t-lastObserved.timestamp_us<=HOLD_US){
+      capture=lastObserved;
+      notice='Sin observación · se mantiene el cuadro '+lastObserved.frame_index;
+    }
+    prev=raw;streamId=stream;
+    result={capture,notice};
+    return result;
+  }
+  return {update,reset};
+}

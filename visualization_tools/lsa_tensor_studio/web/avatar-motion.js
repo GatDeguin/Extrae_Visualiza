@@ -98,7 +98,7 @@ export function decodeAvatarBlock(buffer) {
 }
 
 export function playAvatar({ frame, length, speed, readFrames, frameDuration, draw, commit, finish,
-  minInterpolationInterval = 0,
+  minInterpolationInterval = 0, maxCatchUpMs = Infinity,
   schedule = requestAnimationFrame, cancel = cancelAnimationFrame }) {
   const controller = new AbortController();
   const buffer = new Map();
@@ -160,7 +160,9 @@ export function playAvatar({ frame, length, speed, readFrames, frameDuration, dr
         }
         break;
       }
-      started = deadline;
+      // A long renderer stall can cover an entire sign. Resume the MANUS
+      // transport at the next sample and let its captions follow that clock.
+      started = now-deadline>maxCatchUpMs ? now : deadline;
       current = next;
       buffer.delete(current.index);
       next = buffer.get(current.index + 1);
