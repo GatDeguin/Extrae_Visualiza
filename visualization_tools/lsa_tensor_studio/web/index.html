@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
+  <link rel="icon" type="image/svg+xml" href="/manus-estudio/mark.svg">
   <title>Estudio LSA · Visor de puntos y tensores</title>
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/model3d.css">
@@ -127,6 +128,7 @@
         <div class="view-tabs" role="tablist" aria-label="Vistas del cuadro">
           <button id="tab-video" data-view="video" role="tab" type="button" aria-selected="true" aria-controls="pane-video">Video y puntos</button>
           <button id="tab-model" data-view="model" role="tab" type="button" aria-selected="false" aria-controls="pane-model" tabindex="-1">Avatar 3D</button>
+          <button id="tab-manus" data-view="manus" role="tab" type="button" aria-selected="false" aria-controls="pane-manus" tabindex="-1">Estudio MANUS</button>
           <button id="tab-tensor" data-view="tensor" role="tab" type="button" aria-selected="false" aria-controls="pane-tensor" tabindex="-1">Tensores</button>
         </div>
         <div id="pane-video" role="tabpanel" aria-labelledby="tab-video">
@@ -141,6 +143,9 @@
         <div id="pane-model" role="tabpanel" aria-labelledby="tab-model" hidden>
           <div id="model3d-mount"></div>
           <p id="model3d-message" class="view-message" role="status">Abrí un paquete o iniciá una captura para animar el avatar.</p>
+        </div>
+        <div id="pane-manus" class="manus-pane" role="tabpanel" aria-labelledby="tab-manus" hidden>
+          <p role="status">Cargando el estudio MANUS…</p>
         </div>
         <div id="pane-tensor" class="tensor-pane" role="tabpanel" aria-labelledby="tab-tensor" hidden>
           <div class="tensor-mode" aria-label="Tipo de inspección tensorial">

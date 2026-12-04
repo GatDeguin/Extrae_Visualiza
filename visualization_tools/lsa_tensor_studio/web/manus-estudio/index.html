@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#191b1d"><meta name="description" content="Manus. Un estudio 3D para posar personajes, articular sus manos, explorar la anatomía y diseñar la iluminación.">
+<meta property="og:image" content="./assets/avatar-estudio.jpg">
+<title>Manus — Estudio de avatares 3D</title><link rel="icon" href="./mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./avatar.css"><link rel="stylesheet" href="./studio-hands.css"><link rel="stylesheet" href="./studio.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body class="body-workspace unified">
+<header class="global">
+  <div class="brand"><img src="./mark.svg" alt="" width="32" height="32"><strong>Manus</strong></div><span class="brand-rule"></span>
+  <button id="characterPicker" class="character-picker" aria-haspopup="dialog" aria-label="Cambiar personaje"><img id="activePortrait" src="assets/avatar-female-portrait.jpg" alt=""><span><small>Personaje</small><strong id="activeName">Manus femenino</strong></span><i data-icon="chevronDown"></i></button>
+  <div class="head-actions"><button class="quiet" id="help" aria-label="Guía del estudio"><i data-icon="help"></i><span>Guía</span></button><button class="export" id="export" aria-expanded="false" aria-controls="exportMenu"><i data-icon="download"></i>Exportar</button>
+  <div id="exportMenu" class="menu" hidden>
+    <button id="completeExport"><i data-icon="cube"></i><span>Personaje y animaciones (.glb)</span></button>
+    <button id="modelExport"><i data-icon="joints"></i>Personaje en pose (.glb)</button>
+    <button id="atlasExport" hidden><i data-icon="anatomy"></i>Anatomía en pose (.glb)</button>
+    <button id="handExport" hidden><i data-icon="hand"></i>Mano de detalle (.glb)</button>
+    <button id="handAtlasExport" hidden><i data-icon="anatomy"></i>Anatomía de la mano (.glb)</button>
+    <button id="pngExport"><i data-icon="image"></i>Vista actual (.png)</button>
+    <button id="poseExport"><i data-icon="file"></i>Pose del estudio (.json)</button>
+    <button type="button" data-project><i data-icon="code"></i>Proyecto Three.js (.zip)</button>
+  </div></div>
+</header>
+<main class="body-layout">
+<section class="av-editor" aria-label="Avatar en tres dimensiones">
+ <div class="av-stage" id="avStage">
+  <div id="avCanvas" tabindex="0" aria-label="Visor 3D del personaje"></div>
+  <div class="av-title"><h1 id="frameTitle">Cuerpo completo</h1></div>
+  <div id="avModes" class="av-modes" role="group" aria-label="Visualización"><button data-mode="skin" aria-pressed="true"><i data-icon="layers"></i>Superficie</button><button data-mode="anatomy" aria-pressed="false"><i data-icon="anatomy"></i>Anatomía</button><button data-mode="rig" aria-pressed="false"><i data-icon="bones"></i>Rig</button></div>
+  <div class="av-tools" role="group" aria-label="Cámara"><button id="zoomIn" aria-label="Acercar" title="Acercar"><i data-icon="zoomIn"></i></button><button id="zoomOut" aria-label="Alejar" title="Alejar"><i data-icon="zoomOut"></i></button><button id="flip" aria-label="Ver el lado opuesto" title="Ver el lado opuesto"><i data-icon="flip"></i></button><button id="frame" aria-label="Reencuadrar" title="Reencuadrar"><i data-icon="frame"></i></button></div>
+  <div class="av-focus" role="group" aria-label="Encuadrar una región">
+    <button data-focus="body" aria-pressed="true">Cuerpo</button><button data-focus="torso" aria-pressed="false">Torso</button><button data-focus="face" aria-pressed="false">Rostro</button>
+    <button data-focus="hand.L" aria-label="Mano izquierda" aria-pressed="false">Mano izq.</button><button data-focus="hand.R" aria-label="Mano derecha" aria-pressed="false">Mano der.</button><button data-focus="feet" aria-pressed="false">Pies</button>
+  </div>
+  <div class="av-status" id="viewStatus" role="status"></div><div id="loading" class="loading" role="status"><span class="spinner"></span><span id="loadText">Cargando el personaje…</span></div>
+ </div>
+ <section id="capturePanel" aria-label="Cuadro del extractor" hidden>
+  <div class="capture-mode"><button id="followCapture" type="button" aria-pressed="true">Seguir captura</button><button id="editCapture" type="button" aria-pressed="false">Editar copia</button></div>
+  <div class="capture-description"><span id="captureStatus">Esperando el cuadro H553…</span><small id="captureSupport"></small><span id="captureCaption"></span></div>
+ </section>
+ <section class="transport" aria-label="Reproducción"><button id="play" class="play" aria-label="Reproducir movimiento"><span aria-hidden="true">▶</span></button><div class="transport-choice"><label for="clip">Movimiento</label><select id="clip"></select></div><div class="timeline"><label for="time">Tiempo del ciclo</label><input id="time" type="range" min="0" max="1000" value="0"><output id="timeCode" for="time">0,0 s</output></div><select id="speed" aria-label="Velocidad de reproducción"><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="1.5">1,5×</option></select></section>
+</section>
+<aside class="av-inspector" aria-label="Inspector del personaje">
+ <div class="inspector-heading"><h2>Inspector</h2></div>
+ <nav class="av-tabs tool-tabs" aria-label="Controles de edición"><button data-tab="pose" aria-pressed="true"><i data-icon="joints"></i>Pose</button><button data-tab="hands" aria-pressed="false"><i data-icon="hand"></i>Manos</button><button data-tab="face" aria-pressed="false"><i data-icon="eye"></i>Rostro</button><button data-tab="studio" aria-pressed="false"><i data-icon="sun"></i>Aspecto</button></nav>
+ <section class="av-panel layer-panel" id="layersPanel" hidden><div class="sec-title"><h3>Capas anatómicas</h3><i data-icon="anatomy"></i></div><p id="atlasDescription" class="model-note"></p><div class="layer-list"><button data-layer="bones" aria-pressed="true"><i style="--chip:#ddc69a"></i>Huesos</button><button data-layer="muscles" aria-pressed="true"><i style="--chip:#bb6953"></i>Músculos</button><button data-layer="tendons" aria-pressed="true"><i style="--chip:#d4ae7b"></i>Tendones</button></div><label for="atlasSearch">Buscar estructura</label><input class="atlas-search" id="atlasSearch" type="search" list="atlasNames" placeholder="Nombre de la estructura" autocomplete="off"><datalist id="atlasNames"></datalist><p class="readout" id="structure" role="status"></p><div class="isolate-actions"><button id="isolate" disabled>Aislar y acercar</button><button id="showAll" hidden>Ver conjunto</button></div></section>
+ <div data-page="pose">
+ <section class="av-panel"><div class="sec-title"><h3>Postura</h3></div><select id="pose" class="wide" aria-label="Pose inicial"></select></section>
+ <section class="av-panel" id="jointsSection"><div class="sec-title"><h3>Articulación</h3><button id="reset" class="small-icon" title="Restablecer articulaciones" aria-label="Restablecer articulaciones"><i data-icon="reset"></i></button></div><label for="region">Región</label><select id="region" class="wide"></select><label for="joint">Articulación</label><select id="joint" class="wide"></select><button class="joint-focus" id="jointFocus"><i data-icon="frame"></i>Acercar a la articulación</button><div id="angles" class="control-list"></div></section>
+ <section class="av-panel"><div class="sec-title"><h3>Pose guardada</h3></div><div class="file-actions"><button id="savePose"><i data-icon="download"></i>Guardar pose</button><button id="openPose"><i data-icon="file"></i>Cargar pose</button></div><input id="poseFile" type="file" accept=".json,application/json" hidden></section>
+ </div>
+ <div data-page="hands" hidden><div id="handPanel"></div><p class="av-panel model-note" id="noHands" hidden>Este modelo no tiene una mano reconocida para editar.</p></div>
+ <div data-page="face" hidden><section class="av-panel"><div class="sec-title"><h3>Expresión y mirada</h3><button id="faceReset" class="small-icon" title="Expresión neutra" aria-label="Expresión neutra"><i data-icon="reset"></i></button></div><div id="facialPresets"><label for="expression">Expresión</label><select class="wide" id="expression"><option value="neutral">Neutra</option><option value="smile">Sonrisa</option><option value="joy">Alegría</option><option value="surprise">Sorpresa</option><option value="serious">Seriedad</option></select><label class="check-line"><input id="autoBlink" type="checkbox">Parpadeo durante el movimiento</label></div><p id="noFace" class="model-note" hidden>Este modelo no incluye controles de expresión compatibles.</p><div class="control-list" id="expressions"></div></section></div>
+ <div data-page="studio" hidden>
+ <section class="av-panel"><div class="sec-title"><h3>Vestuario</h3><i data-icon="layers"></i></div><label for="outfit" class="sr-only">Conjunto</label><select id="outfit" class="wide"></select>
+ <div id="colorRow" class="wardrobe-row"><label for="fabric">Tinte de la prenda</label><div class="fabric-pick"><input type="color" id="fabric" value="#ffffff"><button id="resetTint" class="small-icon" aria-label="Color original" title="Color original"><i data-icon="reset"></i></button></div></div>
+ <div id="pantsRow" hidden><label for="pants">Pantalón</label><select id="pants" class="wide"><option value="black">Carbón</option><option value="blue">Azul noche</option></select></div></section>
+ <section class="av-panel"><div class="sec-title"><h3>Iluminación</h3><i data-icon="sun"></i></div><div class="light-choices"><button data-light="studio" aria-pressed="true"><i data-icon="sun"></i>Estudio</button><button data-light="portrait" aria-pressed="false"><i data-icon="eye"></i>Retrato</button><button data-light="side" aria-pressed="false"><i data-icon="contrast"></i>Lateral</button><button data-light="rim" aria-pressed="false"><i data-icon="rim"></i>Contraluz</button></div><div id="lightSliders" class="control-list"></div><label class="check-line"><input id="shadows" type="checkbox" checked>Sombras</label><div class="wardrobe-row"><label for="background">Fondo</label><div class="fabric-pick"><input type="color" id="background" value="#485051"><button id="resetBackground" class="small-icon" aria-label="Fondo de estudio" title="Fondo de estudio"><i data-icon="reset"></i></button></div></div></section>
+ <section class="av-panel"><div class="sec-title"><h3>Materiales</h3></div><label for="finish">Acabado de la piel</label><select id="finish" class="wide"><option value="natural">Natural</option><option value="matte">Mate</option><option value="satin">Satinado</option></select><div id="surfaceSliders" class="control-list"></div><label class="check-line"><input id="quality" type="checkbox" checked>Alta definición</label></section>
+ </div>
+</aside></main>
+<footer class="av-footer"><span><span class="status-square"></span>Three.js <b>r180</b></span><div><i data-icon="mouse"></i>Arrastrá para orbitar<span class="foot-sep"></span>Rueda o dos dedos para acercar</div><span id="engine" class="render-api"></span></footer>
+<div class="toast" id="toast" role="status"></div>
+<dialog id="characters" class="model-dialog"><div class="dialog-top"><h2>Elegir personaje</h2><button class="small-icon" data-close aria-label="Cerrar selector"><i data-icon="x"></i></button></div><div id="modelGrid" class="model-grid"></div><p class="model-note" id="modelFacts"></p><div class="import-area"><button id="openModel" class="import-model"><i data-icon="cube"></i>Importar modelo GLB</button><input id="modelFile" type="file" accept=".glb,model/gltf-binary" hidden></div></dialog>
+<dialog id="guide"><div class="dialog-top"><h2>Guía del estudio</h2><button class="small-icon" data-close aria-label="Cerrar guía"><i data-icon="x"></i></button></div>
+ <p>El selector superior cambia el personaje de la escena. Podés probar una postura, vestirlo desde Aspecto y usar la barra de reproducción para detener el movimiento en cualquier instante.</p>
+ <p>En Manos, elegí un lado y mové un dedo. Al volver al cuerpo vas a ver el gesto en ese mismo personaje. La inspección de alta definición muestra la malla de estudio y sus tejidos con los controles de esa mano.</p>
+ <p>Superficie, Anatomía y Rig cambian lo que ves en el visor. En Anatomía podés buscar y aislar estructuras. Los cuerpos de Manus usan un atlas registrado. Los otros personajes muestran una referencia construida sobre sus articulaciones.</p>
+ <p>Guardá la pose del estudio para reutilizar cuerpo, manos y expresión. Exportar permite descargar el personaje editado, una captura, la mano de detalle o el proyecto Three.js.</p>
+ <details class="asset-credits"><summary>Créditos de los modelos</summary><p><a href="assets/CREDITOS-AVATAR.md">Cuerpo masculino</a> · <a href="assets/CREDITOS-FEMENINO.md">Cuerpo femenino</a> · <a href="assets/CREDITOS.md">Manos</a> · <a href="assets/CREDITOS-VESTUARIO.md">Vestuario</a> · <a href="assets/ANATOMIA-CREDITOS.md">BodyParts3D</a> · <a href="personajes/CREDITOS.txt">Personajes Rocketbox</a></p></details>
+</dialog>
+<script type="module" src="./avatar-app.js"></script><script type="module" src="./proyecto.js"></script>
+</body></html>

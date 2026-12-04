@@ -1,6 +1,7 @@
 import {createModel3D, projectFrame} from '../visualization_tools/lsa_tensor_studio/web/model3d.js';
 import {createPoseDerivatives} from '../visualization_tools/lsa_tensor_studio/web/pose-derivatives.js';
 import {createOpticalSampler} from '../visualization_tools/lsa_tensor_studio/web/hand-optics.js';
+import {createStudioBridge} from '../visualization_tools/lsa_tensor_studio/web/studio-bridge.js';
 import {setupCalibration} from './calibration.mjs';
 import {readVideoManifest, matchVideo} from './repos-train.mjs';
 import {createPoseLibrary} from './manus-poses.mjs';
@@ -19,14 +20,46 @@ const regionNames = {hand_left:'Mano izquierda',hand_right:'Mano derecha',palm_l
   brow_left:'Ceja izquierda',brow_right:'Ceja derecha',iris_left:'Iris izquierdo',iris_right:'Iris derecho'};
 const components = ['pose','face','hand_left','hand_right'];
 const colors = ['#9acde8','#f0b595','#7fe4bd','#f5a6d3'];
-const model = createModel3D(byId('model'));
-const recorder=setupRecorder(byId('model').querySelector('canvas'),byId('record-avatar'),byId('record-status'));
+const studio = createStudioBridge(byId('pane-manus'));
+let model, activeView, sourceLabel = '';
+const recorder = setupRecorder(
+  () => activeView === 'manus' ? studio.recordingCanvas() : byId('model').querySelector('canvas'),
+  byId('record-avatar'), byId('record-status'), () => studio.releaseRecordingCanvas()
+);
 const solver=createPoseDerivatives(), samplePixels=createOpticalSampler();
 const calibration=setupCalibration(overlay,()=>frame,()=>{if(frame){plot(frame);showMeasurements(frame);}});
 let lastOptical=-Infinity, costSamples=[], hubRows=[], hubProvenance=null,hubRequest=0, personalProfile=null;
 let videoCallback=null, captureDelay=[], skippedSource=0, priorPresented=null;
 let topology, canonical, poseLibrary, frame, mode, epoch=0, url, stream, tracker, factory, ready=false;
 let frameIndex=0, demoTime=0, playing=false, previousWall=0, lastVideoTime=-1, animation=0, cues=[];
+
+function setAvatarView(view, syncUrl = false) {
+  if (view === activeView) return;
+  recorder.stop();
+  activeView = view;
+  const manus = view === 'manus';
+  byId('model').hidden = manus;
+  byId('pane-manus').hidden = !manus;
+  byId('tab-model').setAttribute('aria-pressed', String(!manus));
+  byId('tab-manus').setAttribute('aria-pressed', String(manus));
+  studio.setVisible(manus);
+  const url = new URL(location.href);
+  if (!manus) {
+    if (!model) {
+      model = createModel3D(byId('model'));
+      model.setView?.(url.searchParams.get('vista'), url.searchParams.get('angulo'));
+    }
+    model.update(frame, topology);
+    model.resize();
+  }
+  if (syncUrl) {
+    if (manus) url.searchParams.set('view', 'manus');
+    else url.searchParams.delete('view');
+    history.replaceState(null, '', url);
+  }
+}
+byId('tab-model').onclick = () => setAvatarView('model', true);
+byId('tab-manus').onclick = () => setAvatarView('manus', true);
 
 function stamp(s) {
   return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
@@ -73,7 +106,7 @@ function display(f) {
   if (!f.avatar_derivative) f.avatar_derivative=solver.update(f,projectFrame(f,'avatar').positions,
     personalProfile ? measures=>applyProfile(personalProfile,measures) : null);
   f.anthropometry=f.avatar_derivative.anthropometry;
-  model.update(f,topology);
+  if (activeView === 'model') model.update(f,topology);
   plot(f); matrix(); showMeasurements(f);
   const t=f.timestamp_us/1e6;
   byId('clock').textContent=stamp(t);
@@ -81,6 +114,7 @@ function display(f) {
   const caption=byId('caption');
   caption.textContent=captionAt(cues,t);
   caption.hidden=!caption.textContent;
+  studio.update(f,sourceLabel,caption.textContent);
   byId('download').disabled=false;
 }
 function paintControls() {
@@ -145,21 +179,25 @@ function stopMedia() {
   if (url) URL.revokeObjectURL(url);
   url=null;
 }
-function select(name) {
+function select(name, label) {
   recorder.stop();
   ++hubRequest;hubProvenance=null;solver.reset();calibration.reset();costSamples=[];lastOptical=-Infinity;
   captureDelay=[];skippedSource=0;priorPresented=null;
   byId('timing').textContent='Las mediciones de tiempo empiezan al abrir la cámara o un video.';
   ++epoch; ++seekGeneration; ready=false;playing=false;stopMedia();mode=name;frame=null;frameIndex=0;lastVideoTime=-1;previousWall=0;
-  seek.value=0;byId('clock').textContent='0:00';byId('caption').hidden=true;byId('download').disabled=true;
+  sourceLabel=label;
+  seek.value=0;byId('clock').textContent='0:00';byId('caption').textContent='';byId('caption').hidden=true;byId('download').disabled=true;
   byId('matrix').textContent='—';components.forEach((_,i)=>byId('n'+i).textContent='—');
   cues=[];byId('subs').value='';byId('subStatus').textContent='';
-  ctx.clearRect(0,0,overlay.width,overlay.height);model.update(null,topology);paintControls();
+  ctx.clearRect(0,0,overlay.width,overlay.height);
+  if (activeView === 'model') model.update(null,topology);
+  studio.update(null,sourceLabel,'');paintControls();
   return epoch;
 }
 function example(t){return demoFrame(canonical,t,poseLibrary,byId('exercise').value);}
 function showDemo(message='Ejemplo sintético · poses de MANUS') {
-  select('demo');demoTime=0;ready=true;display(example(0));paintControls();status.textContent=message;
+  select('demo','Ejemplo · '+byId('exercise').selectedOptions[0].textContent);
+  demoTime=0;ready=true;display(example(0));paintControls();status.textContent=message;
 }
 function fail(err) {
   const reason=err.name==='NotAllowedError'?'Permiso de cámara denegado.':err.name==='NotFoundError'?'No se encontró una cámara.':err.message;
@@ -201,7 +239,7 @@ async function resetAfterSeek() {
   } catch (error) {if(version===epoch && sequence===seekGeneration) fail(error);}
 }
 async function startMedia(name,file,provenance=null) {
-  const version=select(name);
+  const version=select(name,name==='camera'?'Cámara en vivo':file.name);
   hubProvenance=provenance;
   status.textContent=name==='camera'?'Solicitando acceso a la cámara…':'Abriendo video…';
   try {
@@ -323,8 +361,8 @@ try {
   const query=new URLSearchParams(location.search);
   const exercise=byId('exercise');
   if(Array.from(exercise.options).some(option=>option.value===query.get('ejercicio')))exercise.value=query.get('ejercicio');
+  setAvatarView(query.get('view')==='manus'?'manus':'model');
   showDemo();
-  model.setView?.(query.get('vista'),query.get('angulo'));
   const start=Number(query.get('t'));
   if(Number.isFinite(start) && start>0){
     demoTime=Math.min(start,demoDuration);display(example(demoTime));

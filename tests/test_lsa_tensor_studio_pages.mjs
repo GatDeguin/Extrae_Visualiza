@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {demoFrame, detectedFrame, regionTensor, relationsFor} from '../pages/frames.mjs';
+import {createStudioBridge} from '../visualization_tools/lsa_tensor_studio/web/studio-bridge.js';
 
 test('el ejemplo anima las dos manos y conserva los 553 slots del extractor', () => {
   const face=JSON.parse(readFileSync(new URL('../pages/canonical-face.json',import.meta.url)));
@@ -21,5 +22,52 @@ test('los puntos ausentes conservan su índice y quedan fuera de los cálculos',
   assert.equal(regionTensor(f,[511,512]).covariance,null);
   assert.deepEqual(relationsFor(f,[{kind:'a',source:0,target:1},{kind:'b',source:1,target:2}]),
     [{kind:'a',source:0,target:1,value:Math.hypot(2,1)}]);
+});
+
+test('MANUS reutiliza su ventana y recibe el último cuadro al cargar o volver a la vista', () => {
+  const messages = [], children = [];
+  const canvas = {};
+  const child = {
+    postMessage: (data, origin) => messages.push({data, origin}),
+    manusRecordingCanvas: () => canvas,
+  };
+  const iframe = new EventTarget();
+  Object.assign(iframe, {contentWindow: child, contentDocument: {defaultView: child, getElementById: () => ({})}});
+  const window = new EventTarget();
+  const status = {hidden: false};
+  const host = {
+    ownerDocument: {defaultView: window, createElement: () => iframe},
+    append: el => children.push(el), querySelector: () => status,
+  };
+  const studio = createStudioBridge(host);
+  const frame = {index: 4}, next = {index: 7};
+  studio.update(frame, 'Ejemplo', 'Primera seña');
+  assert.equal(children.length, 0);
+  studio.setVisible(true);
+  assert.deepEqual(children, [iframe]);
+  const url = new URL(iframe.src);
+  assert.ok(url.pathname.endsWith('/manus-estudio/index.html'));
+  assert.equal(url.search, '?lsa=1');
+  const ready = (origin, source) => window.dispatchEvent(Object.assign(new Event('message'), {
+    origin, source, data: {type: 'lsa:ready'},
+  }));
+  ready('https://otro.invalid', child);
+  ready(url.origin, {});
+  assert.equal(messages.length, 0);
+  iframe.dispatchEvent(new Event('load'));
+  assert.deepEqual(messages.at(-1), {data: {type: 'lsa:frame', frame, source: 'Ejemplo', caption: 'Primera seña'}, origin: url.origin});
+  ready(url.origin, child);
+  assert.equal(studio.recordingCanvas(), canvas);
+  studio.update(frame, 'Ejemplo', 'Subtítulo corregido');
+  assert.equal(messages.at(-1).data.caption, 'Subtítulo corregido');
+  studio.setVisible(false);
+  assert.deepEqual(messages.at(-1).data, {type: 'lsa:visibility', visible: false});
+  assert.equal(studio.recordingCanvas(), null);
+  const count = messages.length;
+  studio.update(next, 'Webcam', '');
+  assert.equal(messages.length, count);
+  studio.setVisible(true);
+  assert.equal(children.length, 1);
+  assert.deepEqual(messages.at(-1).data, {type: 'lsa:frame', frame: next, source: 'Webcam', caption: ''});
 });
 

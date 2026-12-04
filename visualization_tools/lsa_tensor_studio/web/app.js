@@ -1,6 +1,7 @@
 import { Picture, Chart, byId, number, timeLabel } from './viewer.js';
 import { TensorView } from './tensor-view.js';
 import { decodeAvatarBlock, playAvatar } from './avatar-motion.js';
+import { createStudioBridge } from './studio-bridge.js';
 
 const modeLabels = {
   video: ['Extraer puntos', 'Extracción desde video'],
@@ -29,8 +30,9 @@ const state = {
 const picture = new Picture();
 const chart = new Chart(slot => navigate(slot));
 const tensor = new TensorView(request);
-const views = ['video', 'model', 'tensor'];
-const publicViews = { video: 'video', model: 'avatar', tensor: 'tensors' };
+const studio = createStudioBridge(byId('pane-manus'));
+const views = ['video', 'model', 'manus', 'tensor'];
+const publicViews = { video: 'video', model: 'avatar', manus: 'manus', tensor: 'tensors' };
 const initialRoute = new URL(window.location.href).searchParams;
 
 function endpoint(path, params = {}) {
@@ -119,6 +121,7 @@ function setView(view, { focus = false, syncUrl = true } = {}) {
   tensor.open(view === 'tensor');
   if (view === 'video') picture.setFrame(state.frame, state.imageUrl);
   else picture.setFrame(state.frame);
+  studio.setVisible(view === 'manus');
   if (view === 'model') renderModel({ resize: true });
   ensureCurves();
   renderCaptions();
@@ -340,6 +343,9 @@ function renderCaptions() {
   const paragraph = byId('caption-text');
   if (paragraph.textContent !== text) paragraph.textContent = text;
   byId('caption-band').hidden = !visible;
+  const source = state.package?.name ?? state.package?.id
+    ?? (state.follow ? state.job?.current_name ?? modeLabels[state.job?.mode]?.[1] : '');
+  studio.update(state.frame, source ?? '', text);
 }
 
 function publishCaptions(track) {
@@ -553,9 +559,13 @@ async function loadCurves(item) {
   }
 }
 
+function avatarView() {
+  return state.view === 'model' || state.view === 'manus';
+}
+
 function ensureCurves() {
   const item = state.package;
-  if (!item || state.curvePackage === item || state.view === 'model' && !state.chartVisible) return;
+  if (!item || state.curvePackage === item || avatarView() && !state.chartVisible) return;
   state.curvePackage = item;
   loadCurves(item);
 }
@@ -672,7 +682,7 @@ function setPlaying(playing, previousFrameCost = 0, restoreDetails = true) {
   }
   const item = state.package;
   const current = state.slot;
-  if (current >= item.frames - 1 || state.view === 'model' && state.frame?.index !== current) {
+  if (current >= item.frames - 1 || avatarView() && state.frame?.index !== current) {
     const index = current >= item.frames - 1 ? 0 : current;
     const controller = new AbortController();
     state.frameRequest?.abort();
@@ -689,12 +699,14 @@ function setPlaying(playing, previousFrameCost = 0, restoreDetails = true) {
     return;
   }
   const speed = Number(byId('speed').value);
-  if (state.view === 'model' && state.frame) {
+  if (avatarView() && state.frame) {
     state.frameRequest?.abort();
-    const links = state.model?.usesRelations?.() ? 1 : 0;
+    const manus = state.view === 'manus';
+    const links = !manus && state.model?.usesRelations?.() ? 1 : 0;
     state.stopAvatar = playAvatar({
       frame: state.frame, length: item.frames, speed,
-      minInterpolationInterval: window.matchMedia('(max-width: 700px), (pointer: coarse)').matches ? 45 : 0,
+      // MANUS receives source observations on commit, at the original timestamps.
+      minInterpolationInterval: manus ? Infinity : window.matchMedia('(max-width: 700px), (pointer: coarse)').matches ? 45 : 0,
       readFrames: async (start, end, signal) => {
         const block = await request('avatar-frames', {
           params: {id: item.id, start, end, links}, signal, binary: true,
@@ -768,7 +780,7 @@ byId('model3d-mount').addEventListener('avatar-relations-change', () => {
   if (state.playing && state.view === 'model') setPlaying(true);
 });
 byId('point-form').addEventListener('submit', () => {
-  if (state.playing && state.view === 'model') setPlaying(false);
+  if (state.playing && avatarView()) setPlaying(false);
 }, true);
 byId('captions-enabled').addEventListener('change', renderCaptions);
 byId('caption-form').addEventListener('submit', attachCaptions);

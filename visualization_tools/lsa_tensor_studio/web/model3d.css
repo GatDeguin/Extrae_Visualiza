@@ -178,3 +178,25 @@
   .model3d-select { flex-basis: 100%; }
   .model3d-stage { height: clamp(285px, 47vh, 470px); }
 }
+.manus-pane {
+  position: relative;
+  background: #191b1d;
+}
+.manus-pane > [role="status"]:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-content: center;
+  margin: 0;
+  padding: 1rem;
+  color: #e9eeea;
+  background: #191b1d;
+}
+.manus-iframe {
+  display: block;
+  border: 0;
+  width: 100%;
+  height: clamp(32rem, 77vh, 60rem);
+  height: clamp(32rem, 77svh, 60rem);
+}

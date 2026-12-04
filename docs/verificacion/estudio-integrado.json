@@ -1,0 +1,44 @@
+{
+  "archivo_origen": "manus-estudio-three.zip",
+  "sha256_origen": "65391fd548ef6ec17c1d9a5b748a57845d63d3b44a996ac886275a6474608f37",
+  "archivos_fuente": 87,
+  "archivos_estudio_integrado": 88,
+  "recursos_de_modelo_cotejados": 41,
+  "archivos_adaptados": [
+    "LEEME.md",
+    "avatar-app.js",
+    "avatar-export.js",
+    "avatar-rig.js",
+    "avatar-viewer.js",
+    "index.html",
+    "proyecto.json",
+    "studio-character.js",
+    "studio-hand-detail.js",
+    "studio-retarget.js",
+    "studio-session.js",
+    "studio.css"
+  ],
+  "personajes": [
+    "Manus femenino",
+    "Manus masculino",
+    "Sophia",
+    "Daniel",
+    "Mia",
+    "Ethan"
+  ],
+  "prueba_lsat": {
+    "cuadros_disponibles": 111,
+    "cuadros_comparados": [
+      15,
+      103,
+      72
+    ],
+    "slots_por_cuadro": 553,
+    "subtitulo_presente": true,
+    "estructuras_atlas_femenino": 836
+  },
+  "limites": [
+    "Una vista infiere profundidad y contacto.",
+    "La prueba móvil se realizó en Chrome con ancho emulado."
+  ]
+}

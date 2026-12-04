@@ -1,0 +1,270 @@
+import { BINDING, SOLE } from './avatar-binding.js';
+import { POSES, MOVEMENTS, evaluatePose } from './avatar-poses.js';
+export { POSES, MOVEMENTS };
+export const FACE_CONTROLS=Object.freeze([
+  {id:'blink',label:'Párpados',min:0,max:1,step:.01},
+  {id:'smile',label:'Sonrisa',min:0,max:1,step:.01},
+  {id:'brow',label:'Elevación de cejas',min:0,max:1,step:.01},
+  {id:'jaw',label:'Apertura mandibular',min:0,max:1,step:.01},
+  {id:'lookX',label:'Mirada horizontal',min:-1,max:1,step:.01},
+  {id:'lookY',label:'Mirada vertical',min:-1,max:1,step:.01},
+]);
+const digits=['thumb','index','middle','ring','pinky'];
+const fingerLabels=['Pulgar','Índice','Medio','Anular','Meñique'];
+const jointLabels={pelvis:'Pelvis',spine:'Columna lumbar',chest:'Tórax inferior',upperChest:'Tórax superior',neck:'Base del cuello',neckUpper:'Cuello superior',head:'Cabeza',jaw:'Mandíbula',eye:'Ojo',clavicle:'Clavícula',scapula:'Escápula',upperArm:'Hombro',forearm:'Codo y antebrazo',forearmTwist:'Antebrazo distal',hand:'Muñeca',thigh:'Cadera',shin:'Rodilla',foot:'Tobillo',toes:'Dedos del pie'};
+const toeLabels=['Hallux','Segundo dedo','Tercer dedo','Cuarto dedo','Quinto dedo'];
+const levels=['proximal','media','distal'];
+function jointInfo(row){
+  const [base,side]=row.name.split('.');let region='tronco';let label=jointLabels[base];
+  if(['neck','neckUpper','head','jaw','eye'].includes(base)) region='cabeza';
+  if(['clavicle','scapula','upperArm','forearm','forearmTwist'].includes(base)) region='brazos';
+  if(base==='hand') region='manos';
+  if(['thigh','shin'].includes(base)) region='piernas';
+  if(['foot','toes'].includes(base)) region='pies';
+  const digit=digits.findIndex(x=>base.startsWith(x));
+  if(digit!==-1){
+    region='manos';const segment=Number(base.at(-1));
+    const suffix=Number.isFinite(segment)?(digit===0?['metacarpiano','proximal','distal'][segment-1]:levels[segment-1]):'metacarpiano';
+    label=fingerLabels[digit]+' · '+suffix;
+  }
+  const toe=base.match(/^toe(\d)_(\d)$/);
+  if(toe){region='pies';label=toeLabels[Number(toe[1])-1]+' · '+(toe[1]==='1'&&toe[2]==='2'?'distal':levels[Number(toe[2])-1]);}
+  const sideLabel=side==='L'?'izq.':side==='R'?'der.':'';
+  return Object.freeze({...row,id:row.name,side:side||null,region,label:label+(sideLabel?' '+sideLabel:'')});
+}
+export const JOINTS=Object.freeze(BINDING.map(jointInfo));
+const infoById=Object.fromEntries(JOINTS.map(j=>[j.id,j]));
+const canonical=new Map(JOINTS.map(j=>[j.id.replace(/[^a-zA-Z0-9_]/g,'').toLowerCase(),j.id]));
+export function canonicalJoint(name){return canonical.get(String(name??'').replace(/[^a-zA-Z0-9_]/g,'').toLowerCase())||null;}
+function control(id,label,min,max){return Object.freeze({id,label,min,max,step:1});}
+const flex=(min,max,label='Flexión')=>control('flex',label,min,max);
+const side=(min,max,label='Inclinación lateral')=>control('side',label,min,max);
+const twist=(min,max,label='Rotación axial')=>control('twist',label,min,max);
+const axes={
+  pelvis:[flex(-25,30,'Basculación'),side(-18,18),twist(-40,40)],
+  spine:[flex(-16,30),side(-17,17),twist(-15,15)],chest:[flex(-14,25),side(-14,14),twist(-24,24)],
+  upperChest:[flex(-10,15),side(-11,11),twist(-16,16)],
+  neck:[flex(-28,30),side(-19,19),twist(-27,27)],neckUpper:[flex(-12,15),side(-12,12),twist(-21,21)],
+  head:[flex(-21,25),side(-15,15),twist(-36,36)],jaw:[flex(0,30,'Apertura')],
+  eye:[twist(-32,32,'Mirada horizontal'),flex(-23,23,'Mirada vertical')],
+  clavicle:[control('lift','Elevación',-10,28),control('forward','Protracción',-18,24)],
+  scapula:[control('lift','Rotación superior',-12,25),control('forward','Protracción',-14,18)],
+  upperArm:[side(-57,105,'Abducción'),flex(-47,140),twist(-75,68,'Rotación interna')],
+  forearm:[flex(-48,103),twist(-86,82,'Pronación')],forearmTwist:[twist(-30,30,'Pronación distal')],
+  hand:[flex(-67,73,'Flexión palmar'),side(-23,32,'Desviación cubital')],
+  thigh:[flex(-28,107),side(-25,44,'Abducción'),twist(-37,45,'Rotación interna')],
+  shin:[flex(-5,134)],foot:[flex(-44,33,'Dorsiflexión'),side(-18,24,'Inversión')],
+  toes:[flex(-25,56,'Extensión')],
+};
+for(const d of digits){
+  axes[d+'Meta']=[flex(-4,15,'Ahuecamiento')];
+  axes[d+'1']=[flex(d==='thumb'?-19:-21,d==='thumb'?44:88),side(d==='thumb'?-18:-16,d==='thumb'?46:20,d==='thumb'?'Oposición':'Separación')];
+  axes[d+'2']=[flex(-8,d==='thumb'?57:95)];axes[d+'3']=[flex(-12,d==='thumb'?78:64)];
+}
+export function getJointControls(id){
+  const base=(canonicalJoint(id)||'').split('.')[0];
+  return axes[base] || (/^toe\d_\d$/.test(base)?[flex(-32,48,'Extensión')]:[]);
+}
+function clamp(n,min,max){return Math.max(min,Math.min(max,n));}
+const rad=Math.PI/180;
+
+/** Bind source geometry at the origin in metres; parent the rig root alongside it. */
+export function createAvatarRig(THREE,{rest=BINDING}={}){
+  const root=new THREE.Group();root.name='AvatarRig';
+  const names=rest.map(j=>j.name),bones={},points={},ends={},parents={},restLocal={};
+  const byName=new Map(rest.map(j=>[j.name,j]));
+  const vector=(a)=>new THREE.Vector3().fromArray(a);
+  for(const row of rest){points[row.name]=vector(row.position);ends[row.name]=vector(row.end);parents[row.name]=row.parent;}
+  for(const row of rest){
+    const bone=new THREE.Bone();bone.name=row.name;bone.userData.jointId=row.name;
+    bone.position.copy(points[row.name]);
+    if(row.parent){bone.position.sub(points[row.parent]);bones[row.parent].add(bone);}else root.add(bone);
+    bones[row.name]=bone;restLocal[row.name]=bone.position.clone();
+  }
+  root.updateMatrixWorld(true);
+  const skeleton=new THREE.Skeleton(names.map(k=>bones[k]));
+  const boundSkeletons=new Set([skeleton]),boundMeshes=new Set(),morphs=new Map();
+  const X=new THREE.Vector3(1,0,0),Y=new THREE.Vector3(0,1,0),Z=new THREE.Vector3(0,0,1);
+  const longitudinal=(a,b)=>points[b].clone().sub(points[a]).normalize();
+  const skinnedAxes={},handBasis={},elbowAngle={};
+  for(const name of names){
+    const [base,sideId]=name.split('.');
+    const s=sideId==='R'?-1:1;
+    const around=(axis,sign=1)=>axis.clone().multiplyScalar(sign);
+    let data={side:around(Z,-1),flex:X,twist:Y};
+    if(['clavicle','scapula'].includes(base)) data={lift:around(Z,s),forward:around(Y,-s)};
+    if(base==='jaw') data={flex:X};
+    if(base==='eye') data={twist:Y,flex:around(X,-1)};
+    if(base==='upperArm'||base==='forearm'||base==='forearmTwist'){
+      const across=longitudinal('upperArm.'+sideId,'forearm.'+sideId),distal=longitudinal('forearm.'+sideId,'hand.'+sideId);
+      const hinge=across.clone().cross(distal).normalize();
+      if(base==='upperArm') data={side:around(Z,s),flex:across.clone().cross(Z).normalize(),twist:around(across,s)};
+      if(base==='forearm'){data={flex:hinge,twist:around(distal,s)};elbowAngle[name]=Math.acos(clamp(across.dot(distal),-1,1))/rad;}
+      if(base==='forearmTwist') data={twist:around(distal,s)};
+    }
+    if(base==='hand'||digits.some(d=>base.startsWith(d))){
+      const suffix='.'+sideId;
+      const long=longitudinal('hand'+suffix,'middle1'+suffix);
+      const width=longitudinal('index1'+suffix,'pinky1'+suffix);
+      width.addScaledVector(long,-width.dot(long)).normalize();
+      const palm=width.clone().cross(long).normalize().multiplyScalar(s);
+      if(base==='hand'){
+        data={side:long.clone().cross(width).normalize(),flex:around(width,s)};
+        const dorsal=palm.clone().negate(); const x=long.clone().cross(dorsal).normalize();
+        handBasis[sideId]=new THREE.Matrix4().makeBasis(x,long,dorsal);
+      }else if(base.startsWith('thumb')){
+        const tangent=ends[name].clone().sub(points[name]).normalize();
+        const target=points['pinky1'+suffix].clone().sub(points['thumb1'+suffix]).normalize();
+        const flexAxis=tangent.clone().cross(target).normalize();
+        data={side:tangent.clone().cross(palm).normalize(),flex:flexAxis};
+      }else{
+        const tangent=ends[name].clone().sub(points[name]).normalize();
+        const curl=tangent.clone().cross(palm).normalize();
+        const spread=base.startsWith('index')?-1:base.startsWith('middle')?-.45:1;
+        data={side:around(palm,spread*s),flex:curl};
+      }
+    }
+    if(base==='thigh') data={side:around(Z,s),flex:around(X,-1),twist:around(longitudinal(name,'shin.'+sideId),s)};
+    if(base==='shin') data={flex:X};
+    if(base==='foot') data={flex:around(X,-1),side:around(Z,s)};
+    if(base==='toes'||/^toe\d_\d$/.test(base)) data={flex:around(X,-1)};
+    skinnedAxes[name]=data;
+  }
+  const plantar=SOLE.map(([point,weights])=>weights.filter(([id])=>bones[id]).map(([id,value])=>({id,value,local:vector(point).sub(points[id])})));
+  const tmpQ=new THREE.Quaternion(),worldPoint=new THREE.Vector3(),toRig=new THREE.Matrix4();
+  const skinRest=new THREE.Matrix4(),tmpHand=new THREE.Matrix4();
+  const api={root,bones,names,skeleton,parents,faceValues:{},muscleValues:{},channels:{},apply,bindScene,unbindScene,getJointWorld,getHandAttachment,pickJoint,
+    getJointControls, getJointInfo:(id)=>infoById[canonicalJoint(id)],getSkinMatrix,rest:byName};
+  function apply(state={}){
+    const result=evaluatePose(state);const channels=result.channels;
+    for(const s of ['L','R']){
+      const upper=channels['upperArm.'+s]||{};
+      const lift=Math.max(0,(upper.side||0)-16)*.18+Math.max(0,(upper.flex||0)-66)*.13;
+      if(lift>0){
+        const clav=channels['clavicle.'+s]||(channels['clavicle.'+s]={});clav.lift=(clav.lift||0)+lift*.65;
+        const scap=channels['scapula.'+s]||(channels['scapula.'+s]={});scap.lift=(scap.lift||0)+lift*.35;
+      }
+      // The radial rotation increases from the elbow to the distal forearm.
+      const fore=channels['forearm.'+s];
+      if(fore?.twist){
+        const angle=clamp(fore.twist,-86,82);
+        const distal=channels['forearmTwist.'+s]||(channels['forearmTwist.'+s]={});
+        distal._drivenTwist=angle*.74;fore.twist=angle*.26;
+      }
+    }
+    for(const id of names){
+      const bone=bones[id],tracked=state.capture?.rotations[id]&&!state.handTargets?.[id];
+      const row=tracked?state.adjustments?.[id]:channels[id];
+      if(tracked)bone.quaternion.fromArray(state.capture.rotations[id]);else bone.quaternion.identity();
+      if(tracked&&state.capture.channels[id])channels[id]={...state.capture.channels[id],flex:state.capture.channels[id].flex+(row?.flex||0)};
+      bone.scale.set(1,1,1);bone.position.copy(restLocal[id]);
+      if(!row) continue;
+      for(const control of getJointControls(id)){
+        let min=control.min,max=control.max;
+        if(elbowAngle[id] && control.id==='flex'){min=-elbowAngle[id];max=146-elbowAngle[id];}
+        const value=clamp(row[control.id]||0,min,max)+(control.id==='twist'?(row._drivenTwist||0):0);
+        const axis=skinnedAxes[id][control.id];
+        if(axis && value) bone.quaternion.multiply(tmpQ.setFromAxisAngle(axis,value*rad));
+      }
+    }
+    const b=result.breath; bones.chest.scale.set(1+.007*b,1+.0015*b,1+.009*b);
+    bones.pelvis.position.x+=result.shiftX;
+    root.updateWorldMatrix(true,true);
+    let offset=0;
+    if(state.ground!==false){
+      // Weighted underside landmarks keep toes or heel on the floor during changing stance.
+      // Evaluate in rig coordinates so a caller's own scene positioning is preserved.
+      toRig.copy(root.matrixWorld).invert();let low=Infinity;
+      for(const probe of plantar){
+        if(!probe.length) continue;
+        let y=0;
+        for(const p of probe){worldPoint.copy(p.local).applyMatrix4(bones[p.id].matrixWorld).applyMatrix4(toRig);y+=p.value*worldPoint.y;}
+        low=Math.min(low,y);
+      }
+      if(Number.isFinite(low)){offset=-low;bones.pelvis.position.y+=offset;root.updateWorldMatrix(false,true);}
+    }
+    for(const active of boundSkeletons) active.update();
+    const muscles={};
+    for(const side of ['L','R']){
+      const elbow=channels['forearm.'+side]?.flex||0,ankle=channels['foot.'+side]?.flex||0;
+      const knee=channels['shin.'+side]?.flex||0,hip=channels['thigh.'+side]?.flex||0;
+      // Flexion displaces the biceps belly; only loaded knee flexion recruits the extensor volume.
+      muscles['biceps.'+side]=clamp(elbow/78,0,1);
+      muscles['calf.'+side]=clamp(-ankle/29+Math.max(0,channels['toes.'+side]?.flex||0)/85,0,1);
+      const loaded=clamp((hip+9)/56,0,1);
+      muscles['quadriceps.'+side]=clamp(knee/93,0,1)*loaded;
+    }
+    for(const [mesh,targets] of morphs){for(const [key,index] of targets) mesh.morphTargetInfluences[index]=result.face[key]??muscles[key]??0;}
+    result.muscles=muscles;api.muscleValues=muscles;
+    // Cached bounds from a different pose can otherwise discard valid ray hits.
+    for(const mesh of boundMeshes){mesh.boundingSphere=null;mesh.boundingBox=null;}
+    api.faceValues=result.face;api.channels=channels;api.floorOffset=offset;
+    return {...result,floorOffset:offset};
+  }
+  function getJointWorld(name,target=new THREE.Vector3()){
+    const id=canonicalJoint(name);return bones[id]?bones[id].getWorldPosition(target):null;
+  }
+  function getSkinMatrix(name,target=new THREE.Matrix4()){
+    const id=canonicalJoint(name);if(!bones[id]) return null;
+    skinRest.makeTranslation(-points[id].x,-points[id].y,-points[id].z);
+    return target.multiplyMatrices(bones[id].matrixWorld,skinRest);
+  }
+  function getHandAttachment(side,target=new THREE.Matrix4()){
+    const s=String(side).toLowerCase();const id=['l','left','izquierda'].includes(s)?'L':'R';
+    tmpHand.copy(bones['hand.'+id].matrixWorld);return target.multiplyMatrices(tmpHand,handBasis[id]);
+  }
+  const bindings=new WeakMap();
+  function bindScene(scene){
+    if(bindings.has(scene)) return bindings.get(scene).summary;
+    const localMeshes=[],localSkeletons=new Map();let missing=0;
+    scene.updateWorldMatrix(true,true);
+    scene.traverse(mesh=>{
+      if(!mesh.isMesh) return;
+      if(mesh.morphTargetDictionary && mesh.morphTargetInfluences){
+        const targets=[];
+        for(const [key,index] of Object.entries(mesh.morphTargetDictionary)){
+          const normalized=key.toLowerCase();
+          const muscle=normalized.match(/^(biceps|calf|quadriceps)[._-]?([lr])$/);
+          if(muscle) targets.push([muscle[1]+'.'+muscle[2].toUpperCase(),index]);
+          else if(['blink','smile','brow'].includes(normalized)) targets.push([normalized,index]);
+        }
+        if(targets.length) morphs.set(mesh,targets);
+      }
+      localMeshes.push(mesh);
+      if(!mesh.isSkinnedMesh) return;
+      const original=mesh.skeleton;
+      if(!localSkeletons.has(original)){
+        const joints=original.bones.map(bone=>{
+          const name=canonicalJoint(bone.userData?.jointId)||canonicalJoint(bone.userData?.name)||canonicalJoint(bone.name);
+          if(!name)missing++;
+          return bones[name]||bone;
+        });
+        const shared=new THREE.Skeleton(joints,original.boneInverses.map(m=>m.clone()));localSkeletons.set(original,shared);boundSkeletons.add(shared);
+      }
+      mesh.bind(localSkeletons.get(original),mesh.bindMatrix);mesh.frustumCulled=false;boundMeshes.add(mesh);
+    });
+    const summary={meshes:localMeshes.filter(m=>m.isSkinnedMesh).length,missing};
+    bindings.set(scene,{localMeshes,localSkeletons,summary});return summary;
+  }
+  function unbindScene(scene){
+    const group=bindings.get(scene);if(!group)return;
+    for(const mesh of group.localMeshes){morphs.delete(mesh);boundMeshes.delete(mesh);}
+    for(const sk of group.localSkeletons.values()){boundSkeletons.delete(sk);sk.dispose();}
+    bindings.delete(scene);
+  }
+  function pickJoint(intersection){
+    const mesh=intersection?.object,face=intersection?.face;
+    if(!mesh?.isSkinnedMesh||!face) return null;
+    const p=mesh.worldToLocal(intersection.point.clone());const verts=[face.a,face.b,face.c];
+    const [a,b,c]=verts.map(i=>mesh.getVertexPosition(i,new THREE.Vector3()));
+    const bary=THREE.Triangle.getBarycoord(p,a,b,c,new THREE.Vector3());if(!bary) return null;
+    const weights=mesh.geometry.getAttribute('skinWeight'),indices=mesh.geometry.getAttribute('skinIndex');
+    const votes={};
+    for(let j=0;j<3;j++) for(let k=0;k<4;k++){
+      const bone=mesh.skeleton.bones[indices.getComponent(verts[j],k)];
+      const id=canonicalJoint(bone?.name);if(id)votes[id]=(votes[id]||0)+bary.getComponent(j)*weights.getComponent(verts[j],k);
+    }
+    return Object.keys(votes).sort((a,b)=>votes[b]-votes[a])[0]||null;
+  }
+  return api;
+}

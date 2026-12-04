@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Editar la mano · Manus</title>
+<script>
+const url=new URL('./',location.href);
+url.search=location.search;
+url.searchParams.set('panel','hands');
+url.hash=location.hash;
+location.replace(url.href);
+</script>
+<noscript><meta http-equiv="refresh" content="0; url=./?panel=hands"></noscript>
+</head><body><a href="./?panel=hands">Abrir Manus</a></body></html>

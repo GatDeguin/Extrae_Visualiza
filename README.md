@@ -12,6 +12,16 @@ Con **Abrir video** o **Usar cámara**, MediaPipe procesa la imagen en el navega
 
 La aplicación de escritorio permite procesar lotes, guardar secuencias y exportar los paquetes completos de entrenamiento.
 
+### Estudio MANUS dentro del explorador
+
+[Abrir directamente Estudio MANUS](https://gatdeguin.github.io/Extrae_Visualiza/?view=manus)
+
+Elegí una fuente y abrí **Estudio MANUS**. El personaje sigue los puntos del cuadro seleccionado. Usá los controles del explorador para reproducir, pausar o buscar en la seña. Podés ver el subtítulo en ese instante y volver al video, al avatar anterior o a los tensores para compararlos. En escritorio podés abrir cualquiera de los paquetes de un lote. Por Wi-Fi se usa el mismo estudio con los paquetes guardados en la PC.
+
+El selector de personaje reúne los dos cuerpos MANUS, cuatro personajes Rocketbox y la importación de GLB. En el estudio podés inspeccionar el rig, explorar músculos, huesos y tendones, acercar una mano en detalle HD, cambiar vestuario e iluminación o editar una pose. La anatomía de los cuerpos MANUS usa un atlas, los personajes Rocketbox usan una representación esquemática y el detalle HD de mano tiene sus propias capas. La reconstrucción monocular estima la orientación y el movimiento visibles. Los tejidos interiores y su apariencia proceden del modelo.
+
+**Exportar** guarda poses, personajes, imágenes, capas anatómicas o el proyecto del estudio. Para descargar las observaciones originales del cuadro en Pages, usá **Descargar cuadro JSON**. Para entrenamiento, usá los paquetes del extractor de escritorio con el índice de tensores y el texto de referencia. Las ediciones de apariencia y pose se guardan por separado. [Funciones y créditos del estudio](visualization_tools/lsa_tensor_studio/web/manus-estudio/LEEME.md)
+
 Podés abrir directamente el [primer plano de oposición y pinza](https://gatdeguin.github.io/Extrae_Visualiza/?vista=left&ejercicio=pinch&t=2.3&angulo=perfil). La opción **Manos** alterna el modelo texturizado de `manus-three.zip` y la escultura paramétrica. En **Capas** podés cambiar la iluminación y el tono de piel. **Comparar mano** muestra las cuatro referencias sintéticas. Bajo el visor podés calibrar distancias con una longitud conocida, guardar el perfil de la persona o grabar sólo la animación. [Cambios y pruebas de las 50 propuestas anatómicas](docs/anatomia-manus.md)
 
 ## Usar material de repos_train

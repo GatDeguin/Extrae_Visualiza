@@ -21,9 +21,14 @@
       <button id="camera" aria-pressed="false">Usar cámara</button><span id="status" role="status">Cargando el ejemplo…</span>
     </div>
     <div class="workspace">
-      <section class="viewer"><div class="viewer-head"><h2>Avatar 3D</h2>
+      <section class="viewer" aria-label="Visor sincronizado"><div class="viewer-head">
+        <div class="avatar-views" role="group" aria-label="Vista del avatar">
+          <button id="tab-model" type="button" aria-pressed="true" aria-controls="model">Avatar 3D</button>
+          <button id="tab-manus" type="button" aria-pressed="false" aria-controls="pane-manus">Estudio MANUS</button>
+        </div>
         <div class="transport"><button id="play" disabled>Reproducir</button><input id="seek" type="range" aria-label="Tiempo de reproducción" min="0" max="6" step=".01" value="0" disabled><output id="clock">0:00</output></div></div>
         <div id="model"></div>
+        <div id="pane-manus" class="manus-pane" hidden><p role="status">Cargando el estudio MANUS…</p></div>
         <p id="caption" hidden></p>
       </section>
       <aside>
@@ -55,7 +60,7 @@
       <p>Cargá un archivo SRT o VTT para leer los subtítulos en el tiempo del video. Las capturas se procesan en tu dispositivo.</p>
       <label for="subs">Archivo de subtítulos</label> <input id="subs" type="file" accept=".srt,.vtt,text/vtt"><output id="subStatus" role="status"></output>
       <p>Para procesar un lote, conservar secuencias completas y exportar los tensores de entrenamiento, usá el <a href="https://github.com/GatDeguin/Extrae_Visualiza#ejecutar-en-windows">extractor de escritorio</a>.</p>
-      <p>Para registrar un estímulo, iniciá la grabación, reproducí la seña y detenela al terminar. Se guarda sólo el lienzo 3D.</p>
+      <p>Para registrar un estímulo, elegí la vista del avatar, iniciá la grabación y reproducí la seña. Detené la grabación para descargar el video de esa vista.</p>
       <button id="record-avatar">Grabar avatar</button> <output id="record-status" role="status"></output>
       <p><a href="./pages/evaluacion.html">Evaluar la lectura de señas con tres videos en orden aleatorio</a></p>
     </details>

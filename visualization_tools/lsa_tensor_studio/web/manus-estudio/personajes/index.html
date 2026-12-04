@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Elegir personaje · Manus</title>
+<script>
+const url=new URL('../',location.href);
+url.search=location.search;
+const key=(url.searchParams.get('actor')||url.searchParams.get('model')||'').toLowerCase();
+if(['female','male','sophia','daniel','mia','ethan'].includes(key))url.searchParams.set('actor',key);
+else url.searchParams.set('selector','1');
+url.searchParams.delete('model');
+url.hash=location.hash;
+location.replace(url.href);
+</script>
+<noscript><meta http-equiv="refresh" content="0; url=../?selector=1"></noscript>
+</head><body><a href="../?selector=1">Abrir Manus</a></body></html>

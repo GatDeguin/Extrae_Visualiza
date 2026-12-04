@@ -11,6 +11,7 @@ import math
 import mimetypes
 import os
 import re
+import shutil
 import tempfile
 import threading
 import zipfile
@@ -34,6 +35,35 @@ MAX_UPLOAD = 4 * 1024**3
 WIFI_COOKIE = "lsa_wifi"
 PRIVATE_RANGES = tuple(map(IPv4Network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
 CLIENT_DISCONNECTED = (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)
+MANUS_PREFIX = "/manus-estudio/"
+STATIC_TYPES = {
+    ".js": "text/javascript", ".mjs": "text/javascript", ".bin": "application/octet-stream",
+    ".glb": "model/gltf-binary", ".html": "text/html; charset=utf-8",
+}
+VIEWER_POLICY = ("default-src 'self'; img-src 'self' blob:; connect-src 'self' blob:; "
+                 "style-src 'self'; script-src 'self'; frame-ancestors 'none'")
+# Allow only the bundled import map and the two legacy entry point redirects.
+MANUS_INLINE_SCRIPT = {
+    "index.html": "6p13ug9Y/2TWPZMF0aIT0xv2TqxNkp62hhuZFDN2uAM=",
+    "manos.html": "0yNCJmNr8vgUp6BwTaR5tPKS/z6eCLNt42v02ht6FK0=",
+    "personajes/index.html": "gUhNCrnrO9ckOhrFjhwoNZUEv2wPgGDLw+LDI64A1sI=",
+}
+
+
+def static_type(path: Path) -> str:
+    return STATIC_TYPES.get(path.suffix) or mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+
+
+def manus_file(name: str) -> Path:
+    # proyecto.json is also the allowlist used by the studio's source ZIP export.
+    root = WEB.resolve() / "manus-estudio"
+    manifest = (root / "proyecto.json").resolve()
+    if not manifest.is_relative_to(root) or name not in packages.read_json(manifest)["files"]:
+        raise FileNotFoundError("Recurso del estudio desconocido.")
+    path = (root / name).resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        raise FileNotFoundError("Recurso del estudio desconocido.")
+    return path
 
 
 @dataclass(frozen=True)
@@ -439,15 +469,14 @@ def make_handler(data: StudioData, wifi: WifiAccess | None = None):
             status = HTTPStatus.FORBIDDEN if key else HTTPStatus.OK
             self.send((WEB / "wifi-access.html").read_bytes(), "text/html; charset=utf-8", status)
 
-        def begin(self, status, content_type, length, headers=None):
+        def begin(self, status, content_type, length, headers=None, *, policy=VIEWER_POLICY):
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(length))
             self.send_header("Cache-Control", "no-store")
             self.send_header("Referrer-Policy", "no-referrer")
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Security-Policy",
-                             "default-src 'self'; img-src 'self' blob:; connect-src 'self' blob:; style-src 'self'; script-src 'self'; frame-ancestors 'none'")
+            self.send_header("Content-Security-Policy", policy)
             for key, value in (headers or {}).items():
                 self.send_header(key, str(value))
             self.end_headers()
@@ -498,6 +527,20 @@ def make_handler(data: StudioData, wifi: WifiAccess | None = None):
         def get_resource(self):
             url = urlsplit(self.path)
             query = {key: value[0] for key, value in parse_qs(url.query).items()}
+            if url.path.startswith(MANUS_PREFIX):
+                name = url.path[len(MANUS_PREFIX):]
+                if not name or name.endswith("/"):
+                    name += "index.html"
+                path = manus_file(name)
+                policy = VIEWER_POLICY
+                if name in MANUS_INLINE_SCRIPT:
+                    policy = ("default-src 'self'; img-src 'self' blob: data:; connect-src 'self' blob:; "
+                              "style-src 'self'; style-src-attr 'unsafe-inline'; "
+                              f"script-src 'self' 'sha256-{MANUS_INLINE_SCRIPT[name]}'; frame-ancestors 'self'")
+                with path.open("rb") as resource:
+                    self.begin(HTTPStatus.OK, static_type(path), os.fstat(resource.fileno()).st_size, policy=policy)
+                    shutil.copyfileobj(resource, self.wfile, 256 * 1024)
+                return
             static = {
                 "/", "/index.html", "/app.js", "/viewer.js", "/style.css", "/tensor-view.js", "/model3d.js",
                 "/model3d.css", "/avatar-materials.js", "/avatar-motion.js", "/hand-kinematics.js",
@@ -511,14 +554,14 @@ def make_handler(data: StudioData, wifi: WifiAccess | None = None):
                 "/avatar-blender.js", "/assets/avatar-blender.glb", "/assets/knit-blender.png",
                 "/vendor/three/three.module.min.js", "/vendor/three/three.core.min.js",
                 "/vendor/three/GLTFLoader.js", "/vendor/three/BufferGeometryUtils.js",
-                "/vendor/three/LICENSE",
+                "/vendor/three/LICENSE", "/studio-bridge.js",
             }
             if url.path in static:
                 path = WEB / (url.path.strip("/") or "index.html")
                 content = path.read_bytes()
                 if wifi and path.name == "index.html":
                     content = content.replace(b"<body>", b'<body class="wifi-view">', 1)
-                self.send(content, mimetypes.guess_type(path.name)[0] or "application/octet-stream")
+                self.send(content, static_type(path))
                 return
             if url.path == "/api/state":
                 if wifi:
