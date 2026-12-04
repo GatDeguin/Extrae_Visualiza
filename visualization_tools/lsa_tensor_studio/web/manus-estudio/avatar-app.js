@@ -400,7 +400,7 @@ $('poseFile').onchange=async e=>{
 };
 async function start(){
   busy();makeHands();
-  viewer=await createAvatarViewer($('avCanvas'),{joint:pickedJoint,structure:showStructure,message:tell},appearance);
+  viewer=await createAvatarViewer($('avCanvas'),{joint:pickedJoint,structure:showStructure,message:tell,signing:linked},appearance);
   info=viewer.actorInfo();$('engine').textContent=viewer.engine;drawModelInfo();buildJoints();syncFace();rebuildClips();
   update();viewer.setLight(light);viewer.setExposure(exposure);viewer.setFinish(finish);applyStudio();
   ready=true;handPanel.refresh();clearSelection();syncExports();

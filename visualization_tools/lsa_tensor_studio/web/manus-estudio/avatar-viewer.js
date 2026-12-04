@@ -439,7 +439,13 @@ export async function createAvatarViewer(host,feedback,initialAppearance={}){
     if(key==='joint')p=point(selected);
     if(key==='part'&&isolated)p=selectionBox().getCenter(new THREE.Vector3());
     if(key==='face'){p=middle('eye.L','eye.R')||point('head');if(p)p.add(new THREE.Vector3(0,-.015,-.035))}
-    if(key==='torso')p=middle('pelvis','neck',.58);
+    if(key==='torso'){
+      p=middle('pelvis','neck',.58);
+      if(feedback.signing){
+        const hips=point('pelvis'),eyes=middle('eye.L','eye.R')||point('head');
+        if(hips&&eyes)p=hips.lerp(eyes,.65);
+      }
+    }
     if(key==='feet'){p=middle('foot.R','foot.L');if(p)p.add(new THREE.Vector3(0,.018,.08))}
     if(key.startsWith('hand.'))p=attachedCenter(key.slice(-1));
     if(p)return p;
@@ -452,6 +458,10 @@ export async function createAvatarViewer(host,feedback,initialAppearance={}){
     let span=focus==='body'?2.1:focus==='torso'?.94:focus==='face'?.355:.48;
     const handView=key.startsWith('hand.');
     let horizontal=focus==='body'?.90:focus==='torso'?.72:focus==='face'?.26:.36;
+    if(focus==='torso'&&feedback.signing){
+      span=1.34;
+      horizontal=1.20;
+    }
     if(focus==='body'&&!detail){
       const l=point('hand.L'),r=point('hand.R');if(l&&r)horizontal=Math.max(horizontal,Math.abs(l.x-r.x)+.5);
     }
