@@ -63,7 +63,8 @@ def read_training(out, split):
 def test_local_partition_roundtrip_and_independent_text(tmp_path):
     clip, recording, text = "episodio_1", "episodio", "la referencia publicada"
     track = "signer_0"
-    pkg, pair = make_package(tmp_path / "paquete", clip, text, {"track": track, "receipt_sha256": "a" * 64}, recording, "train")
+    identity = {"track": track, "receipt_sha256": "a" * 64, "status": "verified_on_native_samples"}
+    pkg, pair = make_package(tmp_path / "paquete", clip, text, identity, recording, "train")
     catalog = SimpleNamespace(split="train", dataset="lsat")
     rec = dict(id=clip, video_ref=recording, revision="rev", signer="")
     entry = dict(reference=text, selected_signer=track, video=recording, familia=recording, clip_sha256=pair["source_video_sha256"])

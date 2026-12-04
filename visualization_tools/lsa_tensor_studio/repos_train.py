@@ -154,6 +154,7 @@ def linked_row(package, pair, catalog, rec, output, split, cache, annotations, a
     else:
         receipt = identity.get("receipt_sha256") or package.data.get("options", {}).get("receipt_sha256")
         if (not re.fullmatch("[a-f0-9]{64}", receipt or "") or not identity.get("track")
+                or identity.get("status") not in {"verified_on_native_samples", "roi_de_recibo", "historico_acreditado_por_muestra"}
                 or identity["track"] != pair.get("track") or pair.get("recording") != rec["video_ref"]
                 or not rec["video_ref"] or not isinstance(pair.get("text"), str) or not pair["text"].strip()
                 or identity.get("recording", rec["video_ref"]) != rec["video_ref"]
