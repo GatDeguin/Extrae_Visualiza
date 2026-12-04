@@ -1,0 +1,223 @@
+import {createModel3D} from '../visualization_tools/lsa_tensor_studio/web/model3d.js';
+import {demoDuration, demoFrame, detectedFrame, regionTensor, relationsFor} from './frames.mjs';
+
+const byId = id => document.getElementById(id);
+const video = byId('source'), overlay = byId('overlay'), ctx = overlay.getContext('2d');
+const play = byId('play'), seek = byId('seek'), region = byId('region'), status = byId('status');
+const sourceButtons = {demo:byId('demo'), video:byId('open'), camera:byId('camera')};
+const regionNames = {hand_left:'Mano izquierda',hand_right:'Mano derecha',palm_left:'Palma izquierda',
+  palm_right:'Palma derecha',pose:'Cuerpo',torso:'Torso',face:'Rostro',mouth:'Boca',
+  lip_upper:'Labio superior',lip_lower:'Labio inferior',eye_left:'Ojo izquierdo',eye_right:'Ojo derecho',
+  brow_left:'Ceja izquierda',brow_right:'Ceja derecha',iris_left:'Iris izquierdo',iris_right:'Iris derecho'};
+const components = ['pose','face','hand_left','hand_right'];
+const colors = ['#9acde8','#f0b595','#7fe4bd','#f5a6d3'];
+const model = createModel3D(byId('model'));
+let topology, canonical, frame, mode, epoch=0, url, stream, tracker, factory, ready=false;
+let frameIndex=0, demoTime=0, playing=false, previousWall=0, lastVideoTime=-1, animation=0, cues=[];
+
+function stamp(s) {
+  return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+}
+function matrix() {
+  const cov = frame && regionTensor(frame,topology.regions[region.value]).covariance;
+  byId('matrix').textContent = cov ? cov.map(row => row.map(n=>n.toFixed(5)).join('    ')).join('\n') : 'Sin puntos suficientes';
+}
+function plot(f) {
+  const w=480, h=Math.max(1,Math.round(w*f.height/f.width));
+  if (overlay.width!==w || overlay.height!==h) {overlay.width=w;overlay.height=h;}
+  ctx.clearRect(0,0,w,h);
+  const lineGroups = [['pose'],['face_oval','mouth','eye_left','eye_right','brow_left','brow_right'],['hand_left'],['hand_right']];
+  for (const [group,keys] of lineGroups.entries()) {
+    ctx.strokeStyle=ctx.fillStyle=colors[group];
+    ctx.lineWidth=group===1?.85:1.7;
+    ctx.beginPath();
+    for (const key of keys) for (const [a,b] of topology.edges[key]) {
+      if (!f.usable[a] || !f.usable[b]) continue;
+      ctx.moveTo(f.xy[a][0]*w,f.xy[a][1]*h); ctx.lineTo(f.xy[b][0]*w,f.xy[b][1]*h);
+    }
+    ctx.stroke();
+    const observed=topology.components[components[group]].filter(i=>f.usable[i]);
+    byId('n'+group).textContent=observed.length;
+    for (const i of observed) {
+      const p=f.xy[i], size=group===1?1.15:2.65;
+      ctx.fillRect(p[0]*w-size/2,p[1]*h-size/2,size,size);
+    }
+  }
+}
+function display(f) {
+  frame=f;
+  f.segment_id=epoch;
+  f.playbackOnly=playing;
+  f.relations=relationsFor(f,topology.relationships);
+  model.update(f,topology);
+  plot(f); matrix();
+  const t=f.timestamp_us/1e6;
+  byId('clock').textContent=stamp(t);
+  seek.value=t;
+  const caption=byId('caption');
+  caption.textContent=cues.filter(c=>c.start<=t && t<c.end).map(c=>c.text).join('\n');
+  caption.hidden=!caption.textContent;
+  byId('download').disabled=false;
+}
+function paintControls() {
+  play.disabled=!ready || mode==='camera';
+  play.textContent=mode==='camera'?'En vivo':playing?'Pausar':'Reproducir';
+  seek.disabled=!ready || mode==='camera' || (mode==='video' && !Number.isFinite(video.duration));
+  seek.max=mode==='demo'?demoDuration:Number.isFinite(video.duration)?video.duration:1;
+  for (const [name,button] of Object.entries(sourceButtons)) button.setAttribute('aria-pressed',String(name===mode));
+  sourceButtons.camera.textContent=mode==='camera'?'Cerrar cámara':'Usar cámara';
+}
+function sampleVideo(force=false) {
+  if (!tracker || video.readyState<2 || (!force && lastVideoTime===video.currentTime)) return;
+  lastVideoTime=video.currentTime;
+  const result=tracker.detect(video,performance.now());
+  display(detectedFrame(result,video.videoWidth,video.videoHeight,video.currentTime,frameIndex++));
+}
+function stopMedia() {
+  cancelAnimationFrame(animation);
+  video.pause();
+  if (stream) for (const track of stream.getTracks()) track.stop();
+  stream=null;
+  tracker?.close(); tracker=null;
+  video.srcObject=null;
+  video.removeAttribute('src'); video.load();video.hidden=true;
+  if (url) URL.revokeObjectURL(url);
+  url=null;
+}
+function select(name) {
+  ++epoch; ++seekGeneration; ready=false;playing=false;stopMedia();mode=name;frame=null;frameIndex=0;lastVideoTime=-1;previousWall=0;
+  seek.value=0;byId('clock').textContent='0:00';byId('caption').hidden=true;byId('download').disabled=true;
+  byId('matrix').textContent='—';components.forEach((_,i)=>byId('n'+i).textContent='—');
+  cues=[];byId('subs').value='';byId('subStatus').textContent='';
+  ctx.clearRect(0,0,overlay.width,overlay.height);model.update(null,topology);paintControls();
+  return epoch;
+}
+function showDemo(message='Ejemplo sintético · apertura y giro de manos') {
+  select('demo');demoTime=0;ready=true;display(demoFrame(canonical,0));paintControls();status.textContent=message;
+}
+function fail(err) {
+  const reason=err.name==='NotAllowedError'?'Permiso de cámara denegado.':err.name==='NotFoundError'?'No se encontró una cámara.':err.message;
+  showDemo(reason+' Podés seguir con el ejemplo.');
+}
+function tick(now) {
+  if (!ready || !playing) return;
+  if (previousWall===0) previousWall=now;
+  if (now-previousWall>=1000/15) {
+    try {
+      if (mode==='demo') {
+        demoTime=(demoTime+(now-previousWall)/1000)%demoDuration;
+        display(demoFrame(canonical,demoTime));
+      } else sampleVideo();
+    } catch (err) {fail(err);return;}
+    previousWall=now;
+  }
+  animation=requestAnimationFrame(tick);
+}
+function runClock() {
+  cancelAnimationFrame(animation);previousWall=0;animation=requestAnimationFrame(tick);paintControls();
+}
+async function detector() {
+  if (!factory) factory=import('../safari_prototype/site/landmarker.mjs').then(m=>m.loadLandmarkerFactory()).catch(error=>{factory=null;throw error;});
+  return (await factory).open();
+}
+let seekGeneration=0;
+async function resetAfterSeek() {
+  if (mode!=='video' || !ready) return;
+  const version=epoch, sequence=++seekGeneration;
+  tracker?.close();tracker=null;
+  try {
+    const fresh=await detector();
+    if (version!==epoch || sequence!==seekGeneration) {fresh.close();return;}
+    tracker=fresh;sampleVideo(true);
+  } catch (error) {if(version===epoch && sequence===seekGeneration) fail(error);}
+}
+async function startMedia(name,file) {
+  const version=select(name);
+  status.textContent=name==='camera'?'Solicitando acceso a la cámara…':'Abriendo video…';
+  try {
+    if (name==='camera') {
+      if (!navigator.mediaDevices?.getUserMedia) throw Error('Este navegador no ofrece acceso a la cámara.');
+      const input=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:640},height:{ideal:480}}});
+      if(version!==epoch){input.getTracks().forEach(t=>t.stop());return;}
+      stream=input;video.srcObject=stream;
+      stream.getVideoTracks()[0]?.addEventListener('ended',()=>{if(version===epoch)showDemo('La cámara se desconectó.');},{once:true});
+      await video.play();
+    } else {
+      url=URL.createObjectURL(file); video.src=url;
+    }
+    if (version!==epoch) return;
+    video.hidden=false;
+    status.textContent='Cargando MediaPipe en este dispositivo…';
+    const fresh=await detector();
+    if (version!==epoch) {fresh.close();return;}
+    tracker=fresh;ready=true;playing=name==='camera';
+    status.textContent=name==='camera'?'Cámara en vivo · procesamiento local':file.name;
+    sampleVideo(true);runClock();
+  } catch (err) {if(version===epoch) fail(err);}
+}
+play.onclick=async()=>{
+  if (!ready || mode==='camera') return;
+  if(mode==='video') {
+    try {if(video.paused) await video.play();else video.pause();}
+    catch(err){status.textContent='No se pudo reproducir el video. '+err.message;}
+  } else {playing=!playing;runClock();}
+};
+video.onplay=()=>{if(mode==='video' && ready){playing=true;runClock();}};
+video.onpause=video.onended=()=>{if(mode==='video' && ready){playing=false;paintControls();}};
+video.onloadeddata=()=>{if(mode==='video' && ready){try{sampleVideo(true);paintControls();}catch(err){fail(err);}}};
+video.ondurationchange=()=>{if(mode==='video')paintControls();};
+video.onseeked=resetAfterSeek;
+video.onerror=()=>{if(mode==='video' && url && video.error)fail(Error('El navegador no pudo decodificar este video.'));};
+seek.oninput=()=>{if(mode==='demo') {demoTime=Number(seek.value);display(demoFrame(canonical,demoTime));previousWall=0;}};
+seek.onchange=()=>{if(mode==='video' && ready)video.currentTime=Number(seek.value);};
+byId('demo').onclick=()=>showDemo();
+byId('open').onclick=()=>byId('file').click();
+byId('file').onchange=()=>{const file=byId('file').files[0];byId('file').value='';if(file)startMedia('video',file);};
+byId('camera').onclick=()=>{if(mode==='camera')showDemo();else startMedia('camera');};
+region.onchange=matrix;
+byId('download').onclick=()=>{
+  if(!frame)return;
+  const tensors=Object.fromEntries(Object.entries(topology.regions).map(([name,ids])=>[name,regionTensor(frame,ids)]));
+  const result={format:'lsa-pages-frame-v1',source:mode,synthetic:mode==='demo',time_unit:'us',
+    covariance_units:'squared image heights',relation_units:'image heights',frame,tensors};
+  const blob=new Blob([JSON.stringify(result)],{type:'application/json'});
+  const link=document.createElement('a');link.href=URL.createObjectURL(blob);
+  link.download='lsa-'+mode+'-'+frame.timestamp_us+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000);
+};
+function cueTime(text) {return text.replace(',','.').split(':').reduce((sum,n)=>sum*60+Number(n),0);}
+let subRequest=0;
+byId('subs').onchange=async()=>{
+  const file=byId('subs').files[0], version=epoch, request=++subRequest;if(!file)return;
+  try {
+    const text=await file.text();
+    if(version!==epoch || request!==subRequest)return;
+    cues=text.trim().split(/\r?\n[ \t]*\r?\n/).flatMap(block=>{
+      const lines=block.split(/\r?\n/), i=lines.findIndex(l=>l.includes('-->'));
+      const match=lines[i]?.match(/^\s*((?:\d+:)?\d{2}:\d{2}[.,]\d{3})\s+-->\s+((?:\d+:)?\d{2}:\d{2}[.,]\d{3})/);
+      return match?[{start:cueTime(match[1]),end:cueTime(match[2]),text:lines.slice(i+1).join('\n').replace(/<[^>]*>/g,'')}]:[];
+    });
+    byId('subStatus').textContent=cues.length?cues.length+' intervalos cargados.':'No se encontraron intervalos SRT o VTT.';
+    if(frame)display(frame);
+  } catch {if(version===epoch)byId('subStatus').textContent='No se pudo leer el archivo.';}
+};
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden)return;
+  if(mode==='camera'){showDemo('Cámara cerrada al salir de la página.');return;}
+  if(mode==='video')video.pause();
+  playing=false;cancelAnimationFrame(animation);paintControls();
+});
+window.addEventListener('pagehide',()=>{++epoch;ready=false;stopMedia();});
+window.addEventListener('pageshow',e=>{if(e.persisted && canonical)showDemo();});
+async function json(name) {
+  const response=await fetch(new URL(name,import.meta.url));
+  if(!response.ok)throw Error('No se pudo cargar '+name);
+  return response.json();
+}
+try {
+  for(const button of Object.values(sourceButtons))button.disabled=true;
+  [topology,canonical]=await Promise.all([json('topology.json'),json('canonical-face.json')]);
+  for(const [key,label] of Object.entries(regionNames)) region.add(new Option(label,key));
+  showDemo();
+  for(const button of Object.values(sourceButtons))button.disabled=false;
+} catch (error) {status.textContent='Error al abrir el explorador. '+error.message;}
+

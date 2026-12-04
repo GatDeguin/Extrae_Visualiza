@@ -2,6 +2,14 @@
 
 Extractor de puntos y visualizador de Lengua de Señas Argentina (LSA). Procesa la webcam, un video o un lote con MediaPipe Holistic. Permite revisar 553 puntos de rostro, cuerpo y manos, reproducir la seña en un avatar Three.js y sincronizar subtítulos SRT o VTT. Exporta los puntos, sus máscaras y tiempos, y los tensores por región y entre regiones para preparar datos de entrenamiento.
 
+## Probar en GitHub Pages
+
+Abrí el [explorador de señas](https://gatdeguin.github.io/Extrae_Visualiza/) desde la computadora o el celular. Tocá **Reproducir** para ver una apertura y giro de manos sintéticos. Podés rotar el avatar, acercarte a una mano y activar las capas de puntos, malla y relaciones.
+
+Con **Abrir video** o **Usar cámara**, MediaPipe procesa la imagen en el navegador. La primera captura descarga unos 29 MB de modelo y runtime. El cuadro muestra los puntos, las conexiones y la covarianza espacial 2D de la región elegida. **Descargar cuadro JSON** guarda los puntos, la máscara, los tensores 2D y las distancias entre pares observados de ese instante. Podés cargar subtítulos SRT o VTT en la sección bajo el visor. El ejemplo ilustra el movimiento y carece de glosa lingüística.
+
+La aplicación de escritorio permite procesar lotes, guardar secuencias y exportar los paquetes completos de entrenamiento.
+
 ## Ejecutar en Windows
 
 Desde la raíz de este repositorio, con Python 3.10 de 64 bits, ejecutá en PowerShell lo siguiente.
@@ -32,6 +40,8 @@ Abrí en el celular el enlace con clave que imprime el comando. Desde allí pod�
 - [Diseño de los espacios tensoriales y alcance lingüístico](docs/superpowers/specs/2026-12-03-extractor-visualizador-tensores-lsa-design.md)
 
 El modelo Holistic Landmarker de MediaPipe está incluido en la ruta que usa el extractor. La versión float16/1 tiene SHA-256 `e2dab61191e2dcd0a15f943d8e3ed1dce13c82dfa597b9dd39f562975a50c3f8`. [Distribución original de Google](https://storage.googleapis.com/mediapipe-models/holistic_landmarker/holistic_landmarker/float16/1/holistic_landmarker.task) · [Licencia de Three.js](visualization_tools/lsa_tensor_studio/web/vendor/three/LICENSE)
+
+La edición web usa el [runtime MediaPipe Tasks Vision 1.2.3](https://www.npmjs.com/package/@mediapipe/tasks-vision/v/1.2.3) con el envío de métricas desactivado. El ejemplo usa los vértices del [rostro canónico de MediaPipe v0.10.14](https://github.com/google-ai-edge/mediapipe/blob/v0.10.14/mediapipe/modules/face_geometry/data/canonical_face_model.obj), convertidos a JSON. [Licencia Apache 2.0](safari_prototype/site/vendor/mediapipe/LICENSE)
 
 ## Pruebas
 

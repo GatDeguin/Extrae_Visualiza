@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102828">
+  <meta name="description" content="Explorá el movimiento de manos, rostro y cuerpo con MediaPipe y el avatar 3D del extractor LSA.">
+  <link rel="icon" href="data:,">
+  <title>Explorador de señas · Extrae Visualiza</title>
+  <link rel="stylesheet" href="./visualization_tools/lsa_tensor_studio/web/model3d.css">
+  <link rel="stylesheet" href="./pages/studio.css">
+</head>
+<body>
+  <header><div class="bar"><a class="brand" href="./" aria-label="Extrae Visualiza, inicio"><span class="logomark" aria-hidden="true"></span>Extrae<span class="slash">/</span>Visualiza</a><a class="repo" href="https://github.com/GatDeguin/Extrae_Visualiza">Repositorio <span aria-hidden="true">↗</span></a></div></header>
+  <main>
+    <div class="intro"><div><p class="eyebrow">Lengua de Señas Argentina</p><h1>Explorador de señas</h1></div><p>Explorá el avatar con el ejemplo o seguí tus propios movimientos en el navegador.</p></div>
+    <div class="sources" aria-label="Fuente de movimiento">
+      <button id="demo" aria-pressed="true">Ejemplo</button><button id="open" aria-pressed="false">Abrir video</button><input id="file" type="file" accept="video/*" hidden>
+      <button id="camera" aria-pressed="false">Usar cámara</button><span id="status" role="status">Cargando el ejemplo…</span>
+    </div>
+    <div class="workspace">
+      <section class="viewer"><div class="viewer-head"><h2>Avatar 3D</h2>
+        <div class="transport"><button id="play" disabled>Reproducir</button><input id="seek" type="range" aria-label="Tiempo de reproducción" min="0" max="6" step=".01" value="0" disabled><output id="clock">0:00</output></div></div>
+        <div id="model"></div>
+        <p id="caption" hidden></p>
+      </section>
+      <aside>
+        <section class="panel"><h2>Puntos de la captura</h2>
+          <div class="scan"><video id="source" muted playsinline hidden></video><canvas id="overlay" width="640" height="480" aria-label="Puntos y conexiones en el plano de la captura"></canvas></div>
+          <dl class="counts"><div><dt>Cuerpo</dt><dd id="n0">—</dd></div><div><dt>Rostro</dt><dd id="n1">—</dd></div><div><dt>Mano izq.</dt><dd id="n2">—</dd></div><div><dt>Mano der.</dt><dd id="n3">—</dd></div></dl>
+        </section>
+        <section class="panel tensor"><h2>Tensor del cuadro</h2><label for="region">Región</label><select id="region"></select><p>Covarianza de las posiciones 2D, en unidades de altura de imagen al cuadrado.</p><output id="matrix" aria-label="Matriz de covarianza 2 por 2">—</output>
+          <button id="download" disabled>Descargar cuadro JSON ↓</button>
+        </section>
+      </aside>
+    </div>
+    <details class="help"><summary>Subtítulos y herramientas de escritorio</summary>
+      <p>Cargá un archivo SRT o VTT para leer los subtítulos en el tiempo del video. Las capturas se procesan en tu dispositivo.</p>
+      <label for="subs">Archivo de subtítulos</label> <input id="subs" type="file" accept=".srt,.vtt,text/vtt"><output id="subStatus" role="status"></output>
+      <p>Para procesar un lote, conservar secuencias completas y exportar los tensores de entrenamiento, usá el <a href="https://github.com/GatDeguin/Extrae_Visualiza#ejecutar-en-windows">extractor de escritorio</a>.</p>
+    </details>
+    <noscript>Activá JavaScript para usar el explorador.</noscript>
+  </main>
+  <script type="module" src="./pages/studio.mjs"></script>
+</body></html>

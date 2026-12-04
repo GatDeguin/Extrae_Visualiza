@@ -7,5 +7,6 @@
 *.blend binary
 *.glb binary
 *.task binary
+*.wasm binary
 *.jpg binary
 *.png binary

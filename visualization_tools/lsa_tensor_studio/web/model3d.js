@@ -132,7 +132,7 @@ function createControls(container) {
   const showReference = () => {
     const [key,title] = views[referenceAngle.selectedIndex];
     photo.alt = 'Referencia fotorealista sintética de mano derecha. '+title;
-    photo.src = './assets/referencias-mano/'+key+'.png';
+    photo.src = new URL('./assets/referencias-mano/'+key+'.png', import.meta.url).href;
     orientReference();
   };
   referenceAngle.addEventListener('change',showReference);
