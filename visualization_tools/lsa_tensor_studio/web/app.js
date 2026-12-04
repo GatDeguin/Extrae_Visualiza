@@ -16,7 +16,7 @@ const reusableStates = new Set(['failed', 'error', 'partial', 'paused', 'cancell
 const successStates = new Set(['ok', 'ready', 'completed', 'complete', 'finished', 'skipped', 'cached', 'saved', 'succeeded', 'done', 'verified', 'reused']);
 const state = {
   mode: 'video',
-  view: 'video',
+  view: null,
   package: null,
   frame: null,
   slot: 0,
@@ -107,6 +107,10 @@ function renderModel({ resize = false } = {}) {
 
 function setView(view, { focus = false, syncUrl = true } = {}) {
   if (!views.includes(view)) return;
+  if (state.view === view) {
+    if (focus) byId(`tab-${view}`).focus();
+    return;
+  }
   const pendingSlot = picture.imageRequest && state.package && state.slot !== state.frame?.index
     ? state.slot : null;
   const resume = state.playing && state.view !== view;
