@@ -31,6 +31,16 @@ flowchart LR
 
 En los paquetes importados desde `repos_train`, el campo `target_unit` conserva el valor histórico `complete_video_published_text`. Describe el alcance del **texto publicado**. El campo `word_sign_alignment` vale `null`. Al preparar los datos se sigue `tensors_index` para cargar los valores numéricos y se tokeniza `text` de la misma referencia. [Generación del índice de pares](../visualization_tools/lsa_tensor_studio/jobs.py) · [Importación de repos_train](../visualization_tools/lsa_tensor_studio/repos_train.py)
 
-## Estado de la integración
+## Ejecutar el entrenamiento
 
-El extractor ya exporta los tensores H553 y el índice que permite recuperar su referencia textual. El proyecto de investigación cuenta con un entrenador experimental que usa una representación visual previa y un tokenizador de español. Queda por verificar una corrida de entrenamiento y evaluación que consuma los tensores H553 exportados y mida la traducción sobre grabaciones reservadas.
+Desde la raíz de este repositorio, usá un entorno Python con NumPy, PyTorch y SentencePiece. Indicá en `--slt-root` la copia local de SLT_LSA que contiene el Transformer de investigación en `training_tools/train_lsa_char_transformer.py`. El entrenador inicia pesos nuevos con una proyección de entrada para H553. La extracción con MediaPipe puede hacerse en otro entorno.
+
+```powershell
+python -m visualization_tools.lsa_tensor_studio.train_h553 --slt-root "D:/2026/SLT_LSA" --train "./indices/lsat-train.jsonl" --dev "./indices/lsat-dev.jsonl" --epochs 2 --output "./corridas/lsat-01"
+```
+
+Reemplazá las rutas de los índices y elegí una carpeta de salida nueva. Cada partición acepta uno o más índices de `repos-train` o archivos `dataset.jsonl` de paquetes individuales. La lectura verifica las huellas de puntos y tensores, preserva las particiones y comprueba que las grabaciones identificadas de desarrollo estén separadas de entrenamiento. Se cargan 18 arreglos H553, sus máscaras y dos canales temporales. SentencePiece aprende sólo del texto de entrenamiento. El decodificador predice cada token a partir de los anteriores y de la memoria visual. [Implementación](../visualization_tools/lsa_tensor_studio/train_h553.py)
+
+Cada época guarda los pesos y el estado del optimizador en `ultimo.pt`, y la pérdida media por token en `recibo.json`. El vocabulario se guarda en `vocabulario.model` y el orden de canales, las opciones del modelo y las huellas de los insumos en `contrato.json`.
+
+La verificación en GPU del 4 de diciembre de 2026 completó ocho actualizaciones sobre 14 referencias de oraciones LSAT. Evaluó dos referencias de grabaciones distintas de las de entrenamiento. En otra corrida se verificó el formato de índices de `repos_train` con 18 ejemplos de señas aisladas de LSA64 y seis de desarrollo. Al recargar los pesos se reprodujo la pérdida en ambos conjuntos de desarrollo. La generación libre alcanzó 0/2 coincidencias exactas en LSAT y 0/6 en LSA64. La calidad de traducción requiere un estudio mayor. [Resultados de verificación](verificacion/entrenamiento-h553.json)
