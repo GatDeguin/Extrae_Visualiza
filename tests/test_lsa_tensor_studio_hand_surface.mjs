@@ -6,7 +6,7 @@ import {DIGIT_PARTS, mountBlenderDeformer, mountBlenderDetails, readBlenderDetai
 import {Group, Mesh, MeshStandardMaterial, OrthographicCamera, Vector3}
   from '../visualization_tools/lsa_tensor_studio/web/vendor/three/three.module.min.js';
 import {nailGeometry, prepareContact} from '../visualization_tools/lsa_tensor_studio/web/hand-surface.js';
-import {updateSmoothNormals} from '../visualization_tools/lsa_tensor_studio/web/avatar-materials.js';
+import {applyAvatarSkinTone,avatarMaterial,installStudioLighting,updateSmoothNormals,wristAlbedo} from '../visualization_tools/lsa_tensor_studio/web/avatar-materials.js';
 
 const binary=await readFile(new URL('../visualization_tools/lsa_tensor_studio/web/assets/avatar-blender.glb',import.meta.url));
 const parts=await readBlenderDetails(binary.buffer.slice(binary.byteOffset,binary.byteOffset+binary.byteLength));
@@ -137,6 +137,67 @@ function handAt(x) {
   }
   return {group,fingers,contact,digits};
 }
+
+test('joining the index shares the exact normal across both meshes under grazing light',()=>{
+  const group=new Group(), palmAnchor=new Mesh(),indexAnchor=new Mesh(),contact=prepareContact();
+  group.add(palmAnchor,indexAnchor);
+  const palm=mountBlenderDeformer(parts.get('Palm'),palmAnchor,[0,1],false,null,contact);
+  const finger=mountBlenderDeformer(parts.get('Index'),indexAnchor,[-.375,3],false,null,contact);
+  const frame=(x,y)=>({center:v(x,y,0),axis:v(0,0,1),across:v(1,0,0)});
+  palm.sync(palm.levels.map(t=>frame(0,t)),1,false,null,2);
+  finger.sync(finger.levels.map(t=>t<.125?null:frame(.5,1+(t-.125)*.34)),1);
+  const a=palm.object.geometry.attributes,b=finger.object.geometry.attributes;
+  let checked=0;
+  for(let j=0;j<finger.template.count;j++) {
+    if(finger.template.getY(j)!==.125)continue;
+    const pos=new Vector3().fromBufferAttribute(b.position,j);
+    const p=contact.palmBoundary.rims[1].find(i=>pos.distanceTo(new Vector3().fromBufferAttribute(a.position,i))<1e-6);
+    assert(Number.isInteger(p));
+    assert(new Vector3().fromBufferAttribute(b.normal,j).distanceTo(new Vector3().fromBufferAttribute(a.normal,p))<1e-6);
+    checked++;
+  }
+  assert.equal(checked,20);
+});
+
+test('under a reduced budget a loaded fingertip retains more presentation detail than its neighbours',()=>{
+  const h=handAt(0),selection=[];
+  h.motion={contacts:[{digit:1,target:'face',phase:'hold'}],activity:[0,0,0,0,0]};
+  h.digits.forEach((digit,i)=>digit.authored={setDetail:(size,quality)=>selection[i]=[size,quality]});
+  updateHandPresentation([h],{camera:new OrthographicCamera(),pixelsPerUnit:650,quality:.18});
+  assert(selection[1][0]>1.4*selection[2][0]);
+  assert.equal(selection[1][1],1);
+  assert.equal(h.digits[1].nail.userData.nailQuality,1);
+  assert.equal(h.digits[2].nail.userData.nailQuality,.18);
+});
+
+test('raking and soft studio presets change lamp direction and preserve exposure',()=>{
+  const previous=globalThis.document;
+  globalThis.document={createElement:()=>({getContext:()=>null})};
+  try {
+    const scene=new Group(),renderer={},lights=installStudioLighting(scene,renderer);
+    const key=scene.children[1],direction=key.position.clone(),exposure=renderer.toneMappingExposure;
+    lights.setPreset('raking');
+    assert(Math.abs(key.position.x/key.position.z)>4);
+    assert.equal(renderer.toneMappingExposure,exposure);
+    lights.setPreset('studio');
+    assert(key.position.equals(direction));
+  } finally {
+    if(previous===undefined) delete globalThis.document;
+    else globalThis.document=previous;
+  }
+});
+
+test('body skin follows the same wrist palette and selecting the original restores its exact color',()=>{
+  const body=new Group(),skin=avatarMaterial('skin',0xcb967f),hair=avatarMaterial('hair',0x3d2c24),
+    nail=avatarMaterial('nail',0xe7c4a5);
+  body.add(new Mesh(undefined,skin),new Mesh(undefined,hair),new Mesh(undefined,nail),new Mesh(undefined,skin));
+  const original=skin.color.clone(),hairColor=hair.color.clone(),nailColor=nail.color.clone();
+  const light=wristAlbedo(0,original.clone()),dark=wristAlbedo(3,original.clone());
+  applyAvatarSkinTone(body,3);applyAvatarSkinTone(body,3);
+  assert(Math.abs(skin.color.r/original.r-dark.r/light.r)<1e-8);
+  assert(hair.color.equals(hairColor)&&nail.color.equals(nailColor));
+  applyAvatarSkinTone(body,0);assert(skin.color.equals(original));
+});
 
 test('outside shadows activate on approach, disappear after separation and honor layer visibility',()=>{
   const hands=[handAt(0),handAt(.05)];

@@ -10,6 +10,20 @@ Con **Abrir video** o **Usar cámara**, MediaPipe procesa la imagen en el navega
 
 La aplicación de escritorio permite procesar lotes, guardar secuencias y exportar los paquetes completos de entrenamiento.
 
+Podés abrir directamente el [primer plano de oposición y pinza](https://gatdeguin.github.io/Extrae_Visualiza/?vista=left&ejercicio=pinch&t=2.3&angulo=perfil). La opción **Manos** alterna el modelo texturizado de `manus-three.zip` y la escultura paramétrica. En **Capas** podés cambiar la iluminación y el tono de piel. **Comparar mano** muestra las cuatro referencias sintéticas. Bajo el visor podés calibrar distancias con una longitud conocida, guardar el perfil de la persona o grabar sólo la animación. [Cambios y pruebas de las 50 propuestas anatómicas](docs/anatomia-manus.md)
+
+## Usar material de repos_train
+
+En Pages abrí **Material local de repos_train**, elegí el `manifest.jsonl` de tu caché y después el video. El cuadro exportado conserva el ID, la partición, el texto de referencia y el SHA-256 del video. El texto de un clip sirve como referencia para la secuencia entera. Los tiempos de palabras o señas requieren anotaciones temporales. [Repositorio del catálogo](https://github.com/GatDeguin/repos_train)
+
+Desde el extractor, este ejemplo usa la caché local y el catálogo de la revisión `0f28c0ed9c9950a843aba86506b3fa9c7ea7a520`. Reemplazá las rutas por las tuyas. El comando procesa los videos de la partición seleccionada y escribe un índice de pares de texto y tensores H553.
+
+```powershell
+python -m visualization_tools.lsa_tensor_studio --output ./paquetes repos-train --catalog ../repos_train/docs/catalog --cache-manifest ./cache/manifest.jsonl --dataset lsa64 --split train --index ./indices/lsa64-train.jsonl
+```
+
+Para vincular un paquete LSAT ya extraído, elegí `--dataset lsat` y usá `--packages RUTA_DEL_PAQUETE` en lugar de `--cache-manifest`. El paquete debe incluir su recibo de identidad, puntos, tensores y par de texto. Se cotejan la partición del catálogo y las huellas antes de escribir el índice.
+
 ## Ejecutar en Windows
 
 Desde la raíz de este repositorio, con Python 3.10 de 64 bits, ejecutá en PowerShell lo siguiente.

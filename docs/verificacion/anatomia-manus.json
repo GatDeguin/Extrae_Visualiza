@@ -1,0 +1,917 @@
+{
+  "asset_sha256": {
+    "manus-three.zip": "554bed40090ae0436c82560f8b4d7a683a108af0be03730f5063c9791c62bf4d",
+    "pages/manus-poses.json": "c668d12bfbdf10d9e0e9dce1da850744829dc615b80f7331793dd20856500b3d",
+    "visualization_tools/lsa_tensor_studio/web/assets/manus/left.glb": "e01948c1786d589282758d25463ed5585938856f1f158763844943e538abf499",
+    "visualization_tools/lsa_tensor_studio/web/assets/manus/right.glb": "5b55c541c4a552c88c3d4a9905dfd32bedf4faab0d5e8e53738bbac4d491571e",
+    "visualization_tools/lsa_tensor_studio/web/assets/manus/left-thickness.bin": "90c07d3c5721046dcb62b320794f37368104e5d6f8938012c1ad453770a198e2",
+    "visualization_tools/lsa_tensor_studio/web/assets/manus/right-thickness.bin": "82dfcfae246c74167dd256a3a39902fae317f96e5cdfbecb2dc5aa83b9e9846d",
+    "visualization_tools/lsa_tensor_studio/web/assets/manus/skin-dark.jpg": "445e346129706fb01c625ca13c5de4f388747104eacefa20bd89d51145c1519d"
+  },
+  "source_upload": "15ce17a66d23df22aed5047e3af1abe8c0cab385",
+  "catalog_commit": "0f28c0ed9c9950a843aba86506b3fa9c7ea7a520",
+  "asset": {
+    "vertices_per_hand": 25362,
+    "bones_per_hand": 26,
+    "triangles_per_hand": 48832
+  },
+  "lsa64": {
+    "clips": 30,
+    "frames": 1350,
+    "selection": "Classes 001, 005 and 054, repetition 003, all ten signers. Official splits by signer. Grouped by clip, no RGB redistributed.",
+    "splits": {
+      "train": 18,
+      "dev": 6,
+      "test": 6
+    },
+    "cross_clip": {
+      "measure": "XY distance between observed tip and causal avatar joint, original capture pixels; not optical ground truth",
+      "profile_clip_class": 1,
+      "heldout_clip_classes": [
+        5,
+        54
+      ],
+      "repeat": 3,
+      "people": [
+        {
+          "class_id": 5,
+          "signer": 1,
+          "split": "train",
+          "personalProfile": true,
+          "frames": 40,
+          "sides": [
+            {
+              "n": 0,
+              "median_px": null,
+              "p95_px": null,
+              "max_px": null
+            },
+            {
+              "n": 200,
+              "median_px": 3.83,
+              "p95_px": 18.89,
+              "max_px": 23.54
+            }
+          ]
+        },
+        {
+          "class_id": 5,
+          "signer": 2,
+          "split": "train",
+          "personalProfile": true,
+          "frames": 40,
+          "sides": [
+            {
+              "n": 0,
+              "median_px": null,
+              "p95_px": null,
+              "max_px": null
+            },
+            {
+              "n": 200,
+              "median_px": 1.92,
+              "p95_px": 11.57,
+              "max_px": 12.41
+            }
+          ]
+        },
+        {
+          "class_id": 5,
+          "signer": 3,
+          "split": "train",
+          "personalProfile": true,
+          "frames": 50,
+          "sides": [
+            {
+              "n": 0,
+              "median_px": null,
+              "p95_px": null,
+              "max_px": null
+            },
+            {
+              "n": 250,
+              "median_px": 5.72,
+              "p95_px": 10.51,
+              "max_px": 12.54
+            }
+          ]
+        },
+        {
+          "class_id": 5,
+          "signer": 4,
+          "split": "train",
+          "personalProfile": true,
+          "frames": 60,
+          "sides": [
+            {
+              "n": 0,
+              "median_px": null,
+              "p95_px": null,
+              "max_px": null
+            },
+            {
+              "n": 300,
+              "median_px": 2.06,
+              "p95_px": 13.09,
+              "max_px": 15.68
+            }
+          ]
+        },
+        {
+          "class_id": 5,
+          "signer": 5,
+          "split": "train",
+          "personalProfile": true,
+          "frames": 50,
+          "sides": [
+            {
+              "n": 0,
+              "median_px": null,
+              "p95_px": null,
+              "max_px": null
+            },
+            {
+              "n": 250,
+              "median_px": 4.21,
+              "p95_px": 12.69,
+              "max_px": 18.75
+            }
+          ]
+        },
+        {
+          "class_id": 5,
+          "signer": 6,
+          "split": "train",
+          "personalProfile": true,
+          "frames": 50,
+          "sides": [
+            {
+              "n": 0,
+              "median_px": null,
+              "p95_px": null,
+              "max_px": null
+            },
+            {
+              "n": 250,
+              "median_px": 2.09,
+              "p95_px": 12.06,
+              "max_px": 26.44
+            }
+          ]
+        },
+        {
+          "class_id": 5,
+          "signer": 7,
+          "split": "dev",
+          "personalProfile": true,
+          "frames": 30,
+          "sides": [
+            {
+              "n": 0,
+              "median_px": null,
+              "p95_px": null,
+              "max_px": null
+            },
+            {
+              "n": 150,
+              "median_px": 2,
+              "p95_px": 11.41,
+              "max_px": 13.53
+            }
+          ]
+        },
+        {
+          "class_id": 5,
+          "signer": 8,
+          "split": "dev",
+          "personalProfile": true,
+          "frames": 50,
+          "sides": [
+            {
+              "n": 0,
+              "median_px": null,
+              "p95_px": null,
+              "max_px": null
+            },
+            {
+              "n": 250,
+              "median_px": 3.56,
+              "p95_px": 10.16,
+              "max_px": 11.66
+            }
+          ]
+        },
+        {
+          "class_id": 5,
+          "signer": 9,
+          "split": "test",
+          "personalProfile": true,
+          "frames": 40,
+          "sides": [
+            {
+              "n": 0,
+              "median_px": null,
+              "p95_px": null,
+              "max_px": null
+            },
+            {
+              "n": 200,
+              "median_px": 6.19,
+              "p95_px": 12.04,
+              "max_px": 17.51
+            }
+          ]
+        },
+        {
+          "class_id": 5,
+          "signer": 10,
+          "split": "test",
+          "personalProfile": true,
+          "frames": 50,
+          "sides": [
+            {
+              "n": 0,
+              "median_px": null,
+              "p95_px": null,
+              "max_px": null
+            },
+            {
+              "n": 250,
+              "median_px": 2.2,
+              "p95_px": 12.23,
+              "max_px": 14.05
+            }
+          ]
+        },
+        {
+          "class_id": 54,
+          "signer": 1,
+          "split": "train",
+          "personalProfile": true,
+          "frames": 51,
+          "sides": [
+            {
+              "n": 0,
+              "median_px": null,
+              "p95_px": null,
+              "max_px": null
+            },
+            {
+              "n": 255,
+              "median_px": 10.5,
+              "p95_px": 22.84,
+              "max_px": 50.58
+            }
+          ]
+        },
+        {
+          "class_id": 54,
+          "signer": 2,
+          "split": "train",
+          "personalProfile": true,
+          "frames": 51,
+          "sides": [
+            {
+              "n": 0,
+              "median_px": null,
+              "p95_px": null,
+              "max_px": null
+            },
+            {
+              "n": 195,
+              "median_px": 11.95,
+              "p95_px": 23.28,
+              "max_px": 27.6
+            }
+          ]
+        },
+        {
+          "class_id": 54,
+          "signer": 3,
+          "split": "train",
+          "personalProfile": true,
+          "frames": 51,
+          "sides": [
+            {
+              "n": 0,
+              "median_px": null,
+              "p95_px": null,
+              "max_px": null
+            },
+            {
+              "n": 230,
+              "median_px": 5.78,
+              "p95_px": 17.03,
+              "max_px": 36.18
+            }
+          ]
+        },
+        {
+          "class_id": 54,
+          "signer": 4,
+          "split": "train",
+          "personalProfile": true,
+          "frames": 41,
+          "sides": [
+            {
+              "n": 0,
+              "median_px": null,
+              "p95_px": null,
+              "max_px": null
+            },
+            {
+              "n": 205,
+              "median_px": 9.36,
+              "p95_px": 17.1,
+              "max_px": 22.73
+            }
+          ]
+        },
+        {
+          "class_id": 54,
+          "signer": 5,
+          "split": "train",
+          "personalProfile": true,
+          "frames": 41,
+          "sides": [
+            {
+              "n": 0,
+              "median_px": null,
+              "p95_px": null,
+              "max_px": null
+            },
+            {
+              "n": 200,
+              "median_px": 11.74,
+              "p95_px": 21.39,
+              "max_px": 26.87
+            }
+          ]
+        },
+        {
+          "class_id": 54,
+          "signer": 6,
+          "split": "train",
+          "personalProfile": true,
+          "frames": 51,
+          "sides": [
+            {
+              "n": 0,
+              "median_px": null,
+              "p95_px": null,
+              "max_px": null
+            },
+            {
+              "n": 255,
+              "median_px": 7.7,
+              "p95_px": 18.62,
+              "max_px": 24.79
+            }
+          ]
+        },
+        {
+          "class_id": 54,
+          "signer": 7,
+          "split": "dev",
+          "personalProfile": true,
+          "frames": 41,
+          "sides": [
+            {
+              "n": 0,
+              "median_px": null,
+              "p95_px": null,
+              "max_px": null
+            },
+            {
+              "n": 75,
+              "median_px": 4.78,
+              "p95_px": 11.19,
+              "max_px": 12.58
+            }
+          ]
+        },
+        {
+          "class_id": 54,
+          "signer": 8,
+          "split": "dev",
+          "personalProfile": true,
+          "frames": 51,
+          "sides": [
+            {
+              "n": 0,
+              "median_px": null,
+              "p95_px": null,
+              "max_px": null
+            },
+            {
+              "n": 185,
+              "median_px": 7.62,
+              "p95_px": 16.22,
+              "max_px": 30.5
+            }
+          ]
+        },
+        {
+          "class_id": 54,
+          "signer": 9,
+          "split": "test",
+          "personalProfile": true,
+          "frames": 61,
+          "sides": [
+            {
+              "n": 55,
+              "median_px": 4.18,
+              "p95_px": 12.59,
+              "max_px": 15.55
+            },
+            {
+              "n": 225,
+              "median_px": 6.16,
+              "p95_px": 17.84,
+              "max_px": 42.59
+            }
+          ]
+        },
+        {
+          "class_id": 54,
+          "signer": 10,
+          "split": "test",
+          "personalProfile": true,
+          "frames": 51,
+          "sides": [
+            {
+              "n": 5,
+              "median_px": 6.51,
+              "p95_px": 8.5,
+              "max_px": 11.83
+            },
+            {
+              "n": 200,
+              "median_px": 5.7,
+              "p95_px": 17.65,
+              "max_px": 27.56
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "lsat": {
+    "clip": "_21032021_66",
+    "manifest_sha256": "ff9dce5993af3598b19804aa5ca220009de2644628f6a3ce70d97c0ff436ae58",
+    "points_sha256": "0c13310fe1a225cdfedebf19561d240e5a0e43c86956b2e9c0fe067f02a50c77",
+    "video_sha256": "f14b15c69122b28be1ed29f954724afb30f00e02c94d404ba004b6db885a1c0a",
+    "body": {
+      "frames": 111,
+      "expression": 111,
+      "eye_pair": 111,
+      "neck": 111,
+      "torso": 111,
+      "left_arm": 111,
+      "right_arm": 111,
+      "visible_feet": 0,
+      "nonfinite_meshes": 0
+    },
+    "pose_reconstruction": {
+      "frames": 111,
+      "preservedBatchPoints": 4645,
+      "maxBatchInputCoordinateChange": 0,
+      "xyDifferencePixels": [
+        {
+          "samples": 555,
+          "median": 5.2449,
+          "p95": 21.16627,
+          "max": 62.18695
+        },
+        {
+          "samples": 555,
+          "median": 3.8415,
+          "p95": 13.34941,
+          "max": 33.17312
+        }
+      ],
+      "xyDifferencePixelsBySideAndTip": {
+        "0-4": {
+          "samples": 111,
+          "median": 5.64305,
+          "p95": 17.18914,
+          "max": 30.2444
+        },
+        "0-8": {
+          "samples": 111,
+          "median": 7.02443,
+          "p95": 29.98329,
+          "max": 62.18695
+        },
+        "0-12": {
+          "samples": 111,
+          "median": 6.04887,
+          "p95": 25.24299,
+          "max": 48.06443
+        },
+        "0-16": {
+          "samples": 111,
+          "median": 4.13862,
+          "p95": 19.21307,
+          "max": 40.02041
+        },
+        "0-20": {
+          "samples": 111,
+          "median": 3.94314,
+          "p95": 15.73587,
+          "max": 27.29165
+        },
+        "1-4": {
+          "samples": 111,
+          "median": 2.22103,
+          "p95": 8.84281,
+          "max": 16.87921
+        },
+        "1-8": {
+          "samples": 111,
+          "median": 5.28986,
+          "p95": 13.34941,
+          "max": 23.90155
+        },
+        "1-12": {
+          "samples": 111,
+          "median": 3.72068,
+          "p95": 15.21356,
+          "max": 22.50531
+        },
+        "1-16": {
+          "samples": 111,
+          "median": 2.97488,
+          "p95": 7.76259,
+          "max": 19.60895
+        },
+        "1-20": {
+          "samples": 111,
+          "median": 5.02206,
+          "p95": 13.53858,
+          "max": 33.17312
+        }
+      },
+      "zDifferenceImageHeights": [
+        {
+          "samples": 555,
+          "median": 0.01113,
+          "p95": 0.06579,
+          "max": 0.1856
+        },
+        {
+          "samples": 555,
+          "median": 0.00702,
+          "p95": 0.0379,
+          "max": 0.09758
+        }
+      ],
+      "geometricAxialRollDifferenceDegrees": [
+        {
+          "samples": 555,
+          "median": 0.34152,
+          "p95": 2.55839,
+          "max": 18.18083
+        },
+        {
+          "samples": 555,
+          "median": 0.20495,
+          "p95": 1.74896,
+          "max": 4.67878
+        }
+      ],
+      "inferredContactOnsets": {
+        "batch": 2,
+        "browser": 1,
+        "batchOnsetsWithSameIdentityAnywhere": 0,
+        "sameIdentityWithinTwoFrames": 0
+      },
+      "desktopNodeMilliseconds": {
+        "samples": 111,
+        "median": 1.0935,
+        "p95": 1.7956,
+        "max": 10.8813
+      }
+    },
+    "render_frames": [
+      15,
+      18,
+      31,
+      72,
+      103
+    ],
+    "projected_width": {
+      "candidateSections": 40,
+      "beforeAfter": [
+        {
+          "n": 34,
+          "median": 4.907169431447983,
+          "p95": 37.93144533038139,
+          "mean": 10.697286593563417
+        },
+        {
+          "n": 34,
+          "median": 3.55850812792778,
+          "p95": 22.932244807481766,
+          "mean": 7.5380947546047326
+        }
+      ],
+      "method": "MANUS full mesh. Rigid camera at original 1920x1080 with orthographic scene coordinates, PBR fragment alpha. Video comparison uses the hash-verified optical strips measured in the decoded source video with joint or pad width and edge confidence >= 0.62; only intervals whose center is covered and boundaries found in both renders enter this paired statistic. Depth occlusion can merge adjacent fingers; center support and surface tracking are monocular estimates."
+    },
+    "max_optical_width_error_px": 71.09010565280914,
+    "projected_skin_tip_to_skeletal_tip_px": {
+      "n": 50,
+      "median": 1.5676493484564247,
+      "p95": 4.568025915618928,
+      "max": 5.2197345220939235,
+      "mean": 2.1208027137699723
+    },
+    "thumb_notch_px": {
+      "method": "Positive inward displacement from the chord on silhouette rows 264–344, threshold R-G>12, G-B>5, R>70. Sensitive to framing and model; not a hand-size measurement.",
+      "manus": 6,
+      "sculpt": 4.72,
+      "previous": 2.66
+    }
+  },
+  "optimization": {
+    "environment": "headless Google Chrome / SwiftShader",
+    "viewport": [
+      390,
+      844
+    ],
+    "cases": [
+      {
+        "side": 0,
+        "pose": "open",
+        "angle": 0,
+        "palm": 30,
+        "triangles": 25606,
+        "edges": 779,
+        "changedPixels": 15,
+        "p95": 0,
+        "max": 1
+      },
+      {
+        "side": 0,
+        "pose": "open",
+        "angle": 0,
+        "palm": 70,
+        "triangles": 45250,
+        "edges": 1836,
+        "changedPixels": 10,
+        "p95": 0,
+        "max": 1
+      },
+      {
+        "side": 0,
+        "pose": "open",
+        "angle": 0,
+        "palm": 160,
+        "triangles": 48832,
+        "edges": 4210,
+        "changedPixels": 0,
+        "p95": 0,
+        "max": 0
+      },
+      {
+        "side": 0,
+        "pose": "open",
+        "angle": 0.82,
+        "palm": 30,
+        "triangles": 25606,
+        "edges": 569,
+        "changedPixels": 6,
+        "p95": 0,
+        "max": 1
+      },
+      {
+        "side": 0,
+        "pose": "open",
+        "angle": 0.82,
+        "palm": 70,
+        "triangles": 45250,
+        "edges": 1394,
+        "changedPixels": 5,
+        "p95": 0,
+        "max": 1
+      },
+      {
+        "side": 0,
+        "pose": "open",
+        "angle": 0.82,
+        "palm": 160,
+        "triangles": 48832,
+        "edges": 3206,
+        "changedPixels": 0,
+        "p95": 0,
+        "max": 0
+      },
+      {
+        "side": 0,
+        "pose": "curl",
+        "angle": 0,
+        "palm": 30,
+        "triangles": 25606,
+        "edges": 605,
+        "changedPixels": 10,
+        "p95": 0,
+        "max": 1
+      },
+      {
+        "side": 0,
+        "pose": "curl",
+        "angle": 0,
+        "palm": 70,
+        "triangles": 31720,
+        "edges": 1428,
+        "changedPixels": 12,
+        "p95": 0,
+        "max": 1
+      },
+      {
+        "side": 0,
+        "pose": "curl",
+        "angle": 0,
+        "palm": 160,
+        "triangles": 48832,
+        "edges": 3282,
+        "changedPixels": 0,
+        "p95": 0,
+        "max": 0
+      },
+      {
+        "side": 0,
+        "pose": "curl",
+        "angle": 0.82,
+        "palm": 30,
+        "triangles": 25606,
+        "edges": 491,
+        "changedPixels": 9,
+        "p95": 0,
+        "max": 1
+      },
+      {
+        "side": 0,
+        "pose": "curl",
+        "angle": 0.82,
+        "palm": 70,
+        "triangles": 39754,
+        "edges": 1200,
+        "changedPixels": 6,
+        "p95": 0,
+        "max": 1
+      },
+      {
+        "side": 0,
+        "pose": "curl",
+        "angle": 0.82,
+        "palm": 160,
+        "triangles": 48832,
+        "edges": 2656,
+        "changedPixels": 0,
+        "p95": 0,
+        "max": 0
+      },
+      {
+        "side": 1,
+        "pose": "open",
+        "angle": 0,
+        "palm": 30,
+        "triangles": 25622,
+        "edges": 782,
+        "changedPixels": 10,
+        "p95": 0,
+        "max": 1
+      },
+      {
+        "side": 1,
+        "pose": "open",
+        "angle": 0,
+        "palm": 70,
+        "triangles": 45226,
+        "edges": 1838,
+        "changedPixels": 10,
+        "p95": 0,
+        "max": 1
+      },
+      {
+        "side": 1,
+        "pose": "open",
+        "angle": 0,
+        "palm": 160,
+        "triangles": 48832,
+        "edges": 4210,
+        "changedPixels": 0,
+        "p95": 0,
+        "max": 0
+      },
+      {
+        "side": 1,
+        "pose": "open",
+        "angle": 0.82,
+        "palm": 30,
+        "triangles": 25622,
+        "edges": 654,
+        "changedPixels": 6,
+        "p95": 0,
+        "max": 1
+      },
+      {
+        "side": 1,
+        "pose": "open",
+        "angle": 0.82,
+        "palm": 70,
+        "triangles": 46956,
+        "edges": 1542,
+        "changedPixels": 2,
+        "p95": 0,
+        "max": 1
+      },
+      {
+        "side": 1,
+        "pose": "open",
+        "angle": 0.82,
+        "palm": 160,
+        "triangles": 48832,
+        "edges": 3554,
+        "changedPixels": 0,
+        "p95": 0,
+        "max": 0
+      },
+      {
+        "side": 1,
+        "pose": "curl",
+        "angle": 0,
+        "palm": 30,
+        "triangles": 25622,
+        "edges": 610,
+        "changedPixels": 7,
+        "p95": 0,
+        "max": 1
+      },
+      {
+        "side": 1,
+        "pose": "curl",
+        "angle": 0,
+        "palm": 70,
+        "triangles": 31734,
+        "edges": 1438,
+        "changedPixels": 8,
+        "p95": 0,
+        "max": 1
+      },
+      {
+        "side": 1,
+        "pose": "curl",
+        "angle": 0,
+        "palm": 160,
+        "triangles": 48832,
+        "edges": 3294,
+        "changedPixels": 0,
+        "p95": 0,
+        "max": 0
+      },
+      {
+        "side": 1,
+        "pose": "curl",
+        "angle": 0.82,
+        "palm": 30,
+        "triangles": 25622,
+        "edges": 464,
+        "changedPixels": 8,
+        "p95": 0,
+        "max": 1
+      },
+      {
+        "side": 1,
+        "pose": "curl",
+        "angle": 0.82,
+        "palm": 70,
+        "triangles": 40036,
+        "edges": 1124,
+        "changedPixels": 13,
+        "p95": 0,
+        "max": 1
+      },
+      {
+        "side": 1,
+        "pose": "curl",
+        "angle": 0.82,
+        "palm": 160,
+        "triangles": 48832,
+        "edges": 2588,
+        "changedPixels": 0,
+        "p95": 0,
+        "max": 0
+      }
+    ],
+    "errors": []
+  },
+  "limits": {
+    "physical_phone": false,
+    "calibrated_multiview": false,
+    "blinded_participants": 0,
+    "clinical_metrology": false,
+    "contact_ground_truth": false
+  }
+}

@@ -60,7 +60,10 @@ export function interpolateFrame(from, to, fraction) {
       blended[4] = Math.min(measure[4], next[4]);
       return blended;
     })) : undefined;
-  return { ...from, xy, usable, native_xyz, world, hand_motion, hand_surface,
+  const face_expression = Object.fromEntries(Object.entries(from.face_expression || {})
+    .filter(([k]) => Number.isFinite(to.face_expression?.[k]))
+    .map(([k,v]) => [k, blend(v,to.face_expression[k],fraction)]));
+  return { ...from, xy, usable, native_xyz, world, hand_motion, hand_surface, face_expression,
     timestamp_us: Math.round(blend(from.timestamp_us, to.timestamp_us, fraction)), interpolated: true };
 }
 

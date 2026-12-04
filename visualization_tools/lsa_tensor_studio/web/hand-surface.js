@@ -167,7 +167,7 @@ export function setNailProfile(geometry, instance, digit, profiles, quality) {
 
 export function nailFinish(material) {
   material.roughness = .37;
-  material.customProgramCacheKey = () => 'lsa-keratin-3';
+  material.customProgramCacheKey = () => 'lsa-keratin-4';
   material.onBeforeCompile = shader => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
@@ -197,13 +197,16 @@ export function nailFinish(material) {
         float sx=(abs(nx)-.87)/.15, sy=ny+.06;
         float fold=exp(-sx*sx-1.6*sy*sy);
         // Retain the material tint and the short nail's cooler bed.
-        diffuseColor.rgb = diffuse*(vec3(.65,.41,.332) + edge*vec3(.13,.32,.30)
-          + moon*vec3(.026,.125,.112) - fold*vec3(.055,.07,.05));
+        float nailBed=exp(-3.*nx2-2.6*(ny-.12)*(ny-.12));
+        float cuticle=exp(-110.*pow(ny+.89-.18*nx2,2.))*(1.-smoothstep(.65,1.,abs(nx)));
+        diffuseColor.rgb = diffuse*(vec3(.62,.365,.319) + edge*vec3(.205,.342,.282)
+          + moon*vec3(.037,.138,.122) - fold*vec3(.065,.068,.050)
+          + nailBed*vec3(.052,-.012,-.005) + cuticle*vec3(.050,.056,.041));
       `)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         float line = (61.+8.*vPlateFinish.y)*nx+.62*sin(3.1*ny);
         float ridges = cos(line)*(1.-smoothstep(.45,2.75,fwidth(line)))*vPlateFinish.z;
-        roughnessFactor = clamp(roughnessFactor+.048*ridges+.085*edge+.035*fold,.28,.55);`);
+        roughnessFactor = clamp(roughnessFactor+.041*ridges+.098*edge+.048*fold+.10*cuticle,.27,.58);`);
   };
   return material;
 }
@@ -250,6 +253,8 @@ export function prepareContact(contact = {}) {
   contact.pigment ??= {value: 1};
   contact.relief ??= {value: 1};
   contact.roughnessVariation ??= {value: 1};
+  contact.flexion ??= {value: new Float32Array(15)};
+  contact.lastDigitDirection ??= new Float32Array(15).fill(NaN);
   return contact;
 }
 
@@ -264,12 +269,13 @@ float lsaBlock(vec3 point, vec3 direction, vec4 pad) {
 
 export function handSkinShader(material, texture, contact, digit) {
   const c = prepareContact(contact);
-  material.customProgramCacheKey = () => 'lsa-hand-surface-3';
+  material.customProgramCacheKey = () => 'lsa-hand-surface-4';
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, {
       lsaHandMap:{value:texture}, lsaPad:c.pads, lsaExternal:c.external, lsaExternalCount:c.externalCount,
       lsaHandWidth:c.width, lsaCloseup:c.closeup, lsaCup:c.cup, lsaQuality:c.quality, lsaDigit:{value:digit},
       lsaPigment:c.pigment, lsaRelief:c.relief, lsaRoughness:c.roughnessVariation,
+      lsaFlexion:c.flexion,
     });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
@@ -299,6 +305,7 @@ export function handSkinShader(material, texture, contact, digit) {
       .replace('#include <common>', `#include <common>
         uniform sampler2D lsaHandMap;
         uniform float lsaHandWidth,lsaCup,lsaDigit,lsaQuality,lsaPigment,lsaRelief,lsaRoughness;
+        uniform vec3 lsaFlexion[5];
         varying vec4 vHandSkin;
         varying float vHandOcclusion;
         float lsaSq(float x) {return x*x;}
@@ -312,6 +319,10 @@ export function handSkinShader(material, texture, contact, digit) {
         vec3 back=texture2D(lsaHandMap,vHandSkin.xy+vec2(.5,0.)).rgb;
         float backWeight=vHandSkin.z, strength=vHandSkin.w, volarWeight=(1.-backWeight)*strength;
         vec3 pigment=mix(volar,back,backWeight)-vec3(.5);
+        // Remove low-frequency illumination baked into the reference. Keep
+        // local chroma and attenuate luminance so the scene lights cast relief.
+        float luminance=dot(pigment,vec3(.2126,.7152,.0722));
+        pigment-=vec3(.34*luminance);
         // Keep the resting atlas subtle enough that a straight phalanx is
         // continuous in silhouette and colour even under grazing light.
         float density=lsaDigit>=0. ? mix(1.18,1.60,backWeight) : mix(1.28,1.76,backWeight);
@@ -324,7 +335,12 @@ export function handSkinShader(material, texture, contact, digit) {
         float lateral=skinUV.x-.5, t=skinUV.y;
         float thin=isDigit ? smoothstep(.82,.99,t) : smoothstep(.34,.5,abs(lateral))*(1.-smoothstep(.85,1.,t));
         if(!isDigit) thin=max(thin,.66*exp(-60.*lsaSq(lateral-.33)-80.*lsaSq(t-.68)));
-        float microHeight=0., ridge=0., pores=0., fold=0.;
+        float microHeight=0., ridge=0., pores=0., fold=0.,fixedCrease=0.;
+        float perfusion=isDigit ? volarWeight*(.23+.77*smoothstep(.76,.91,t)) :
+          volarWeight*(.83*exp(-68.*lsaSq(lateral-.22)-20.*lsaSq(t-.42))
+          +.70*exp(-74.*lsaSq(lateral+.31)-18.*lsaSq(t-.41))
+          +.42*exp(-76.*lsaSq(t-.82))*(.70+.30*cos(19.*lateral)));
+        diffuseColor.rgb*=vec3(1.)+lsaPigment*perfusion*vec3(.092,-.089,-.046);
         if(lsaQuality>.14) {
           if(isDigit) {
             // A rotated, offset whorl on each pulp, measured in local rest space.
@@ -333,23 +349,50 @@ export function handSkinShader(material, texture, contact, digit) {
             pulp=mat2(ct,-st,st,ct)*pulp+vec2(.05*sin(lsaDigit*2.),.035);
             float phase=(158.+7.*lsaDigit)*sqrt(.001+.72*pulp.x*pulp.x+1.22*pulp.y*pulp.y)+1.7*pulp.y;
             ridge=lsaBand(phase)*volarWeight*smoothstep(.77,.87,t);
-            float hinge=exp(-lsaSq((t-.407)/.056))+exp(-lsaSq((t-.704)/.048));
+            vec3 flex=lsaFlexion[int(clamp(lsaDigit,0.,4.))];
+            float pip=exp(-lsaSq((t-.407)/.046)),dip=exp(-lsaSq((t-.704)/.037));
             float knucklePhase=t*(355.+11.*lsaDigit)+19.*lateral*lateral+2.*sin(10.*lateral+.8*lsaDigit);
-            fold=.65*hinge*backWeight*lsaBand(knucklePhase)*(1.-smoothstep(.23,.48,abs(lateral)));
+            float shortFold=1.-smoothstep(.19,.45,abs(lateral));
+            // Dorsal folds unfurl as the PIP stretches. Only a fixed volar
+            // hinge line remains when open. Compression adds shorter offset pleats.
+            float backFold=.47*(pip*(1.-.78*flex.y)+dip*(1.-.82*flex.z))*backWeight*lsaBand(knucklePhase);
+            float arc=.014*lateral+.067*lateral*lateral;
+            float primary=lsaCrease(t-.407-arc,.0045)+.76*lsaCrease(t-.704-arc,.004);
+            float pleats=flex.y*lsaCrease(t-.387-arc+.008*lateral,.0045)
+              +.78*flex.z*lsaCrease(t-.689-arc-.009*lateral,.0037);
+            fixedCrease=(.50*primary+.60*pleats)*shortFold*volarWeight;
+            fold=(backFold-volarWeight*(.44*primary+.93*pleats))*shortFold;
           } else {
             float depth=mix(.36,1.22,lsaCup), breadth=mix(.016,.008,lsaCup);
             float upper=lsaCrease(t-.72+.15*lateral+.28*lateral*lateral,breadth);
             float lower=lsaCrease(t-.55-.22*lateral+.16*lateral*lateral,breadth);
             float thenar=lsaCrease(lateral-.12+.65*lsaSq(t-.42)+.25*(t-.42),breadth*1.4);
             float ends=smoothstep(.1,.3,t)*(1.-smoothstep(.66,.82,t));
-            fold=-depth*(upper+.78*lower+.83*thenar*ends)*volarWeight;
+            float upperEnds=smoothstep(-.47,-.35,lateral)*(1.-smoothstep(.21,.38,lateral));
+            float lowerEnds=smoothstep(-.43,-.22,lateral)*(1.-smoothstep(.32,.49,lateral));
+            float branch=lsaCrease(t-.60+.39*lateral+.25*lateral*lateral,.006)
+              *smoothstep(.025,.12,lateral)*(1.-smoothstep(.23,.33,lateral));
+            fixedCrease=(upper*upperEnds+.78*lower*lowerEnds+.83*thenar*ends+.55*branch)*volarWeight;
+            fold=-depth*fixedCrease;
+            // The heel and thenar pad have different ridge flow. Two shallow
+            // dorsal vessels branch toward the wrist and taper before the MCPs.
+            float radialFlow=252.*length(vec2(lateral-.37,(t-.38)*.83));
+            float ulnarFlow=238.*length(vec2(lateral+.63,(t-.54)*.71));
+            ridge=volarWeight*(.60*lsaBand(radialFlow)*exp(-39.*lsaSq(lateral-.27)-12.*lsaSq(t-.39))
+              +.47*lsaBand(ulnarFlow)*exp(-47.*lsaSq(lateral+.29)-14.*lsaSq(t-.45)));
+            float vessel=lsaCrease(lateral+.15-.10*sin(4.9*t+.28),.016)*exp(-12.*lsaSq(t-.43))
+              +.67*lsaCrease(lateral-.05-.078*sin(6.2*t-.42),.011)*exp(-20.*lsaSq(t-.54));
+            vessel*=backWeight*strength*smoothstep(.09,.24,t)*(1.-smoothstep(.66,.87,t));
+            diffuseColor.rgb*=vec3(1.)+lsaPigment*vessel*vec3(-.079,.008,.026);
+            fold+=.12*vessel;
           }
           float porePhase=skinUV.x*(226.+3.*lsaDigit)+2.*sin(28.*t);
           pores=lsaBand(porePhase)*lsaBand(360.*t+1.4*sin(17.*lateral))*backWeight;
           microHeight=strength*lsaRelief*(.12*ridge+.06*pores+.41*fold);
+          diffuseColor.rgb*=vec3(1.)-lsaPigment*fixedCrease*vec3(.034,.070,.067);
         }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor=clamp(roughnessFactor+lsaRoughness*(-.048*volarWeight+.023*pores+.014*ridge),.40,.76);`)
+        roughnessFactor=clamp(roughnessFactor+lsaRoughness*(-.048*volarWeight-.038*perfusion+.042*pores+.021*ridge),.40,.76);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         vec3 vx=dFdx(-vViewPosition), vy=dFdy(-vViewPosition);
         vec3 bx=cross(vy,normal),by=cross(normal,vx);
@@ -361,10 +404,14 @@ export function handSkinShader(material, texture, contact, digit) {
         reflectedLight.directDiffuse*=vec3(1.)-vHandOcclusion*vec3(.42,.64,.72);
         #if NUM_DIR_LIGHTS > 0
           for(int light=0;light<NUM_DIR_LIGHTS;light++){
-            float backlight=max(0.,-dot(normal,directionalLights[light].direction));
+            float nl=dot(normal,directionalLights[light].direction);
+            float backlight=max(0.,-nl);
             float facingAway=max(0.,-dot(normalize(vViewPosition),directionalLights[light].direction));
-            reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[light].color*
-              vec3(.036,.010,.006)*thin*strength*backlight*facingAway;
+            // A shallow diffuse lobe softens the terminator. Thin pulp and
+            // commissures also transmit a small amount of warm backlight.
+            float wrap=max(0.,(nl+.30)/1.30)-max(0.,nl);
+            reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[light].color*strength*
+              (vec3(.049,.022,.013)*wrap+vec3(.063,.018,.009)*thin*backlight*facingAway);
           }
         #endif`);
   };
@@ -503,16 +550,31 @@ export function updateHandPresentation(hands, {camera,pixelsPerUnit,facePoints,f
       }
       // Broadside shafts can carry a broader projected profile than an
       // end-on finger. Preserve the end pad's own diameter in either case.
-      digit.authored?.setDetail?.(pixelsPerUnit*Math.max(width,.32*span),quality);
+      // Preserve fast finger changes and contact silhouettes under a reduced
+      // mobile budget. Relative base-to-tip vectors reject whole-hand translation.
+      const remembered=contact.lastDigitDirection, at=3*i;
+      let change=0;
+      for(let axis=0;axis<3;axis++) {
+        const d=own[first+3]>0 && own[first+11]>0 ? own[first+8+axis]-own[first+axis] : NaN;
+        if(Number.isFinite(d+remembered[at+axis])) change+=(d-remembered[at+axis])**2;
+        remembered[at+axis]=d;
+      }
+      const active=hand.motion?.activity?.[i] ?? Math.min(1,Math.sqrt(change)/Math.max(.18*contact.width.value,.001));
+      const touching=hand.motion?.contacts?.some(c=>c.phase!=='release' &&
+        (c.digit===i || (c.target==='self' && c.otherDigit===i))) || hand.motion?.pressure?.[i]>.06;
+      const importance=touching ? 1 : Math.min(1,Math.max(0,active));
+      const priority=quality+(1-quality)*importance;
+      const pixels=pixelsPerUnit*Math.max(width,.32*span);
+      digit.authored?.setDetail?.(pixels*(1+.64*(1-quality)*importance),priority);
       const nail=digit.nail;
       if(!nail.visible) continue;
       lateral.set(1,0,0).applyQuaternion(nail.quaternion);
       vertical.set(0,1,0).applyQuaternion(nail.quaternion);
       const projected=(axis,radius)=>radius*Math.sqrt(Math.max(0,1-axis.dot(direction)**2));
       const size=2*pixelsPerUnit*Math.max(projected(lateral,nail.scale.x),projected(vertical,nail.scale.y));
-      const threshold=20+18*(1-quality);
+      const threshold=20+18*(1-priority);
       nail.userData.lowNail=size<(threshold+(nail.userData.lowNail ? 3 : -3));
-      nail.userData.nailQuality=quality;
+      nail.userData.nailQuality=priority;
     }
   }
 }

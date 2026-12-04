@@ -1,0 +1,14 @@
+<!doctype html><html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prueba de lectura LSA</title><link rel="icon" href="data:,"><link rel="stylesheet" href="./studio.css"></head>
+<body><header><div class="bar"><a href="../" class="brand">Extrae / Visualiza</a><span>Evaluación de lectura</span></div></header>
+<main class="study"><h1>Lectura de señas</h1>
+<form id="setup"><p>Cargá tres videos de la misma seña y con el mismo recorte. El orden se sortea para cada sesión. Los archivos y las respuestas quedan en este dispositivo.</p>
+<label>Video original <input type="file" accept="video/*" required></label><label>Avatar anterior <input type="file" accept="video/*" required></label><label>Avatar nuevo <input type="file" accept="video/*" required></label>
+<label>Identificador de la seña <input id="sample" required></label><label>Referencia de significado <input id="expected" required></label>
+<label>Código de participante (opcional) <input id="participant" autocomplete="off"></label>
+<button>Iniciar prueba</button></form>
+<section id="trial" hidden><h2 id="progress"></h2><video id="stimulus" controls playsinline muted></video>
+<form id="respond"><label>¿Qué entendiste? <textarea id="answer" required></textarea></label><fieldset><legend>¿Qué resultó difícil de distinguir?</legend><div id="contrasts"></div></fieldset><button>Guardar respuesta</button></form></section>
+<section id="done" hidden><h2>Revisión</h2><p id="reference"></p><label>Versión <select id="review"></select></label><video id="review-video" controls playsinline muted></video>
+<output id="review-caption"></output><label>Subtítulos de la seña para revisar las tres versiones <input id="review-subs" type="file" accept=".srt,.vtt,text/vtt"></label>
+<button id="save">Descargar respuestas JSON</button> <button id="again">Nueva prueba</button></section>
+<p id="message" role="status"></p></main><script type="module" src="./evaluacion.mjs"></script></body></html>

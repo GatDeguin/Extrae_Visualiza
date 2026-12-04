@@ -21,14 +21,18 @@ export function detectedFrame(result, width, height, time, index) {
     });
   }
   const world = name => (result[name]?.[0] || []).map(xyz);
-  return frameFromPoints(native, width, height, time, index, {
+  const frame=frameFromPoints(native, width, height, time, index, {
     pose: world('poseWorldLandmarks'), hands: [world('leftHandWorldLandmarks'), world('rightHandWorldLandmarks')],
   }, usable);
+  frame.face_expression=Object.fromEntries((result.faceBlendshapes?.[0]?.categories || [])
+    .filter(c=>c.categoryName && Number.isFinite(c.score)).map(c=>[c.categoryName,c.score]));
+  return frame;
 }
 
 export const demoDuration = 6;
-export function demoFrame(canonical, time) {
+export function demoFrame(canonical, time, poseLibrary, exercise='sequence') {
   const phase = 2 * Math.PI * time / demoDuration;
+  const dorsals=[];
   const native = Array(slots).fill(null);
   const aspect = 4 / 3;
   const head = canonical.map(([x,y,z]) => [.5 + x*.015/aspect, .234-y*.015, -z*.016]);
@@ -66,13 +70,42 @@ export function demoFrame(canonical, time) {
       }
     }
     const start = side === 0 ? 511 : 532;
+    if(poseLibrary){
+      const turn=sign*(.18+.50*Math.sin(phase));
+      const posed=poseLibrary(side,time/demoDuration,exercise);
+      dorsals[side]=posed.dorsals.map(v=>{
+        const x=v.x*Math.cos(turn)+v.z*Math.sin(turn);
+        return [x*Math.cos(rotation)+v.y*Math.sin(rotation),-x*Math.sin(rotation)+v.y*Math.cos(rotation),
+          v.z*Math.cos(turn)-v.x*Math.sin(turn)];
+      });
+      for(let i=0;i<21;i++){
+        const v=posed[i], x=.82*(v.x*Math.cos(turn)+v.z*Math.sin(turn)), z=.82*(v.z*Math.cos(turn)-v.x*Math.sin(turn));
+        hand[i]=[wrist[0]+(x*Math.cos(rotation)+.82*v.y*Math.sin(rotation))/aspect,
+          wrist[1]+x*Math.sin(rotation)-.82*v.y*Math.cos(rotation),wrist[2]-z/aspect];
+      }
+    }
     hand.forEach((p,i) => native[start+i] = p);
     [20,8,4].forEach((id,i) => native[17+2*i+side] = hand[id]);
   }
+  if(exercise==='stance'){
+    const transfer=.026*Math.sin(phase);
+    for(const p of new Set(native.filter(Boolean)))p[0]+=transfer;
+    for(const s of [0,1]){
+      const sign=s===0?1:-1,lift=Math.max(0,sign*Math.sin(phase));
+      native[25+s]=[.5+sign*.103+transfer*.4,1.31-.021*lift,-.03-.055*lift];
+      native[27+s]=[.5+sign*.126,1.69-.045*lift,.014];
+      native[29+s]=[.5+sign*.127,1.735-.055*lift,.042];
+      native[31+s]=[.5+sign*.144,1.752,-.112];
+    }
+    for(const p of new Set(native.filter(Boolean))){p[0]=.5+(p[0]-.5)*.53;p[1]=.025+p[1]*.53;p[2]*=.53;}
+  }
   const local = (p, origin) => p && [(p[0]-origin[0])*aspect,p[1]-origin[1],(p[2]-origin[2])*aspect];
-  const pose = native.slice(0,33).map(p => local(p,[.5,.926,.018]));
+  const hip=native[23].map((v,i)=>(v+native[24][i])/2);
+  const pose = native.slice(0,33).map(p => local(p,hip));
   const hands = [511,532].map(k => native.slice(k,k+21).map(p => local(p,native[k])));
-  return frameFromPoints(native,640,480,time,Math.floor(time*15),{pose,hands},native.map(Boolean));
+  const f=frameFromPoints(native,640,480,time,Math.floor(time*15),{pose,hands},native.map(Boolean));
+  if(poseLibrary){f.hand_pose_source='manus-authored';f.hand_dorsals=dorsals;}
+  return f;
 }
 
 // Covariance of the observed positions in the image plane, in squared image-height units.

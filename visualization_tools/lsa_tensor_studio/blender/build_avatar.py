@@ -692,7 +692,12 @@ def calibrate_digit(surface, name):
     bed = max(z for _,t,z in surface.vertices if abs(t-2.625) < 1e-6)
     root_station = THUMB_SOCKET if name == "Thumb" else .125
     root = [(x,z) for x,t,z in surface.vertices if abs(t-root_station) < 1e-6]
+    outer_sections = []
+    for level in DIGIT_LEVELS:
+        xs,zs = zip(*((x,z) for x,t,z in surface.vertices if abs(t-level) < 1e-6))
+        outer_sections.append((level,max(xs)-min(xs),max(zs)-min(zs)))
     return {"rootRadius": max(abs(x) for x,_ in root), "bedHeight": bed, "socketLevel": root_station,
+            "sections": [list(interpolate(outer_sections,t)) for t in (.65,1.65,2.65)],
             "padDepth": FINGER_SCULPT[name][0]/MCP_SPAN,
             "nailRadius": nail_w/(2*MCP_SPAN), "nailToTip": nail_to_tip/MCP_SPAN}
 
@@ -724,19 +729,26 @@ def hand_templates(collection, skin):
         palm_face = max(0, -dorsal) ** 1.35
         hand_back = max(0, dorsal) ** 2
         blend_wrist = smoothstep((t - .09) / .24)
-        thenar = .129 * bump(t, .42, .31) * bump(x, .12 + .44 * t - .14*t*t, .228)
-        hypothenar = .083 * bump(t, .50, .37) * bump(x, -.27-.20*t, .19)
-        cup = .049 * bump(t, .56, .25) * bump(x, -.026+.08*t, .20)
+        thenar = (.150 * bump(t, .44, .28) * bump(x, .09+.48*t-.14*t*t, .21)
+                  + .035*bump(t,.59,.18)*bump(x,.24+.26*t,.14))
+        # A broad, low heel meets the more distal and mobile abductor digiti minimi.
+        heel = .060*bump(t,.265,.17)*bump(x,-.28,.20)
+        hypothenar = heel + .091*bump(t,.56,.29)*bump(x,-.27-.23*t,.15)
+        cup = .060*bump(t,.53,.24)*bump(x,-.044+.09*t,.20)
         crease = bump(t, .70 + .38 * x - .36 * x * x, .028) * bump(x, .05, .42)
         life_line = bump(x, .19 + 1.08 * (t - .49) ** 2, .038) * bump(t, .49, .24)
         wrist_line = bump(t, .16 + .05 * x, .02) * bump(x, 0, .19)
         heads = ((-.50,.81,.034,.116), (-.167,.85,.054,.104),
                  (.167,.875,.074,.113), (.50,.86,.062,.117))
-        tendons = sum(bump(x, root * (.47 + .53 * t), .039) for root, *_ in heads)
+        tendons = sum(bump(x, root*(.36+.64*t), .039+.011*(1-t)) for root, *_ in heads)
+        interossei = sum(bump(x, root*(.40+.60*t),.080)*bump(t, .62+root*.06,.22)
+                         for root in (-1/3,0,1/3))
+        venous = bump(x, -.21+.13*math.sin(5.1*t+.40),.026)*bump(t,.47,.26)
+        venous += .65*bump(x,.07+.11*math.sin(6.5*t-.27),.025)*bump(t,.54,.19)
         knuckles = sum(height*bump(t, at, .12)*bump(x, root, spread)
                        for root, at, height, spread in heads)
-        dorsal_relief = hand_back * (.047 * bump(t, .57, .30) * bump(x, -.035, .32)
-                                     + .036*bump(t, .60, .29)*tendons + knuckles)
+        dorsal_relief = hand_back * (.035*bump(t,.57,.30)*bump(x,-.035,.32)
+                                     + .024*bump(t,.60,.29)*tendons + .023*interossei + .007*venous + knuckles)
         palmar_relief = palm_face * (thenar + hypothenar - cup - .015 * crease - .013 * life_line)
         z = depth * math.copysign(abs(dorsal) ** (1 - .32 * fullness), dorsal)
         pads = sum(h*bump(t,at,.14)*bump(x,k,.14) for k,at,h in
@@ -753,7 +765,11 @@ def hand_templates(collection, skin):
         tint = 1 + blend_wrist * (palm_face * (.050 - .079 * crease - .072 * life_line)
                                   - hand_back * .055 * bump(t, .91, .11) * tendons)
         tint -= .090 * palm_face * wrist_line
-        return (x, y, z), toned(SKIN, tint)
+        red, green, blue = toned(SKIN, tint)
+        flush = palm_face*blend_wrist*(thenar+1.25*hypothenar+2.1*pads)
+        vein = hand_back*venous*blend_wrist
+        return (x, y, z), (red*(1+.20*flush-.052*vein), green*(1-.24*flush+.008*vein),
+                           blue*(1-.15*flush+.025*vein))
 
     # The crown splits into four closed knuckle lobes. Each adjacent pair
     # shares the same web edge, and the thumb grows from an opening in the flank.
@@ -868,8 +884,8 @@ def hand_templates(collection, skin):
             underside = max(0, -dorsal)
             top = max(0, dorsal)
             pulp = bump(t, pad_peak, .33 if thumb_pad else .29)
-            pads = ((.224 if thumb_pad else .165) * pulp
-                    + .117 * bump(t, 1.48, .33) + .112 * bump(t, .49, .38))
+            pads = ((.258 if thumb_pad else .197) * pulp
+                    + .142*bump(t,1.48+.045*lateral,.31) + .132*bump(t,.48-.059*lateral,.34))
             # Creases arch around the volar skin. The dorsal knuckle has broader
             # relief and two short folds, with no ring carved around the sides.
             arch = .064*lateral*lateral + crease_offset*(1 + .7*lateral)
@@ -879,7 +895,7 @@ def hand_templates(collection, skin):
                        + .57 * bump(t, 1.93 - arch, .043)) * top ** 3
             condyles = bump(t, 1.01 + .03*lateral, .19) + .69*bump(t, 2.00 - .025*lateral, .15)
             paired = .49 + .51*bump(abs(lateral), .49, .25)
-            bone = 1.36 * knuckle * condyles * top ** 2 * paired
+            bone = 1.48 * knuckle * condyles * top ** 2 * paired
             # Paired condyles, pulp and lateral nail folds change the silhouette
             # around the hinges and nail bed without shifting their tracked centres.
             width += .76 * knuckle * condyles * abs(lateral)**2
@@ -890,13 +906,15 @@ def hand_templates(collection, skin):
             paronychium = bump(abs(lateral), .76, .135) * bump(t, 2.62, .30) * top
             thumb_fold = .23*bump(abs(lateral),.80,.185)*bump(t,2.74,.23)*top if thumb_pad else 0
             cuticle = bump(t, 2.34 + .090*lateral*lateral + .45*crease_offset, .042) * top**2
-            tint = 1 + .042 * underside - .068 * folds - .042 * wrinkle
+            tint = 1 + .045*underside - .042*folds - .027*wrinkle
             tint += .042 * bump(t, 2.61, .29) * underside
             x = math.copysign(abs(lateral) ** .86, lateral) * width
             x += pulp_skew*pulp*underside**2 * smoothstep((3-t)/.19)
-            z = (depth * math.copysign(abs(dorsal) ** .85, dorsal) + bone + .024 * folds
-                 - .025 * wrinkle - pads * underside ** 1.7 + .085*paronychium + .070*cuticle + thumb_fold)
-            blush = .6*condyles*top + .8*bump(t, 2.68, .38)*underside + .32*paronychium
+            free_edge = bump(t,2.87,.068)*bump(lateral,0,.62)*top**2
+            z = (depth * math.copysign(abs(dorsal) ** .85, dorsal) + bone + .015*folds
+                 - .017*wrinkle - pads*underside**1.7 + .101*paronychium + .089*cuticle + thumb_fold
+                 + .043*free_edge)
+            blush = .75*condyles*top + 1.04*bump(t,2.68,.35)*underside + .42*paronychium
             red, green, blue = toned(SKIN, tint)
             return (base*x, t, base*z), (red*(1+.017*blush), green*(1-.081*blush), blue*(1-.063*blush))
 
@@ -1097,13 +1115,24 @@ def editable_finger_tissue(obj, points, digit, offset):
     radius = (.136,.119,.122,.111,.099)[digit]
     socket = THUMB_SOCKET if digit == 0 else .125
     basis = obj.shape_key_add(name="Reposo", from_mix=False)
-    for station, title in ((1,"Flexión proximal · tejido"), (2,"Flexión distal · tejido"), (None,"Apoyo de la yema")):
+    for station, title in ((1,"Flexión proximal · tejido"), (2,"Flexión distal · tejido"),
+                           ("volar","Apoyo · pulpejo"), ("lateral","Apoyo · borde radial"),
+                           ("tip","Apoyo · extremo")):
         key = obj.shape_key_add(name=title, from_mix=False)
         for i, (x,t,z) in enumerate(points):
             dorsal, volar = max(0,z/radius), max(0,-z/radius)
-            if station is None:
-                pad = smoothstep((t-2.25)/.41) * (1-smoothstep((t-2.88)/.12))
-                dx, dy, dz = x*.042*pad, 0., radius*.23*pad*volar**2
+            if isinstance(station, str):
+                nx, nz = x/radius, z/radius
+                ny = smoothstep((t-2.68)/.32)
+                norm = math.sqrt(nx*nx+ny*ny+nz*nz) or 1
+                contact = {"volar": (0,0,-1), "lateral": (1,0,0), "tip": (0,1,0)}[station]
+                local = (nx/norm, ny/norm, nz/norm)
+                facing = max(0, min(1, sum(a*b for a,b in zip(local,contact))))
+                bed = smoothstep((nz-.12)/.41)*(1-smoothstep((abs(nx)-.55)/.33))
+                amount = radius*smoothstep((t-2.23)/.38)*bump(t,2.72+.23*contact[1],.31)*(1-bed)
+                inward = .30*amount*smoothstep((facing-.21)/.73)
+                rim = .11*amount*math.exp(-((facing-.43)**2)/.057)
+                dx,dy,dz = (-n*inward+rim*(p-n*facing) for p,n in zip(local,contact))
             else:
                 d = t-station
                 if abs(d) >= .40:
@@ -1115,6 +1144,37 @@ def editable_finger_tissue(obj, points, digit, offset):
                 dz = radius*hinge*(.105*dorsal**2+.13*fold*volar)
             if dx or dy or dz:
                 key.data[i].co = basis.data[i].co + offset(t, dx, dy, dz)
+
+
+def editable_palm_tissue(obj, points, attachments, offset):
+    """Independent sculpt controls with fixed wrist and digit socket boundaries."""
+    basis = obj.shape_key_add(name="Reposo", from_mix=False)
+    labels = ("Tenar · oposición", "Tenar · abducción palmar", "Tenar · abducción radial",
+              "Hipotenar · talón", "Hipotenar · borde móvil", "Extensión · tendones",
+              "Separación · comisura índice–medio", "Separación · comisura medio–anular",
+              "Separación · comisura anular–meñique")
+    keys = [obj.shape_key_add(name=label, from_mix=False) for label in labels]
+    for i,(x,y,z) in enumerate(points):
+        free = 1-attachments.get(i,(0,0))[1]
+        if y < .045 or free <= 0:
+            continue
+        volar, dorsal = smoothstep(-z/.12), smoothstep(z/.11)
+        opposition = volar*bump(x,.06+.28*y,.19)*bump(y,.46,.25)
+        palmar = volar*bump(x,.20+.29*y,.16)*bump(y,.57,.24)
+        radial = volar*bump(x,.39,.19)*bump(y,.37,.23)
+        heel = volar*bump(x,-.28,.16)*bump(y,.27,.15)
+        margin = bump(x,-.46,.13)*bump(y,.65,.25)
+        tendons = sum(bump(x,ray*(.36+.64*y),.040) for ray in (.5,1/6,-1/6,-.5))
+        deltas = [(-.047*opposition,.016*opposition,-.077*opposition),(0,0,-.066*palmar),
+                  (.031*radial,0,-.045*radial),(0,0,-.022*heel),(.047*margin,0,-.063*margin),
+                  (0,0,.034*dorsal*bump(y,.59,.31)*tendons)]
+        for midpoint in (1/3,0,-1/3):
+            web = bump(x,midpoint,.102)*bump(y,.858,.092)
+            muscle = dorsal*bump(y,.63,.23)*bump(x,midpoint*(.32+.68*y),.095)
+            lip = math.copysign(smoothstep((abs(z)-.008)/.082)*min(1,abs(z)/.070),z)
+            deltas.append((0,-.047*web,.030*muscle-.017*web*lip))
+        for key,delta in zip(keys,deltas):
+            key.data[i].co = basis.data[i].co + offset(*(d*free for d in delta))
 
 
 def hand_study(templates):
@@ -1174,7 +1234,7 @@ def hand_study(templates):
             if root_start is not None and abs(y - root_start) < .00001:
                 seams.append((obj, vert.index))
             point = Vector((x, y, -z))
-            if tissue:
+            if tissue or fits:
                 rest_points.append(point)
             if nail_profile:
                 dye = nail_pigment(x, y, *nail_profile[-2:])
@@ -1186,6 +1246,10 @@ def hand_study(templates):
         if tissue:
             editable_finger_tissue(obj, rest_points, *tissue)
         if fits:
+            origin = Vector(coordinate(*combine(Vector((0,0,0)))))
+            def palm_offset(dx,dy,dz):
+                return Vector(coordinate(*combine(Vector((dx,dy,dz))*palm_width)))-origin
+            editable_palm_tissue(obj, rest_points, fits, palm_offset)
             # The canonical palm is closed for inspection and for missing digits
             # in the viewer. Its cap must not contribute a flat end normal to a
             # seam where the editable study's digit begins at the same vertices.
@@ -1280,6 +1344,13 @@ def hand_study(templates):
             return Vector(coordinate(dx, dy*palm_width/lengths[min(2,max(0,int(level)))], dz))
 
         editable_finger_tissue(obj, local, finger, canonical_offset)
+
+    palm = templates["Palm"]
+    uv = palm.data.uv_layers.active.data
+    fits = {loop.vertex_index: (round(uv[loop.index].uv.x*4),1-uv[loop.index].uv.y)
+            for loop in palm.data.loops}
+    editable_palm_tissue(palm, [(v.co.x,v.co.z,-v.co.y) for v in palm.data.vertices], fits,
+                         lambda dx,dy,dz: Vector(coordinate(dx,dy,dz)))
 
     target = Vector(coordinate(0, 1.37, 0))
     camera_data = bpy.data.cameras.new("Encuadre de manos")

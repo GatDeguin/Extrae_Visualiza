@@ -8,5 +8,6 @@
 *.glb binary
 *.task binary
 *.wasm binary
+*.bin binary
 *.jpg binary
 *.png binary

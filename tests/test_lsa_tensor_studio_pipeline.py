@@ -183,6 +183,10 @@ def test_wifi_view_requires_key_and_limits_the_browser_to_saved_packages(tmp_pat
             assert response.url == f"{url}/?package={path.name}&view=avatar"
             assert response.headers["Referrer-Policy"] == "no-referrer"
             assert b'<body class="wifi-view">' in response.read()
+        for asset, header in (("assets/manus/left.glb", b"glTF"), ("assets/manus/right.glb", b"glTF"),
+                              ("manus-lod.js", b"import"), ("manus-skin.js", b"import")):
+            with browser.open(f"{url}/{asset}", timeout=5) as response:
+                assert header in response.read(512)
         with browser.open(url + "/api/state", timeout=5) as response:
             card, = json.load(response)["packages"]
             assert card["frames"] == 3 and "source" not in card

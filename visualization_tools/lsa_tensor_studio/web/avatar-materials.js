@@ -102,6 +102,35 @@ const BASIC_PROPERTIES = {
 };
 
 const PATTERNS = {skin: SKIN_DETAIL, cloth: CLOTH_DETAIL, hair: HAIR_DETAIL};
+// Median linear albedo of the dark MANUS atlas on the proximal wrist (876
+// vertices, 13–40 mm from the base), and the exact Blender forearm rim color.
+const wristLight=new THREE.Color().setRGB(168/255,92/255,67/255);
+const wristDark=new THREE.Color().setRGB(.162029,.074214,.049707);
+const toneWeights=[0,.30,.65,1];
+const skinColors=new WeakMap();
+export function atlasToneWeight(index) {
+  return toneWeights[THREE.MathUtils.clamp(Math.round(Number(index)||0),0,3)];
+}
+export function wristAlbedo(index,target) {
+  return target.copy(wristLight).lerp(wristDark,atlasToneWeight(index));
+}
+export function registerSkinMaterial(material) {
+  if(!skinColors.has(material))skinColors.set(material,material.color.clone());
+  return material;
+}
+export function applyAvatarSkinTone(scene,index) {
+  const wrist=wristAlbedo(index,new THREE.Color()),seen=new Set();
+  const ratio=new THREE.Color().setRGB(wrist.r/wristLight.r,wrist.g/wristLight.g,wrist.b/wristLight.b);
+  scene.traverse(mesh=>{
+    if(!mesh.isMesh)return;
+    for(const material of Array.isArray(mesh.material)?mesh.material:[mesh.material]) {
+      const base=skinColors.get(material);
+      if(!base || seen.has(material))continue;
+      material.color.copy(base).multiply(ratio);
+      seen.add(material);
+    }
+  });
+}
 
 let knitUniforms;
 
@@ -183,11 +212,11 @@ export function avatarMaterial(surface, color, options = {}) {
           .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 1. + lsaKnitReady * .16 * (texture2D(lsaKnitMap, lsaFabricUV).r - .5);');
       };
     }
-    return material;
+    return surface==='skin' ? registerSkinMaterial(material) : material;
   }
   const material = new THREE.MeshPhysicalMaterial({color, ...BASIC_PROPERTIES[surface], ...options});
   if (PATTERNS[surface]) shadeDetail(material, surface, PATTERNS[surface]);
-  return material;
+  return surface==='skin' ? registerSkinMaterial(material) : material;
 }
 
 export function eyeMaterial() {
@@ -265,4 +294,14 @@ export function installStudioLighting(scene, renderer) {
   const edge = new THREE.DirectionalLight(0xb0d9e4, 1.44);
   edge.position.set(1.2, 3.4, -2.5);
   scene.add(surround, main, fill, edge);
+  return {
+    setPreset(preset) {
+      const raking = preset === 'raking';
+      main.position.set(...(raking ? [-5.8, 1.45, .95] : [-3.1, 3.1, 4.2]));
+      main.intensity = raking ? 2.85 : 2.22;
+      fill.intensity = raking ? .44 : .94;
+      surround.intensity = raking ? .91 : 1.26;
+      edge.intensity = raking ? 1.05 : 1.44;
+    },
+  };
 }

@@ -1,7 +1,7 @@
 import {BufferAttribute, DataTexture, DynamicDrawUsage, Group, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, RepeatWrapping, Texture}
   from './vendor/three/three.module.min.js';
 import {GLTFLoader} from './vendor/three/GLTFLoader.js';
-import {avatarMaterial, updateSmoothNormals} from './avatar-materials.js';
+import {avatarMaterial, registerSkinMaterial, updateSmoothNormals} from './avatar-materials.js';
 import {digitIndices, handSkinShader, nailFinish, nailGeometry, palmFairing, palmOccluders, patchNormals, setNailProfile} from './hand-surface.js';
 export {updateHandPresentation} from './hand-surface.js';
 
@@ -98,7 +98,7 @@ function compactDisplay() {
 function skinMaterial(source) {
   return compactDisplay() ? avatarMaterial('skin', source.color, {
     vertexColors: source.vertexColors, roughness: source.roughness, metalness: source.metalness, side: source.side,
-  }) : source.clone();
+  }) : registerSkinMaterial(source.clone());
 }
 
 // Precompute rest-space projections once. The dorsal and palmar UVs share
@@ -411,7 +411,7 @@ export function mountBlenderDeformer(part, fallback, limits, flipWinding = false
   const frames = handSurface && new Float64Array(levels.length*10).fill(NaN);
   // Smoothing palm sockets writes displayed normals. Keep the underlying
   // area-weighted normals intact for the next local edit or cuff change.
-  const rawNormals = palm ? new Float32Array(normals.length) : normals;
+  const rawNormals = palm || (digit && handContact) ? new Float32Array(normals.length) : normals;
   const samplePalm = palm && palmOccluders(template,displayed);
   const missing = new Uint16Array(levels.length+1);
   let tier=0, drawnTier=0, ready=false, neighbors=null, hadSeams=false;
@@ -428,6 +428,49 @@ export function mountBlenderDeformer(part, fallback, limits, flipWinding = false
       wristRadii[0] = Math.max(wristRadii[0], Math.abs(rest[2*i]));
       wristRadii[1] = Math.max(wristRadii[1], Math.abs(rest[2*i+1]));
     }
+  }
+  // The five tubes meet the palm on coincident vertices in separate draw
+  // calls. A shared boundary normal keeps grazing light continuous as either
+  // side flexes. Use the unmodified area-weighted normals on both sides.
+  if (palm && handContact && attachment) {
+    const rims=Array.from({length:5},()=>[]);
+    for(let i=0;i<template.count;i++) {
+      if(attachment.getY(i)>.9999) rims[Math.round(4*attachment.getX(i))].push(i);
+    }
+    handContact.palmBoundary={rims,positions:displayed,raw:rawNormals,normal,body};
+  }
+  const digitIndex=DIGIT_PARTS.indexOf(part.name);
+  const rootRing=digit && verticesByRing[levels.indexOf(part.userData.handFit?.socketLevel)] || [];
+  let rimPairs;
+  function blendRim() {
+    const shell=handContact?.palmBoundary;
+    if(!rootRing.length || !shell?.body.visible || !shell.rims[digitIndex]?.length ||
+        !active[ringOf[rootRing[0]]] || active[0]) return;
+    if(!rimPairs) {
+      rimPairs=rootRing.map(v=>{
+        let best=Infinity,match;
+        for(const p of shell.rims[digitIndex]) {
+          const distance=(points[3*v]-shell.positions[3*p])**2+(points[3*v+1]-shell.positions[3*p+1])**2+
+            (points[3*v+2]-shell.positions[3*p+2])**2;
+          if(distance<best) {best=distance;match=p;}
+        }
+        return [3*v,3*match];
+      });
+    }
+    let movedPalm=false,movedDigit=false;
+    for(const [d,p] of rimPairs) {
+      const x=rawNormals[d]+shell.raw[p],y=rawNormals[d+1]+shell.raw[p+1],z=rawNormals[d+2]+shell.raw[p+2];
+      const length=Math.hypot(x,y,z);
+      if(length<1e-5) continue;
+      const nx=Math.fround(x/length),ny=Math.fround(y/length),nz=Math.fround(z/length);
+      movedPalm ||= shell.normal.array[p]!==nx || shell.normal.array[p+1]!==ny || shell.normal.array[p+2]!==nz;
+      movedDigit ||= normals[d]!==nx || normals[d+1]!==ny || normals[d+2]!==nz;
+      normals[d]=shell.normal.array[p]=nx;
+      normals[d+1]=shell.normal.array[p+1]=ny;
+      normals[d+2]=shell.normal.array[p+2]=nz;
+    }
+    if(movedPalm) shell.normal.needsUpdate=true;
+    if(movedDigit) normal.needsUpdate=true;
   }
 
   return {
@@ -529,7 +572,7 @@ export function mountBlenderDeformer(part, fallback, limits, flipWinding = false
       fallback.layers.mask = body.visible ? 0 : baselineLayer;
       if (!body.visible) return false;
       const geometryChanged=!handSurface || !ready || changed>0 || topologyChanged;
-      if(!geometryChanged && !smoothSeams && !hadSeams) return true;
+      if(!geometryChanged && !smoothSeams && !hadSeams) {if(digit && handContact) blendRim(); return true;}
       if (geometryChanged) {
         if (fairPalm && joinedSockets) {
           const closeup=handContact?.closeup?.value ?? 1;
@@ -544,8 +587,9 @@ export function mountBlenderDeformer(part, fallback, limits, flipWinding = false
         }
         positions.needsUpdate = true;
       }
-      if (palm) normals.set(rawNormals);
+      if (palm || (digit && handContact && geometryChanged)) normals.set(rawNormals);
       smoothSeams?.(normals);
+      if(digit && handContact) blendRim();
       hadSeams=Boolean(smoothSeams);
       normal.needsUpdate = true;
       ready=true;

@@ -451,7 +451,11 @@ def batch_entries(paths, manifest_path=None) -> list[dict]:
 
 
 def frame_metadata(row, index: int) -> dict:
+    from .capture import BLENDSHAPES
+    expressions = {k: float(v) for k, v, valid in zip(BLENDSHAPES, row.get("face_blendshapes", ()),
+                                                       row.get("face_blendshapes_valid", ())) if valid and np.isfinite(v)}
     return {
+        "face_expression": expressions,
         "index": index, "frame_index": int(row["frame_index"]), "timestamp_us": int(row["timestamp_us"]),
         "width": int(row["image_size"][0]), "height": int(row["image_size"][1]),
         "sample_aspect_num": int(row.get("sample_aspect_num", 1)),

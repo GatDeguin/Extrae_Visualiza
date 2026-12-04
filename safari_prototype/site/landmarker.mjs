@@ -27,7 +27,7 @@ export async function loadLandmarkerFactory() {
     try {
       tracker = await HolisticLandmarker.createFromOptions({ wasmLoaderPath, wasmBinaryPath }, {
         baseOptions: { modelAssetBuffer, delegate: 'CPU' }, canvas, runningMode: 'VIDEO',
-        outputFaceBlendshapes: false, outputPoseSegmentationMasks: false,
+        outputFaceBlendshapes: true, outputPoseSegmentationMasks: false,
       });
     } catch (error) {
       releaseCanvas(canvas);

@@ -1,4 +1,12 @@
-import {createModel3D} from '../visualization_tools/lsa_tensor_studio/web/model3d.js';
+import {createModel3D, projectFrame} from '../visualization_tools/lsa_tensor_studio/web/model3d.js';
+import {createPoseDerivatives} from '../visualization_tools/lsa_tensor_studio/web/pose-derivatives.js';
+import {createOpticalSampler} from '../visualization_tools/lsa_tensor_studio/web/hand-optics.js';
+import {setupCalibration} from './calibration.mjs';
+import {readVideoManifest, matchVideo} from './repos-train.mjs';
+import {createPoseLibrary} from './manus-poses.mjs';
+import {setupRecorder} from './record-viewport.mjs';
+import {readCues,captionAt} from './subtitulos.mjs';
+import {profileFromFrame,validateProfile,applyProfile} from './profiles.mjs';
 import {demoDuration, demoFrame, detectedFrame, regionTensor, relationsFor} from './frames.mjs';
 
 const byId = id => document.getElementById(id);
@@ -12,7 +20,12 @@ const regionNames = {hand_left:'Mano izquierda',hand_right:'Mano derecha',palm_l
 const components = ['pose','face','hand_left','hand_right'];
 const colors = ['#9acde8','#f0b595','#7fe4bd','#f5a6d3'];
 const model = createModel3D(byId('model'));
-let topology, canonical, frame, mode, epoch=0, url, stream, tracker, factory, ready=false;
+const recorder=setupRecorder(byId('model').querySelector('canvas'),byId('record-avatar'),byId('record-status'));
+const solver=createPoseDerivatives(), samplePixels=createOpticalSampler();
+const calibration=setupCalibration(overlay,()=>frame,()=>{if(frame){plot(frame);showMeasurements(frame);}});
+let lastOptical=-Infinity, costSamples=[], hubRows=[], hubProvenance=null,hubRequest=0, personalProfile=null;
+let videoCallback=null, captureDelay=[], skippedSource=0, priorPresented=null;
+let topology, canonical, poseLibrary, frame, mode, epoch=0, url, stream, tracker, factory, ready=false;
 let frameIndex=0, demoTime=0, playing=false, previousWall=0, lastVideoTime=-1, animation=0, cues=[];
 
 function stamp(s) {
@@ -43,19 +56,30 @@ function plot(f) {
       ctx.fillRect(p[0]*w-size/2,p[1]*h-size/2,size,size);
     }
   }
+  calibration.paint(ctx);
+}
+function showMeasurements(f) {
+  const ref=calibration.reference;
+  const hand=region.value.endsWith('_right')?532:511;
+  const a=f.xy[hand+5], b=f.xy[hand+17];
+  const distance=a&&b?Math.hypot((a[0]-b[0])*f.width/f.height,a[1]-b[1]):null;
+  byId('measurement').textContent=ref && distance?'Distancia proyectada índice–meñique ('+(hand===511?'izq.':'der.')+') · '+(distance*ref.mm_per_image_height).toFixed(1)+' mm.':'';
 }
 function display(f) {
   frame=f;
   f.segment_id=epoch;
   f.playbackOnly=playing;
   f.relations=relationsFor(f,topology.relationships);
+  if (!f.avatar_derivative) f.avatar_derivative=solver.update(f,projectFrame(f,'avatar').positions,
+    personalProfile ? measures=>applyProfile(personalProfile,measures) : null);
+  f.anthropometry=f.avatar_derivative.anthropometry;
   model.update(f,topology);
-  plot(f); matrix();
+  plot(f); matrix(); showMeasurements(f);
   const t=f.timestamp_us/1e6;
   byId('clock').textContent=stamp(t);
   seek.value=t;
   const caption=byId('caption');
-  caption.textContent=cues.filter(c=>c.start<=t && t<c.end).map(c=>c.text).join('\n');
+  caption.textContent=captionAt(cues,t);
   caption.hidden=!caption.textContent;
   byId('download').disabled=false;
 }
@@ -67,14 +91,51 @@ function paintControls() {
   for (const [name,button] of Object.entries(sourceButtons)) button.setAttribute('aria-pressed',String(name===mode));
   sourceButtons.camera.textContent=mode==='camera'?'Cerrar cámara':'Usar cámara';
 }
-function sampleVideo(force=false) {
+function sampleVideo(force=false, metadata=null) {
   if (!tracker || video.readyState<2 || (!force && lastVideoTime===video.currentTime)) return;
   lastVideoTime=video.currentTime;
-  const result=tracker.detect(video,performance.now());
-  display(detectedFrame(result,video.videoWidth,video.videoHeight,video.currentTime,frameIndex++));
+  const began=performance.now();
+  const result=tracker.detect(video,began);
+  const f=detectedFrame(result,video.videoWidth,video.videoHeight,video.currentTime,frameIndex++);
+  if(f.timestamp_us-lastOptical>=130000 || f.timestamp_us<lastOptical || force){
+    const optical=samplePixels(video,f);
+    if(optical){f.hand_surface=optical.surface;f.optical_sections=optical.profiles;}
+    lastOptical=f.timestamp_us;
+  }
+  display(f);
+  const submitted=performance.now();
+  costSamples.push(submitted-began);
+  if(mode==='camera' && Number.isFinite(metadata?.captureTime) && metadata.captureTime<=began){
+    captureDelay.push(submitted-metadata.captureTime);
+    if(captureDelay.length>120)captureDelay.shift();
+  }
+  if(Number.isInteger(metadata?.presentedFrames)){
+    if(priorPresented!==null)skippedSource+=Math.max(0,metadata.presentedFrames-priorPresented-1);
+    priorPresented=metadata.presentedFrames;
+  }
+  if(costSamples.length>120)costSamples.shift();
+  if(frameIndex%8===1){
+    const times=[...costSamples].sort((a,b)=>a-b);
+    const delays=[...captureDelay].sort((a,b)=>a-b);
+    byId('timing').textContent='Detección y envío al visor · mediana '+times[Math.floor(times.length*.5)].toFixed(1)+' ms · P90 '+times[Math.floor(times.length*.9)].toFixed(1)+' ms ('+times.length+' cuadros).'+
+      (priorPresented===null?'':' Cuadros presentados entre muestras y omitidos: '+skippedSource+'.')+
+      (delays.length?' Cámara a envío al visor · mediana '+delays[Math.floor(delays.length/2)].toFixed(1)+' ms.':'');
+  }
+}
+function stopVideoClock(){
+  if(videoCallback!==null)video.cancelVideoFrameCallback(videoCallback);
+  videoCallback=null;
+}
+function eachVideoFrame(now, metadata){
+  videoCallback=null;
+  if(!ready || !playing || mode==='demo')return;
+  try {sampleVideo(false,metadata);}
+  catch(error){fail(error);return;}
+  videoCallback=video.requestVideoFrameCallback(eachVideoFrame);
 }
 function stopMedia() {
   cancelAnimationFrame(animation);
+  stopVideoClock();
   video.pause();
   if (stream) for (const track of stream.getTracks()) track.stop();
   stream=null;
@@ -85,6 +146,10 @@ function stopMedia() {
   url=null;
 }
 function select(name) {
+  recorder.stop();
+  ++hubRequest;hubProvenance=null;solver.reset();calibration.reset();costSamples=[];lastOptical=-Infinity;
+  captureDelay=[];skippedSource=0;priorPresented=null;
+  byId('timing').textContent='Las mediciones de tiempo empiezan al abrir la cámara o un video.';
   ++epoch; ++seekGeneration; ready=false;playing=false;stopMedia();mode=name;frame=null;frameIndex=0;lastVideoTime=-1;previousWall=0;
   seek.value=0;byId('clock').textContent='0:00';byId('caption').hidden=true;byId('download').disabled=true;
   byId('matrix').textContent='—';components.forEach((_,i)=>byId('n'+i).textContent='—');
@@ -92,8 +157,9 @@ function select(name) {
   ctx.clearRect(0,0,overlay.width,overlay.height);model.update(null,topology);paintControls();
   return epoch;
 }
-function showDemo(message='Ejemplo sintético · apertura y giro de manos') {
-  select('demo');demoTime=0;ready=true;display(demoFrame(canonical,0));paintControls();status.textContent=message;
+function example(t){return demoFrame(canonical,t,poseLibrary,byId('exercise').value);}
+function showDemo(message='Ejemplo sintético · poses de MANUS') {
+  select('demo');demoTime=0;ready=true;display(example(0));paintControls();status.textContent=message;
 }
 function fail(err) {
   const reason=err.name==='NotAllowedError'?'Permiso de cámara denegado.':err.name==='NotFoundError'?'No se encontró una cámara.':err.message;
@@ -106,7 +172,7 @@ function tick(now) {
     try {
       if (mode==='demo') {
         demoTime=(demoTime+(now-previousWall)/1000)%demoDuration;
-        display(demoFrame(canonical,demoTime));
+        display(example(demoTime));
       } else sampleVideo();
     } catch (err) {fail(err);return;}
     previousWall=now;
@@ -114,7 +180,10 @@ function tick(now) {
   animation=requestAnimationFrame(tick);
 }
 function runClock() {
-  cancelAnimationFrame(animation);previousWall=0;animation=requestAnimationFrame(tick);paintControls();
+  cancelAnimationFrame(animation);stopVideoClock();previousWall=0;
+  if(playing && mode!=='demo' && video.requestVideoFrameCallback)videoCallback=video.requestVideoFrameCallback(eachVideoFrame);
+  else if(playing)animation=requestAnimationFrame(tick);
+  paintControls();
 }
 async function detector() {
   if (!factory) factory=import('../safari_prototype/site/landmarker.mjs').then(m=>m.loadLandmarkerFactory()).catch(error=>{factory=null;throw error;});
@@ -131,8 +200,9 @@ async function resetAfterSeek() {
     tracker=fresh;sampleVideo(true);
   } catch (error) {if(version===epoch && sequence===seekGeneration) fail(error);}
 }
-async function startMedia(name,file) {
+async function startMedia(name,file,provenance=null) {
   const version=select(name);
+  hubProvenance=provenance;
   status.textContent=name==='camera'?'Solicitando acceso a la cámara…':'Abriendo video…';
   try {
     if (name==='camera') {
@@ -168,34 +238,66 @@ video.onloadeddata=()=>{if(mode==='video' && ready){try{sampleVideo(true);paintC
 video.ondurationchange=()=>{if(mode==='video')paintControls();};
 video.onseeked=resetAfterSeek;
 video.onerror=()=>{if(mode==='video' && url && video.error)fail(Error('El navegador no pudo decodificar este video.'));};
-seek.oninput=()=>{if(mode==='demo') {demoTime=Number(seek.value);display(demoFrame(canonical,demoTime));previousWall=0;}};
+seek.oninput=()=>{if(mode==='demo') {demoTime=Number(seek.value);display(example(demoTime));previousWall=0;}};
 seek.onchange=()=>{if(mode==='video' && ready)video.currentTime=Number(seek.value);};
 byId('demo').onclick=()=>showDemo();
+function refreshProfile(){
+  solver.reset();
+  if(frame){const next={...frame};delete next.anthropometry;delete next.avatar_derivative;display(next);}
+}
+byId('load-profile').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  try{personalProfile=validateProfile(JSON.parse(await file.text()));refreshProfile();byId('profile-status').textContent='Perfil aplicado a esta toma y las siguientes.';}
+  catch(err){byId('profile-status').textContent=err.message;}
+  e.target.value='';
+};
+byId('clear-profile').onclick=()=>{personalProfile=null;refreshProfile();byId('profile-status').textContent='Medición independiente por toma.';};
+byId('save-profile').onclick=()=>{
+  try{
+    const data=profileFromFrame(frame),a=document.createElement('a');a.download='perfil-anatomico-lsa.json';
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+    byId('profile-status').textContent='Perfil descargado.';
+  }catch(err){byId('profile-status').textContent=err.message;}
+};
+byId('exercise').onchange=()=>showDemo();
 byId('open').onclick=()=>byId('file').click();
 byId('file').onchange=()=>{const file=byId('file').files[0];byId('file').value='';if(file)startMedia('video',file);};
 byId('camera').onclick=()=>{if(mode==='camera')showDemo();else startMedia('camera');};
-region.onchange=matrix;
+region.onchange=()=>{matrix();if(frame)showMeasurements(frame);};
+byId('hub-manifest').onchange=async e=>{
+  const request=++hubRequest,file=e.target.files[0];
+  hubRows=[];byId('hub-video').disabled=true;
+  if(!file)return;
+  try {
+    const rows=readVideoManifest(await file.text());if(request!==hubRequest)return;
+    hubRows=rows;byId('hub-video').disabled=false;byId('hub-status').textContent=rows.length+' registros de video disponibles.';
+  } catch(err){if(request===hubRequest)byId('hub-status').textContent=err.message;}
+};
+byId('hub-video').onchange=async e=>{
+  const request=++hubRequest,file=e.target.files[0];e.target.value='';if(!file)return;
+  try {
+    const hit=await matchVideo(hubRows,file);if(request!==hubRequest)return;
+    byId('hub-status').textContent=hit.dataset+' · '+hit.id+' · '+hit.split+' · SHA-256 verificado';
+    await startMedia('video',file,hit);
+  } catch(err){if(request===hubRequest)byId('hub-status').textContent=err.message;}
+};
 byId('download').onclick=()=>{
   if(!frame)return;
   const tensors=Object.fromEntries(Object.entries(topology.regions).map(([name,ids])=>[name,regionTensor(frame,ids)]));
   const result={format:'lsa-pages-frame-v1',source:mode,synthetic:mode==='demo',time_unit:'us',
-    covariance_units:'squared image heights',relation_units:'image heights',frame,tensors};
+    covariance_units:'squared image heights',relation_units:'image heights',frame,tensors,
+    calibration:calibration.reference, repos_train:hubProvenance};
   const blob=new Blob([JSON.stringify(result)],{type:'application/json'});
   const link=document.createElement('a');link.href=URL.createObjectURL(blob);
   link.download='lsa-'+mode+'-'+frame.timestamp_us+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000);
 };
-function cueTime(text) {return text.replace(',','.').split(':').reduce((sum,n)=>sum*60+Number(n),0);}
 let subRequest=0;
 byId('subs').onchange=async()=>{
   const file=byId('subs').files[0], version=epoch, request=++subRequest;if(!file)return;
   try {
     const text=await file.text();
     if(version!==epoch || request!==subRequest)return;
-    cues=text.trim().split(/\r?\n[ \t]*\r?\n/).flatMap(block=>{
-      const lines=block.split(/\r?\n/), i=lines.findIndex(l=>l.includes('-->'));
-      const match=lines[i]?.match(/^\s*((?:\d+:)?\d{2}:\d{2}[.,]\d{3})\s+-->\s+((?:\d+:)?\d{2}:\d{2}[.,]\d{3})/);
-      return match?[{start:cueTime(match[1]),end:cueTime(match[2]),text:lines.slice(i+1).join('\n').replace(/<[^>]*>/g,'')}]:[];
-    });
+    cues=readCues(text);
     byId('subStatus').textContent=cues.length?cues.length+' intervalos cargados.':'No se encontraron intervalos SRT o VTT.';
     if(frame)display(frame);
   } catch {if(version===epoch)byId('subStatus').textContent='No se pudo leer el archivo.';}
@@ -206,7 +308,7 @@ document.addEventListener('visibilitychange',()=>{
   if(mode==='video')video.pause();
   playing=false;cancelAnimationFrame(animation);paintControls();
 });
-window.addEventListener('pagehide',()=>{++epoch;ready=false;stopMedia();});
+window.addEventListener('pagehide',()=>{++epoch;ready=false;recorder.stop(true);stopMedia();});
 window.addEventListener('pageshow',e=>{if(e.persisted && canonical)showDemo();});
 async function json(name) {
   const response=await fetch(new URL(name,import.meta.url));
@@ -216,8 +318,17 @@ async function json(name) {
 try {
   for(const button of Object.values(sourceButtons))button.disabled=true;
   [topology,canonical]=await Promise.all([json('topology.json'),json('canonical-face.json')]);
+  poseLibrary=createPoseLibrary(await json('manus-poses.json'));
   for(const [key,label] of Object.entries(regionNames)) region.add(new Option(label,key));
+  const query=new URLSearchParams(location.search);
+  const exercise=byId('exercise');
+  if(Array.from(exercise.options).some(option=>option.value===query.get('ejercicio')))exercise.value=query.get('ejercicio');
   showDemo();
+  model.setView?.(query.get('vista'),query.get('angulo'));
+  const start=Number(query.get('t'));
+  if(Number.isFinite(start) && start>0){
+    demoTime=Math.min(start,demoDuration);display(example(demoTime));
+  }
   for(const button of Object.values(sourceButtons))button.disabled=false;
 } catch (error) {status.textContent='Error al abrir el explorador. '+error.message;}
 

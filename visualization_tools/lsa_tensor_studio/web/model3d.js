@@ -1,7 +1,12 @@
 import * as THREE from './vendor/three/three.module.min.js';
-import {avatarMaterial, eyeMaterial, installStudioLighting, updateSmoothNormals} from './avatar-materials.js';
+import {avatarMaterial, eyeMaterial, installStudioLighting, updateSmoothNormals, applyAvatarSkinTone} from './avatar-materials.js';
 import {applyHandMotion} from './hand-kinematics.js';
+import {createPoseDerivatives} from './pose-derivatives.js';
 import {digitTissue, palmPoseFeatures} from './hand-tissue.js';
+import {armSection, bodyFrame, bodyProportions, carpalDirection, cervicalCurve, elbowKinematics, footSkin, handClosure,
+  legRelief, plantedFoot, shoeCollar, shoulderGirdle, spineSection, trouserYoke} from './body-anatomy.js';
+import {dentalArc, eyeSample, facialTissue, globeDepth, headEnvelope} from './face-anatomy.js';
+import {createManusLOD} from './manus-lod.js';
 
 const COUNT = 553;
 const FACE = 33;
@@ -17,6 +22,7 @@ const LAYERS = [
   ['body', 'Cuerpo', true], ['face', 'Rostro', true], ['left', 'Mano izquierda', true],
   ['right', 'Mano derecha', true], ['fingers', 'Dedos', true], ['iris', 'Iris', true],
   ['mesh', 'Malla', false], ['points', 'Puntos', false], ['links', 'Relaciones', false],
+  ['tiedHair', 'Pelo recogido', false],
 ];
 const EYELIDS = [
   [362, 398, 384, 385, 386, 387, 388, 466, 263, 249, 390, 373, 374, 380, 381, 382],
@@ -440,14 +446,14 @@ function transportSamples(points, times, normal = AXIS_Z, centerAt = sampleCente
   });
 }
 
-function sweep(model, points, start, end, width, profile, {normal = AXIS_Z, oval = 0.82, folds = 0} = {}) {
+function sweep(model, points, start, end, width, profile, {normal = AXIS_Z, oval = 0.82, folds = 0, relief = null, centerAt = sampleCenter} = {}) {
   const vertices = [];
   const times = Array.from({length: model.steps}, (_, i) => THREE.MathUtils.lerp(start, end, i / (model.steps - 1)));
   for (let joint = Math.ceil(start); joint < end; joint++) {
     const step = Math.round((joint - start) / (end - start) * (model.steps - 1));
     if (step > 0 && step < model.steps - 1) times[step] = joint;
   }
-  const samples = transportSamples(points, times, normal);
+  const samples = transportSamples(points, times, normal, centerAt);
   for (let i = 0; i < samples.length; i++) {
     const t = times[i];
     const pose = samples[i];
@@ -460,8 +466,9 @@ function sweep(model, points, start, end, width, profile, {normal = AXIS_Z, oval
     for (let j = 0; j < model.sides; j++) {
       const angle = (j * 2 * Math.PI) / model.sides;
       const ripples = 1 + folds * Math.sin(t * 16 + angle * 2) * Math.cos(angle + t * 11);
-      vertices.push(center.clone().addScaledVector(across, radius * Math.sin(angle) * ripples)
-        .addScaledVector(axis, radius * Math.cos(angle) * oval * ripples));
+      const x=Math.sin(angle), z=Math.cos(angle), extra=relief ? width*relief(t,x,z,pose) : 0;
+      vertices.push(center.clone().addScaledVector(across, (radius * ripples + extra) * x)
+        .addScaledVector(axis, (radius * oval * ripples + extra) * z));
     }
   }
   setSurface(model.surface, vertices, model.triangles);
@@ -470,7 +477,7 @@ function sweep(model, points, start, end, width, profile, {normal = AXIS_Z, oval
 const identityMatrix = new THREE.Matrix4();
 const IDENTITY_ROTATION = new THREE.Quaternion();
 
-function createRig(scene) {
+export function createRig(scene) {
   const fineSphere = new THREE.SphereGeometry(1, 15, 10);
   const body = new THREE.Group();
   const face = new THREE.Group();
@@ -480,6 +487,7 @@ function createRig(scene) {
   const darkSkin = solid(ANATOMY.darkSkin);
   const clothes = solid(ANATOMY.garment, 0.94, 'cloth');
   const pants = solid(ANATOMY.trousers, 0.94, 'cloth');
+  const shoes = solid(0x35474e,.85,'cloth');
   const seam = solid(ANATOMY.trim, 0.94, 'cloth');
   const fingernail = solid(ANATOMY.nail, 0.5, 'nail');
   const faceSurface = mesh(face, surfaceGeometry(478, FACE_TRIANGLES.length),
@@ -490,12 +498,22 @@ function createRig(scene) {
   faceSurface.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   const faceBack = tube(face, 12, FACE_OVAL.length, skin);
   const scalp = mesh(face, makeScalp(), solid(ANATOMY.hair, 0.72, 'hair'));
+  const bunGeometry = new THREE.SphereGeometry(1, 32, 22);
+  const bunVerts = bunGeometry.attributes.position, fiber = new THREE.Vector3();
+  for(let i=0;i<bunVerts.count;i++) {
+    fiber.fromBufferAttribute(bunVerts,i);
+    const groove=.035*Math.cos(13*Math.atan2(fiber.z,fiber.x)+5*fiber.y)*(1-fiber.y**2);
+    fiber.multiplyScalar(1+groove); bunVerts.setXYZ(i,fiber.x,fiber.y,fiber.z);
+  }
+  bunGeometry.computeVertexNormals();
+  const bun=mesh(face,bunGeometry,scalp.material);
   const ears = Array.from({length: 2}, () => [mesh(face, fineSphere, skin), mesh(face, fineSphere, darkSkin)]);
   const pigments = (surface, roughness) => avatarMaterial(surface, 0xffffff,
     {vertexColors: true, side: THREE.DoubleSide, roughness});
   const mouth = expressionPatch(face, MOUTH_ROWS, pigments('mouth', .77),
     [0x6b383c, 0x52292e, 0x402329, 0x382127, 0x392227]);
   const teeth = expressionPatch(face, 3, pigments('mouth', .58), [0xb79c8c, 0xdac5ae, 0xac8e80]);
+  const lowerTeeth = expressionPatch(face, 3, pigments('mouth',.63), [0xa58a80,0xc2ac9f,0x957b72]);
   const brows = BROWS.map(() => {
     const ribbon = mesh(face, surfaceGeometry(10, 8), solid(ANATOMY.brow, 0.86, 'hair'));
     ribbon.frustumCulled = false;
@@ -511,11 +529,12 @@ function createRig(scene) {
     const rim = pigments('skin', .66);
     const upper = expressionPatch(group, LID_ROWS, rim, [0x7c4d49, 0xb27b70, ANATOMY.skin]);
     const lower = expressionPatch(group, LID_ROWS, rim, [0xa16b62, 0xc08c7b, ANATOMY.skin]);
-    return {group, white, upper, lower, shade};
+    return {group, white, upper, lower, shade, sight:{}};
   });
   const torso = tube(body, 8, RING_STEPS, clothes);
   const collar = tube(body, 3, RING_STEPS, seam);
   const hem = tube(body, 2, RING_STEPS, seam);
+  const pelvisShape = tube(body, 8, RING_STEPS, pants);
   const neck = tube(body, 9, LIMB_SIDES, skin);
   const limbSpecs = [
     {joints: [11, 13, 15], foot: null, arm: true}, {joints: [12, 14, 16], foot: null, arm: true},
@@ -525,20 +544,25 @@ function createRig(scene) {
     spec, shape: tube(body, LIMB_STEPS, LIMB_SIDES, spec.arm ? skin : pants),
     sleeve: spec.arm ? tube(body, 13, LIMB_SIDES, clothes) : null,
     cuff: spec.arm ? tube(body, 4, LIMB_SIDES, seam) : null,
-    foot: spec.foot ? mesh(body, fineSphere, pants) : null,
+    foot: spec.foot ? tube(body, 13, LIMB_SIDES, shoes) : null,
+    shoeTop: spec.foot ? tube(body,6,LIMB_SIDES,shoes) : null,
+    yoke: spec.foot ? tube(body,8,LIMB_SIDES,pants) : null,
+    stance: {},
   }));
   const handModels = hands.map(group => {
-    const palm = mesh(group, surfaceGeometry(5 * PALM_SIDES, 8 * PALM_SIDES), skin);
+    const sculpture = new THREE.Group();
+    group.add(sculpture);
+    const palm = mesh(sculpture, surfaceGeometry(5 * PALM_SIDES, 8 * PALM_SIDES), skin);
     palm.frustumCulled = false;
     const fingers = new THREE.Group();
-    group.add(fingers);
-    return {group, palm, fingers, digits: FINGER_CHAINS.map(chain => ({
+    sculpture.add(fingers);
+    return {group, sculpture, palm, fingers, digits: FINGER_CHAINS.map(chain => ({
       chain, shape: tube(fingers, DIGIT_STEPS, DIGIT_SIDES, skin),
       nail: mesh(fingers, fineSphere, fingernail),
     }))};
   });
-  return {body, face, hands, faceSurface, faceBack, scalp, ears, mouth, teeth, brows, eyes, torso,
-    collar, hem, neck, limbs, handModels};
+  return {body, face, hands, faceSurface, faceBack, scalp, bun, ears, mouth, teeth, lowerTeeth, brows, eyes, torso,
+    collar, hem, neck, limbs, handModels, pelvisShape};
 }
 
 function setFacePalette(geometry, topology) {
@@ -602,7 +626,9 @@ export function fitCranium(model, face, frame, center, radii) {
       // Below the ears the mandible recedes upwards from the chin to the
       // mastoid instead of continuing around the underside of a sphere.
       const jawY = y * (1 - t) ** 1.5;
-      const elevation = THREE.MathUtils.lerp(ny * radius, jawY, .70 * lowerJaw * THREE.MathUtils.smoothstep(-ny, .30, .80));
+      let elevation = THREE.MathUtils.lerp(ny * radius, jawY, .70 * lowerJaw * THREE.MathUtils.smoothstep(-ny, .30, .80));
+      const underChin=lowerJaw*Math.max(0,-v)**3*(1-THREE.MathUtils.smoothstep(t,0,.40));
+      elevation=THREE.MathUtils.lerp(elevation,y,.80*underChin);
       vertices[at] = pool[at].copy(center).addScaledVector(frame.x, radii.x * lat * u * radius)
         .addScaledVector(frame.y, radii.y * elevation).addScaledVector(frame.z, radii.z * nz * radius);
     }
@@ -688,7 +714,7 @@ export function irisProjection(opening, center, rim) {
     THREE.MathUtils.clamp(radius / opening.width, .10, .235)];
 }
 
-function openingPatch(patch, opening, rows, offset, bulge) {
+function openingPatch(patch, opening, rows, offset, bulge, globe=false) {
   const {columns, center, horizontal, vertical, normal, width} = opening;
   const uv = patch.object.geometry.attributes.uv;
   const vertices = [];
@@ -700,7 +726,8 @@ function openingPatch(patch, opening, rows, offset, bulge) {
         const delta = point.clone().sub(center);
         uv.setXY(vertices.length, delta.dot(horizontal) / width, delta.dot(vertical) / width);
       }
-      vertices.push(point.addScaledVector(normal, width * (offset + bulge * Math.sin(Math.PI * t) * column.taper)));
+      const depth=globe ? globeDepth(opening,point) : 0;
+      vertices.push(point.addScaledVector(normal, depth + width * (offset + bulge * Math.sin(Math.PI * t) * column.taper)));
     }
   }
   if (uv) uv.needsUpdate = true;
@@ -715,42 +742,40 @@ function poseLid(lid, opening, upper) {
     for (const column of columns) {
       const point = (upper ? column.upper : column.lower).clone();
       const flare = column.taper ** 0.55;
-      vertices.push(point.addScaledVector(vertical, (upper ? 1 : -1) * width * (upper ? .047 : .033) * t * flare)
-        .addScaledVector(normal, width * ((1 - t) * .023 - .0015) * flare));
+      point.addScaledVector(vertical, (upper ? 1 : -1) * width * (upper ? .047 : .033) * t * flare);
+      const depth=globeDepth(opening,point)*(1-t);
+      vertices.push(point.addScaledVector(normal, depth + width * ((1 - t) * .023 - .0015) * flare));
     }
   }
   setSurface(lid.object, vertices, lid.triangles);
 }
 
-function poseUpperTeeth(patch, mouth, headWidth) {
-  const visibility = mouth && headWidth
-    ? THREE.MathUtils.smoothstep(mouth.width / headWidth, .31, .40)
-      * THREE.MathUtils.smoothstep(mouth.aperture, .24, .60) : 0;
-  if (visibility <= 0.01) {
+function poseTeeth(patch, mouth, tissue, headWidth, lower) {
+  if (!mouth || !headWidth) {
     patch.object.visible = false;
     return;
   }
-  const {columns, normal, width} = mouth;
+  const {columns, normal, width, vertical} = mouth;
+  const arcs=columns.map(column=>dentalArc(mouth,column,tissue,headWidth,lower));
   const vertices = [];
   for (let row = 0; row < 3; row++) {
-    for (const column of columns) {
-      if (column.taper < .60 || column.height < width * .04) {
+    for (const [i,column] of columns.entries()) {
+      const arc=arcs[i];
+      if (!arc) {
         vertices.push(null);
         continue;
       }
-      const crest = THREE.MathUtils.smoothstep(column.taper, .60, .98);
-      const band = Math.min(width * .13, column.height * .24) * crest * visibility;
-      const t = -.018 + (1 - row * .5) * band / column.height;
-      const inset = -.039 + (1 - row * .5) * .022;
-      vertices.push(column.upper.clone().lerp(column.lower, t)
-        .addScaledVector(normal, width * inset));
+      const height=THREE.MathUtils.lerp(arc.hi,arc.lo,row*.5);
+      const y=column.lower.clone().sub(mouth.center).dot(vertical);
+      vertices.push(column.lower.clone().lerp(column.upper,(height-y)/column.height)
+        .addScaledVector(normal,width*((lower ? -.065 : -.048)+.012*Math.sin(row*Math.PI/2))));
     }
   }
   setSurface(patch.object, vertices, patch.triangles);
 }
 
-function poseFace(rig, points, showIris) {
-  const face = points.slice(FACE, HAND_OFFSETS[0]);
+export function poseFace(rig, points, showIris, tiedHair=false, capture=null) {
+  let face = points.slice(FACE, HAND_OFFSETS[0]);
   const forehead = face[10];
   const chin = face[152];
   const contourLeft = face[454];
@@ -758,64 +783,74 @@ function poseFace(rig, points, showIris) {
   const head = midpoint(forehead, chin);
   const width = contourLeft && contourRight ? contourLeft.distanceTo(contourRight) : 0;
   const height = forehead && chin ? forehead.distanceTo(chin) : 0;
-  const orientation = axisFrame(face[263], face[33], head && forehead.clone().sub(chin));
+  const orientation = axisFrame(face[263], face[33], forehead && (face[2] || chin) && forehead.clone().sub(face[2] || chin));
   const temples = midpoint(contourLeft, contourRight);
   const skullBase = orientation && temples?.clone().addScaledVector(orientation.y, -height * .085)
     .addScaledVector(orientation.z, -width * .145);
-  const size = {chin, width, height, skullBase};
+  const envelope=orientation && head && width && height
+    ? headEnvelope(face,orientation,width,height,[points[7],points[8]]) : null;
+  const size = {chin, width, height, skullBase:envelope?.skullBase || skullBase,orientation};
   if (!rig.face.visible) return size;
+  const tissue=facialTissue(face,orientation,width,capture?.face_expression);
+  face=tissue.face;
   setSurface(rig.faceSurface, face, FACE_TRIANGLES);
   if (head && width && height && orientation) {
     const rotation = new THREE.Quaternion().setFromRotationMatrix(
       identityMatrix.makeBasis(orientation.x, orientation.y, orientation.z));
     // The landmark oval can sit off-centre relative to the observed temples
     // after a turn. Anchor the cranium and both ears to the same sagittal plane.
-    const center = head.clone().addScaledVector(orientation.x, temples.clone().sub(head).dot(orientation.x));
-    const scalpCenter = center.clone().addScaledVector(orientation.z, -width * .44)
-      .addScaledVector(orientation.y, height * .065);
-    const radii = new THREE.Vector3(width * .518, height * .574, width * .590);
+    const {scalpCenter,radii,ears}=envelope;
     setSurface(rig.faceBack.surface, fitCranium(rig.faceBack, face, orientation, scalpCenter, radii), rig.faceBack.triangles);
     smoothFaceSeam(rig.faceSurface, rig.faceBack.surface, face);
-    ellipsoid(rig.scalp, scalpCenter, radii.x, radii.y, radii.z, rotation);
-    [contourLeft, contourRight].forEach((contour, side) => {
+    const hairCenter=tiedHair ? scalpCenter.clone().addScaledVector(orientation.y,.035*envelope.height)
+      .addScaledVector(orientation.z,-.020*width) : scalpCenter;
+    ellipsoid(rig.scalp, hairCenter, radii.x*(tiedHair ? .995 : 1), radii.y*(tiedHair ? .974 : 1),
+      radii.z*(tiedHair ? 1.025 : 1), rotation);
+    if(tiedHair) ellipsoid(rig.bun,scalpCenter.clone().addScaledVector(orientation.z,-radii.z*.96)
+      .addScaledVector(orientation.y,radii.y*.30),width*.19,envelope.height*.165,width*.16,rotation);
+    else rig.bun.visible=false;
+    ears.forEach((lobe, side) => {
       const sign = side === 0 ? 1 : -1;
       const outward = orientation.x.clone().multiplyScalar(sign).addScaledVector(orientation.z, .19).normalize();
-      const horizontal = orientation.y.clone().cross(outward).normalize();
-      const earRotation = new THREE.Quaternion().setFromRotationMatrix(identityMatrix.makeBasis(horizontal, orientation.y, outward));
-      const lobe = contour.clone().addScaledVector(orientation.z, -width * .155)
-        .addScaledVector(orientation.x, sign * width * .007).addScaledVector(orientation.y, -height * .016);
-      ellipsoid(rig.ears[side][0], lobe, width * .123, height * .139, width * .079, earRotation);
+      const earUp=orientation.y.clone().addScaledVector(orientation.z,-.14).normalize();
+      const horizontal = earUp.clone().cross(outward).normalize();
+      const earRotation = new THREE.Quaternion().setFromRotationMatrix(identityMatrix.makeBasis(horizontal,outward.clone().cross(horizontal),outward));
+      const fixedHeight=envelope.height;
+      ellipsoid(rig.ears[side][0], lobe, width * .123, fixedHeight * .139, width * .079, earRotation);
       ellipsoid(rig.ears[side][1], lobe.clone().addScaledVector(outward, width * .027),
-        width * .054, height * .08, width * .023, earRotation);
+        width * .054, fixedHeight * .08, width * .023, earRotation);
     });
   } else {
     rig.faceBack.surface.visible = false;
-    rig.scalp.visible = false;
+    rig.scalp.visible = rig.bun.visible = false;
     for (const pair of rig.ears) for (const ear of pair) ear.visible = false;
   }
   const lips = sampleFaceOpening(INNER_LIP.map(index => face[index]), 10, orientation?.y || AXIS_Y);
   if (lips && lips.aperture > .033) openingPatch(rig.mouth, lips, MOUTH_ROWS, -.012, -.095);
   else rig.mouth.object.visible = false;
-  poseUpperTeeth(rig.teeth, lips, width);
+  poseTeeth(rig.teeth,lips,tissue,width,false);
+  poseTeeth(rig.lowerTeeth,lips,tissue,width,true);
   poseBrows(rig, face, orientation, width);
-  rig.eyes.forEach((eye, side) => poseEye(eye, face, side, showIris, orientation));
+  rig.eyes.forEach((eye, side) => poseEye(eye, face, side, showIris, orientation,capture));
   return size;
 }
 
-function poseEye(eye, face, side, showIris, orientation) {
+function poseEye(eye, face, side, showIris, orientation,capture) {
   const opening = sampleFaceOpening(EYELIDS[side].map(index => face[index]), 8, orientation?.y || AXIS_Y);
   eye.group.visible = Boolean(opening);
   if (!opening) return;
+  const iris = side === 0 ? 473 : 468;
+  const observed=irisProjection(opening, face[iris], face.slice(iris + 1, iris + 5));
+  const {gaze,radius}=eyeSample(eye.sight,observed,capture?.timestamp_us,capture?.segment_id,showIris);
+  opening.globeRadius=radius;
+  eye.shade.gaze.set(...(gaze || [0, 0, 0]));
   poseLid(eye.upper, opening, true);
   poseLid(eye.lower, opening, false);
   if (opening.aperture <= .052) {
     eye.white.object.visible = false;
     return;
   }
-  const iris = side === 0 ? 473 : 468;
-  const gaze = showIris ? irisProjection(opening, face[iris], face.slice(iris + 1, iris + 5)) : null;
-  eye.shade.gaze.set(...(gaze || [0, 0, 0]));
-  openingPatch(eye.white, opening, EYE_ROWS, .009, .043);
+  openingPatch(eye.white, opening, EYE_ROWS, .009, .012, true);
 }
 
 function rings(center, frame, width, depth, fold = 0, neckLine = 0) {
@@ -828,13 +863,17 @@ function rings(center, frame, width, depth, fold = 0, neckLine = 0) {
   });
 }
 
-function poseBody(rig, points, faceSize) {
+export function poseBody(rig, points, faceSize, capture, quality=1, projected=true) {
   const leftShoulder = points[11];
   const rightShoulder = points[12];
   const shoulder = midpoint(leftShoulder, rightShoulder);
   const pelvis = midpoint(points[23], points[24]);
   const span = leftShoulder && rightShoulder ? leftShoulder.distanceTo(rightShoulder) : 0;
   const frame = shoulder && axisFrame(leftShoulder, rightShoulder, pelvis ? shoulder.clone().sub(pelvis) : AXIS_Y);
+  const hipDistance=pelvis && points[23].distanceTo(points[24]);
+  const proportions=bodyProportions(capture?.anthropometry?.body,span,hipDistance);
+  const hips=pelvis && bodyFrame(points[23].clone().sub(points[24]),frame?.y || AXIS_Y);
+  const girdles=[0,1].map(i=>frame ? shoulderGirdle(points[11+i],points[13+i],frame,i) : {lift:0,reach:0,cross:0});
   const authored = rig.blenderAnatomy;
   if (authored) {
     const {lsaShoulders, lsaChestBasis} = authored.shirt;
@@ -845,9 +884,8 @@ function poseBody(rig, points, faceSize) {
     }
   }
   if (frame && span > 0.001) {
-    const waist = pelvis || shoulder.clone().addScaledVector(frame.y, -span * 0.77);
-    const waistWidth = pelvis ? THREE.MathUtils.clamp(points[23].distanceTo(points[24]) * 0.57, span * 0.33, span * 0.51)
-      : span * 0.38;
+    const waist = pelvis || shoulder.clone().addScaledVector(frame.y, -proportions.trunk);
+    const waistWidth = proportions.hip*.57;
     const collar = shoulder.clone().addScaledVector(frame.y, span * 0.175)
       .addScaledVector(frame.z, -span * 0.023);
     const shoulderLine = shoulder.clone().addScaledVector(frame.y, span * 0.008);
@@ -868,12 +906,8 @@ function poseBody(rig, points, faceSize) {
       setSurface(rig.torso.surface, verts, rig.torso.triangles);
     }
     if (authored?.torso) {
-      const samples = authored.torso.levels.map(level => ({
-        center: level < 0.15 ? collar.clone().lerp(shoulderLine, level / 0.15)
-          : shoulderLine.clone().lerp(waist, (level - 0.15) / 0.85),
-        across: frame.x,
-        axis: frame.z,
-      }));
+      const samples = authored.torso.levels.map(level => spineSection(level,shoulderLine,collar,waist,
+        frame,hips || frame,span,proportions.hip,girdles,quality>.60));
       authored.torso.sync(samples, span);
     }
     if (!authored?.torso) {
@@ -893,18 +927,37 @@ function poseBody(rig, points, faceSize) {
     }
     const throat = faceSize.skullBase || midpoint(points[7], points[8]);
     const neck = [collar.clone().lerp(shoulderLine, .58), throat];
+    const segment = capture?.segment_id;
+    const clock=capture?.timestamp_us;
+    if (rig.neckSegment!==segment || clock<rig.neckClock || clock-rig.neckClock>300000) rig.neckRatio=null;
+    rig.neckSegment=segment;rig.neckClock=clock;
+    const curve=cervicalCurve(neck[0],throat,frame,faceSize.orientation,span,rig.neckRatio);
+    if (curve) rig.neckRatio=curve.neutral;
     if (authored?.neck) {
-      authored.neck.sync(transportSamples(neck, authored.neck.levels, frame.z), span);
+      authored.neck.sync(curve ? authored.neck.levels.map(t=>curve.at(t)) : [], span);
     } else {
       sweep(rig.neck, neck, 0, 1, Math.max(span * .122, faceSize.width * .235),
-        NECK_PROFILE, {normal: frame.z, oval: .83});
+        NECK_PROFILE, {normal: frame.z, oval: .83,centerAt:curve ? (_,t)=>curve.at(t) : sampleCenter});
     }
   } else {
     for (const object of [rig.torso, rig.collar, rig.hem, rig.neck]) object.surface.visible = false;
     authored?.torso?.sync([], 0);
     authored?.neck?.sync([], 0);
   }
-  rig.limbs.forEach(({spec, shape, sleeve, cuff, foot}, index) => {
+  const joinedLegs=Boolean(pelvis && hips && span>.001 && points[25] && points[26]);
+  if (pelvis && hips && span>.001 && !joinedLegs) {
+    const vertices=[], shape=rig.pelvisShape;
+    for(let i=0;i<shape.steps;i++) {
+      const t=i/(shape.steps-1), low=THREE.MathUtils.smoothstep(t,.54,1);
+      const breadth=proportions.hip*(.60+.036*Math.sin(Math.PI*t)-.33*low);
+      const depth=span*(.192+.029*Math.sin(Math.PI*t)-.083*low);
+      const center=pelvis.clone().addScaledVector(hips.y,span*(.105-.335*t))
+        .addScaledVector(hips.z,-span*.027*Math.sin(Math.PI*t));
+      vertices.push(...rings(center,hips,breadth,depth));
+    }
+    setSurface(shape.surface,vertices,shape.triangles);
+  } else rig.pelvisShape.surface.visible=false;
+  rig.limbs.forEach(({spec, shape, sleeve, cuff, foot, shoeTop, yoke, stance}, index) => {
     const [a, b, c] = spec.joints.map(slot => points[slot]);
     const side = index % 2;
     const observedWrist = spec.arm ? points[HAND_OFFSETS[side]] : null;
@@ -917,7 +970,10 @@ function poseBody(rig, points, faceSize) {
       const hand = rig.handModels[side];
       const handAxes = observedWrist && palmAxes(points, HAND_OFFSETS[side]);
       if (handAxes && hand.motion?.width) handAxes.width = hand.motion.width;
-      const wristFrame = fitBlenderArm(authored?.arms[index], joints, span, inset, handAxes, hand.authoredPalm?.wristRadii);
+      const controls={side,girdle:girdles[side],armGirth:proportions.armGirth[side],forearmGirth:proportions.forearmGirth[side],
+        grip:handClosure(points,HAND_OFFSETS[side]),quality,clock:capture?.timestamp_us,segment:capture?.segment_id};
+      controls.elbow=elbowKinematics(hand.elbowHistory ??= {},joints,frame,side,controls.clock,controls.segment);
+      const wristFrame = fitBlenderArm(authored?.arms[index], joints, span, inset, handAxes, hand.authoredPalm?.wristRadii,0,controls);
       if (!authored?.arms[index]?.arm || !span) sweep(shape, joints, .46, 2, scale, ARM_PROFILE, {oval: .82});
       if (!authored?.arms[index]?.sleeve || !span) {
         sweep(sleeve, joints, 0, .62, scale, SLEEVE_PROFILE, {oval: .88, folds: .043});
@@ -925,13 +981,37 @@ function poseBody(rig, points, faceSize) {
       } else cuff.surface.visible = false;
       rig.handModels[side].wristFrame = rig.body.visible && observedWrist ? wristFrame : null;
     } else {
-      sweep(shape, joints, 0, 2, scale, PANTS_PROFILE, {oval: 0.85, folds: 0.045});
-      const heel = points[spec.foot[0]];
-      const toe = points[spec.foot[1]];
-      const center = midpoint(heel, toe);
-      const length = heel && toe ? heel.distanceTo(toe) : 0;
-      const orientation = center ? new THREE.Quaternion().setFromUnitVectors(AXIS_Y, toe.clone().sub(heel).normalize()) : null;
-      ellipsoid(foot, center, length * 0.33, length * 0.67, length * 0.35, orientation);
+      if (a && hips && pelvis) joints[0]=a.clone().lerp(pelvis,.085).addScaledVector(hips.z,-scale*.020);
+      const bend=a && b && c ? (1-b.clone().sub(a).normalize().dot(c.clone().sub(b).normalize()))*.5 : 0;
+      const front=hips?.z || frame?.z || AXIS_Z, lateral=hips?.x || frame?.x || new THREE.Vector3(1,0,0);
+      sweep(shape,joints,joinedLegs ? .36 : 0,2,scale,PANTS_PROFILE,{normal:front,oval:.86,folds:quality>.70 ? .022 : 0,
+        centerAt:elbowCurve(joints,scale),relief:(t,x,z,pose)=>legRelief(t,x*Math.sign(pose.across.dot(lateral)),z,side,bend)});
+      if (joinedLegs && shape.surface.visible) {
+        const attr=shape.surface.geometry.attributes.position;
+        const rim=Array.from({length:shape.sides},(_,i)=>new THREE.Vector3().fromBufferAttribute(attr,i));
+        const nextRim=rim.map((_,i)=>new THREE.Vector3().fromBufferAttribute(attr,shape.sides+i));
+        setSurface(yoke.surface,trouserYoke(rim,nextRim,pelvis,hips,span,proportions.hip,side,yoke.steps),yoke.triangles);
+        const above=yoke.surface.geometry.attributes.normal,below=shape.surface.geometry.attributes.normal;
+        const merged=new THREE.Vector3(), neighbor=new THREE.Vector3(), last=(yoke.steps-1)*yoke.sides;
+        for(let i=0;i<shape.sides;i++) {
+          merged.fromBufferAttribute(above,last+i).add(neighbor.fromBufferAttribute(below,i)).normalize();
+          above.setXYZ(last+i,merged.x,merged.y,merged.z);below.setXYZ(i,merged.x,merged.y,merged.z);
+        }
+        above.needsUpdate=below.needsUpdate=true;
+      } else yoke.surface.visible=false;
+      // Ground inference is restricted to a complete lower body inside the image.
+      const groundVisible=projected && [23,24,25,26,27,28,29,30,31,32].every(i=>{
+        const xy=capture?.xy?.[i];
+        return points[i] && xy && xy[0]>.012 && xy[0]<.988 && xy[1]>.012 && xy[1]<.988;
+      }) && points[23].y>points[25].y && points[25].y>points[27].y &&
+        points[24].y>points[26].y && points[26].y>points[28].y;
+      const {heel,toe,forefootSupport}=plantedFoot(stance,points,side,span,groundVisible ? capture.timestamp_us : null,capture?.segment_id);
+      const verts=footSkin(heel,toe,c,lateral,side,foot.steps,foot.sides,forefootSupport);
+      if(verts.length) setSurface(foot.surface,verts,foot.triangles);
+      else foot.surface.visible=false;
+      const boot=shoeCollar(c,b,heel,toe,lateral,scale,shoeTop.steps,shoeTop.sides);
+      if(boot.length) setSurface(shoeTop.surface,boot,shoeTop.triangles);
+      else shoeTop.surface.visible=false;
     }
   });
 }
@@ -963,34 +1043,57 @@ export function elbowCurve(joints, span) {
   };
 }
 
-export function fitBlenderArm(details, joints, span, shoulderInset, handAxes, palmRadii, startLevel = 0) {
+export function fitBlenderArm(details, joints, span, shoulderInset, handAxes, palmRadii, startLevel = 0, controls = {}) {
   if (!details) return;
   const parts = [details.arm, details.sleeve].filter(Boolean);
   const levels = details.levels ??= [...new Set(parts.flatMap(part => part.levels))].sort((a, b) => a - b);
   const samples = transportSamples(joints, levels, AXIS_Z, elbowCurve(joints, span));
   const frames = new Map(levels.map((level, index) => [level, samples[index]]));
   const wrist = details.arm && span > 0 && frames.get(2);
+  if (wrist && handAxes?.along) {
+    const along=carpalDirection(wrist.tangent,handAxes);
+    for (const [level,pose] of frames) {
+      if(!pose || level<=1.79) continue;
+      const weight=THREE.MathUtils.smoothstep(level,1.79,2);
+      const tangent=pose.tangent.clone().lerp(along,weight).normalize();
+      const rotation=new THREE.Quaternion().setFromUnitVectors(pose.tangent,tangent);
+      const correction=along.clone().sub(wrist.tangent).multiplyScalar(-span*.030*Math.sin(Math.PI*weight));
+      frames.set(level,{center:pose.center.clone().add(correction),tangent,
+        across:pose.across.clone().applyQuaternion(rotation),axis:pose.axis.clone().applyQuaternion(rotation)});
+    }
+  }
+  const carpus=wrist && frames.get(2);
   const neutralRadii = details.arm?.wristRadii;
   const fit = wrist && neutralRadii && handAxes && palmRadii;
   const radii = neutralRadii?.map((r, i) => fit
     ? THREE.MathUtils.clamp(palmRadii[i]*handAxes.width, .65*r*span, 1.8*r*span) : r*span);
   let twist = 0;
   if (fit) {
-    const radial = handAxes.across.clone().addScaledVector(wrist.tangent, -handAxes.across.dot(wrist.tangent));
+    const radial = handAxes.across.clone().addScaledVector(carpus.tangent, -handAxes.across.dot(carpus.tangent));
     if (radial.lengthSq() > .035) {
       radial.normalize();
-      if (radial.dot(wrist.across) < 0) radial.negate();
-      const agreement = wrist.across.dot(radial);
-      twist = Math.atan2(wrist.tangent.dot(wrist.across.clone().cross(radial)), agreement)
-        * THREE.MathUtils.smoothstep(agreement, 0, .18);
+      const oriented=handAxes.along && handAxes.normal && (controls.side===0 || controls.side===1);
+      const sign=oriented ? (controls.side===0 ? -1 : 1) : (radial.dot(carpus.across)<0 ? -1 : 1);
+      controls={...controls,radialSign:sign};
+      radial.multiplyScalar(sign);
+      const agreement = carpus.across.dot(radial);
+      const angle=Math.atan2(carpus.tangent.dot(carpus.across.clone().cross(radial)), agreement);
+      twist=oriented ? angle : angle*THREE.MathUtils.smoothstep(agreement,0,.18);
+      const previous=details.rotationSample;
+      if (oriented && Number.isFinite(controls.clock)) {
+        const dt=controls.clock-(previous?.clock ?? -Infinity);
+        if (previous?.segment===controls.segment && dt>=0 && dt<200000)
+          twist+=2*Math.PI*Math.round((previous.angle-twist)/(2*Math.PI));
+        details.rotationSample={angle:twist,clock:controls.clock,segment:controls.segment};
+      }
     }
   }
-  let cuff = wrist;
+  let cuff = carpus;
   for (const part of parts) {
     if (startLevel && part === details.sleeve) continue;
     const sections = part.levels.map(level => {
       if (level < startLevel) return null;
-      const pose = frames.get(level);
+      let pose = frames.get(level);
       if (fit && part === details.arm && pose && level > 1.18) {
         const blend = THREE.MathUtils.smoothstep(level, 1.18, 2);
         const across = pose.across.clone().applyAxisAngle(pose.tangent, twist*blend);
@@ -998,10 +1101,17 @@ export function fitBlenderArm(details, joints, span, shoulderInset, handAxes, pa
         if (level === 2) cuff = {...pose, across: across.clone(), axis: axis.clone()};
         across.multiplyScalar(THREE.MathUtils.lerp(1, radii[0]/(neutralRadii[0]*span), blend));
         axis.multiplyScalar(THREE.MathUtils.lerp(1, radii[1]/(neutralRadii[1]*span), blend));
-        return {...pose, across, axis};
+        pose={...pose, across, axis};
       }
-      if (!pose || part !== details.sleeve || !shoulderInset || level >= .35) return pose;
-      return {...pose, center: pose.center.clone().addScaledVector(shoulderInset, 1 - THREE.MathUtils.smoothstep(level, 0, .35))};
+      const sleeve=part===details.sleeve;
+      if (pose && sleeve && shoulderInset && level<.35) {
+        pose={...pose,center:pose.center.clone().addScaledVector(shoulderInset,1-THREE.MathUtils.smoothstep(level,0,.35))};
+      }
+      if (pose && sleeve && controls.girdle) {
+        const slide=span*(.021*controls.girdle.lift+.011*controls.girdle.cross)*THREE.MathUtils.smoothstep(level,.10,.55);
+        pose={...pose,center:pose.center.clone().addScaledVector(pose.tangent,-slide)};
+      }
+      return pose && level<2 ? armSection(pose,level,joints,span,twist,controls,sleeve) : pose;
     });
     part.sync(sections, span, false, fit && part===details.arm ? wristNormals(part,{...cuff,radii},true) : null,
       0,Boolean(startLevel));
@@ -1033,7 +1143,7 @@ function wristNormals(part,wrist,arm) {
   };
 }
 
-function attachBlenderAnatomy(rig, parts, mountBlenderDeformer, digitParts) {
+export function attachBlenderAnatomy(rig, parts, mountBlenderDeformer, digitParts) {
   const shirt = {lsaShoulders: {value: new THREE.Vector4(0, 0, 0, 0)}, lsaChestBasis: {value: new THREE.Matrix3()}};
   const torso = mountBlenderDeformer(parts.get('Torso'), rig.torso.surface, [0, 1], true, shirt);
   const neck = mountBlenderDeformer(parts.get('Neck'), rig.neck.surface, [0, 1]);
@@ -1212,6 +1322,7 @@ export function fitBlenderPalm(part, points, axes, normal, wristFrame, side, soc
       const branch = part.uv ? Math.round(part.uv.getX(vertex) * 4) : null;
       const influence = part.uv?.getY(vertex) ?? 0;
       const freeSkin = 1-influence;
+      features.palmWarp?.(correction, x, level, z, freeSkin, width, axes.across, axes.along, normal, part, vertex);
       // A broad skinning weight shared by the dorsal web, thenar eminence
       // and heel. The exact socket transform takes over at the terminal ring.
       const radialWeight = radialHeel*THREE.MathUtils.smoothstep(x,-.08,.53);
@@ -1468,7 +1579,8 @@ function poseHand(model, points, side) {
     const levels = digit.authored?.levels || FALLBACK_FRAME_LEVELS;
     const skinFrames = fingerFrames(track, levels, dorsal, digitIndex);
     const socketLevel = digit.handFit?.socketLevel ?? (digitIndex === 0 ? .50 : .125);
-    digitTissue(skinFrames, levels, track, digitIndex, width, model.motion, model.appearance?.[digitIndex], socketLevel);
+    digitTissue(skinFrames, levels, track, digitIndex, width, model.motion, model.appearance?.[digitIndex], socketLevel, digit.handFit?.sections);
+    if (model.contact?.flexion && skinFrames.flexion) model.contact.flexion.value.set(skinFrames.flexion, 3*digitIndex);
     // Both meshes use the same moving cross-section in their overlap.
     sockets[digitIndex] = skinFrames[levels.indexOf(socketLevel)];
     surfaces.push({digit, levels, skinFrames, width, baseRadius});
@@ -1691,12 +1803,35 @@ export function createModel3D(container) {
   canvas.setAttribute('aria-label', 'Avatar 3D. Flechas para girar, Mayús y flechas para desplazar, más y menos para acercar.');
   controls.stage.prepend(canvas);
   const scene = new THREE.Scene();
-  installStudioLighting(scene, renderer);
+  const lighting = installStudioLighting(scene, renderer);
+  const lightLabel = node('label','model3d-select','Iluminación');
+  const lightSelect = node('select');
+  lightSelect.setAttribute('aria-label','Iluminación');
+  lightSelect.append(new Option('Estudio','studio'),new Option('Lateral','raking'));
+  lightLabel.append(lightSelect);
+  controls.root.querySelector('.model3d-layers-panel').append(lightLabel);
+  lightSelect.addEventListener('change',()=>{lighting?.setPreset?.(lightSelect.value);render();});
+  const handLabel=node('label','model3d-select','Manos');
+  const handMesh=node('select');
+  handMesh.append(new Option('MANUS · piel texturizada','manus'),new Option('Escultura paramétrica','sculpt'));
+  handLabel.append(handMesh);controls.toolbar.append(handLabel);
+  const skinLabel=node('label','model3d-select','Tono de piel');
+  const skinTone=node('select');
+  skinTone.setAttribute('aria-label','Tono de piel');
+  ['Original','Intermedio claro','Intermedio oscuro','Oscuro'].forEach((name,i)=>skinTone.add(new Option(name,String(i))));
+  skinLabel.append(skinTone);controls.root.querySelector('.model3d-layers-panel').append(skinLabel);
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.001, 30);
   const rig = createRig(scene);
+  const manusStatus=['pending','pending'];
   const overlay = createOverlay(scene);
   const life = new AbortController();
   const listeners = {signal: life.signal};
+  handMesh.addEventListener('change',draw,listeners);
+  skinTone.addEventListener('change',()=>{
+    applyAvatarSkinTone(scene,Number(skinTone.value));
+    for(const hand of rig.handModels)hand.manus?.setTone?.(Number(skinTone.value));
+    draw();
+  },listeners);
   let blender = null, eyePigment = null, presentHands = null;
   const target = new THREE.Vector3(0, 0.1, 0);
   const bbox = new THREE.Box3();
@@ -1706,6 +1841,7 @@ export function createModel3D(container) {
   let frame = null, topology = null, selected = null;
   let headAnchor = null, handAnchor = null;
   let positions = Array(COUNT).fill(null);
+  const derivatives = createPoseDerivatives();
   let observations = positions;
   let renderQuality = 1, budgetFrames = 0, frameCost = 0, playbackLag = 1, lastUpdate = null;
   let sampleRun = null;
@@ -1771,6 +1907,7 @@ export function createModel3D(container) {
     const pixelsPerUnit = canvasHeight*renderer.getPixelRatio()/(2*half);
     for (const hand of rig.handModels) {
       if (hand.contact) hand.contact.closeup.value = THREE.MathUtils.smoothstep(hand.contact.width.value*pixelsPerUnit, 58, 136);
+      if(hand.group.visible)hand.manusLOD?.update(camera,pixelsPerUnit,renderQuality,hand.motion);
     }
     presentHands?.(rig.handModels,{camera,pixelsPerUnit,facePoints:rig.face.visible ? positions : null,
       faceMesh:rig.face.visible ? rig.faceSurface : null,quality:renderQuality});
@@ -1784,7 +1921,7 @@ export function createModel3D(container) {
     const showFace = mode === 'avatar' || mode === 'face';
     rig.body.visible = hasPoints && controls.layers.body && ['pose', 'avatar'].includes(mode);
     rig.face.visible = hasPoints && controls.layers.face && showFace;
-    const faceSize = showFace ? poseFace(rig, positions, controls.layers.iris)
+    const faceSize = showFace ? poseFace(rig, positions, controls.layers.iris, controls.layers.tiedHair,frame)
       : {width: 0, height: 0, chin: null};
     // Draw the very same distal forearm in close-up. Its end ring and the
     // palm then share the orientation and width used by the complete avatar.
@@ -1794,7 +1931,7 @@ export function createModel3D(container) {
       const parent=handView() && mode===(side===0?'left':'right') ? hand.group : rig.body;
       if (arm.parent!==parent) parent.add(arm);
     });
-    if (rig.body.visible) poseBody(rig, positions, faceSize);
+    if (rig.body.visible) poseBody(rig, positions, faceSize,frame,renderQuality,mode==='avatar');
     else for (const hand of rig.handModels) hand.wristFrame = null;
     rig.handModels.forEach((hand, side) => {
       const key = side === 0 ? 'left' : 'right';
@@ -1807,10 +1944,21 @@ export function createModel3D(container) {
         if (source && axes && hand.authoredPalm) {
           const reach=source.joints[1].distanceTo(source.joints[2]);
           const start=2-Math.min(.40,.70*axes.width/Math.max(reach,1e-8));
-          hand.wristFrame=fitBlenderArm(arm,source.joints,source.span,null,axes,hand.authoredPalm.wristRadii,start);
+          const profile=bodyProportions(frame?.anthropometry?.body,source.span);
+          hand.wristFrame=fitBlenderArm(arm,source.joints,source.span,null,axes,hand.authoredPalm.wristRadii,start,
+            {side,armGirth:profile.armGirth[side],forearmGirth:profile.forearmGirth[side],grip:handClosure(positions,HAND_OFFSETS[side]),
+              clock:frame?.timestamp_us,segment:frame?.segment_id});
         } else arm.arm?.sync([],0);
       }
-      if (hand.group.visible) poseHand(hand, positions, side);
+      if (hand.group.visible) {
+        const offset=HAND_OFFSETS[side];
+        const useManus=handMesh.value==='manus' && !!hand.manus?.update(positions.slice(offset,offset+21),
+          hand.motion,hand.wristFrame,controls.layers.fingers);
+        hand.sculpture.visible=!useManus;
+        if(hand.manus)hand.manus.object.visible=useManus;
+        if(!useManus)poseHand(hand, positions, side);
+        hand.group.userData.surface=useManus?'manus':'sculpt';
+      }
     });
     overlayFrame(overlay, observations, mode === 'avatar' ? frame : null, topology, controls.layers, selected,
       Math.max(0.001, viewHeight / zoom * 0.009));
@@ -1825,6 +1973,11 @@ export function createModel3D(container) {
       ? missingDepth ? 'Avatar estilizado · profundidad parcial o ausente'
         : 'Avatar estilizado · profundidad relativa por región'
       : handView() ? 'Mano articulada · puntos observados en el plano de la captura' : 'Coordenadas estimadas en el espacio local de la región';
+    if(handMesh.value==='manus' && (handView() || mode==='avatar')){
+      const visible=rig.handModels.filter(h=>h.group.visible);
+      if(visible.some(h=>h.group.userData.surface==='manus'))controls.evidence.textContent+=' · MANUS';
+      else if(manusStatus.includes('failed'))controls.evidence.textContent+=' · escultura de respaldo';
+    }
     if (handView() || mode === 'avatar') {
       const count = rig.handModels.filter(h=>h.group.visible).reduce((sum,h)=>sum+(h.motion?.inferred?.filter(Boolean).length||0),0);
       if (count) controls.evidence.textContent += ' · '+count+' puntos reconstruidos';
@@ -1855,6 +2008,11 @@ export function createModel3D(container) {
       if (sampleRun.wall>=120000) finishMeasurement();
     } else if (sampleRun) sampleRun.lastIndex=null;
     frame = newFrame;
+    if (!frame) derivatives.reset();
+    else if (!frame.avatar_derivative) {
+      const result = derivatives.update(frame, projectFrame(frame, 'avatar').positions);
+      frame = {...frame, anthropometry:result.anthropometry, avatar_derivative:result};
+    }
     if (newTopology && newTopology !== topology) {
       topology = newTopology;
       setFacePalette(rig.faceSurface.geometry, topology);
@@ -1870,7 +2028,7 @@ export function createModel3D(container) {
     let hands = [];
     positions = observations;
     if (frame && (mode === 'avatar' || handView())) {
-      const motion = applyHandMotion(frame, observations);
+      const motion = applyHandMotion({...frame, hand_motion:frame.avatar_derivative.hands}, observations);
       positions = motion.positions;
       hands = motion.hands;
       if (handView()) {
@@ -2062,6 +2220,19 @@ export function createModel3D(container) {
   observer.observe(controls.stage);
   resize();
   draw();
+  import('./manus-hand.js').then(async ({loadManusHand})=>{
+    await Promise.all(rig.handModels.map(async (hand,side)=>{
+      try {
+        const asset=await loadManusHand(side);
+        if(life.signal.aborted){asset.dispose();return;}
+        hand.manus=asset;hand.group.add(asset.object);asset.setTone?.(Number(skinTone.value));
+        hand.manusLOD=createManusLOD(asset);
+        manusStatus[side]='ready';
+      } catch(error){manusStatus[side]='failed';console.warn('No se pudo abrir la mano MANUS.',error);}
+      controls.root.dataset.manus=manusStatus.join(',');
+      if(!life.signal.aborted)draw();
+    }));
+  }).catch(error=>{manusStatus.fill('failed');controls.root.dataset.manus='failed,failed';console.warn('MANUS',error);});
   import('./avatar-blender.js').then(async ({loadBlenderDetails, mountBlenderDetails, mountBlenderDeformer, irisPigment, updateHandPresentation, DIGIT_PARTS}) => {
     const parts = await loadBlenderDetails();
     if (life.signal.aborted || !parts.size) return;
@@ -2077,14 +2248,23 @@ export function createModel3D(container) {
     const facialParts = [eyePigment && 'Iris', rig.authoredBrows.every(Boolean) && 'Brow'].filter(Boolean);
     controls.root.dataset.blenderParts = [...attachBlenderAnatomy(rig, parts, mountBlenderDeformer, DIGIT_PARTS),
       ...blender.names, ...facialParts].join(',');
+    applyAvatarSkinTone(scene,Number(skinTone.value));
     draw();
   }).catch(() => { controls.root.dataset.blenderParts = ''; });
   return {
     update: applyFrame,
+    setView(view, angle) {
+      if (!Array.from(controls.mode.options).some(option => option.value === view)) return;
+      controls.mode.value = view;
+      controls.mode.dispatchEvent(new Event('change'));
+      if (angle === 'perfil') controls.profile.click();
+      if (angle === 'tres-cuartos') controls.threeQuarter.click();
+    },
     usesRelations: () => controls.layers.links,
     resize,
     dispose() {
       life.abort();
+      for(const hand of rig.handModels)if(hand.manus){hand.manusLOD?.dispose();hand.group.remove(hand.manus.object);hand.manus.dispose();}
       observer.disconnect();
       blender?.dispose();
       disposeScene(scene, overlay);

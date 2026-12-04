@@ -447,7 +447,7 @@ def make_handler(data: StudioData, wifi: WifiAccess | None = None):
             self.send_header("Referrer-Policy", "no-referrer")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Security-Policy",
-                             "default-src 'self'; img-src 'self' blob:; style-src 'self'; script-src 'self'; frame-ancestors 'none'")
+                             "default-src 'self'; img-src 'self' blob:; connect-src 'self' blob:; style-src 'self'; script-src 'self'; frame-ancestors 'none'")
             for key, value in (headers or {}).items():
                 self.send_header(key, str(value))
             self.end_headers()
@@ -501,7 +501,11 @@ def make_handler(data: StudioData, wifi: WifiAccess | None = None):
             static = {
                 "/", "/index.html", "/app.js", "/viewer.js", "/style.css", "/tensor-view.js", "/model3d.js",
                 "/model3d.css", "/avatar-materials.js", "/avatar-motion.js", "/hand-kinematics.js",
-                "/hand-surface.js", "/hand-tissue.js",
+                "/hand-surface.js", "/hand-tissue.js", "/anthropometry.js", "/pose-derivatives.js", "/hand-reconstruction.js",
+                "/body-anatomy.js", "/face-anatomy.js",
+                "/manus-hand.js", "/manus-skin.js", "/manus-lod.js", "/assets/manus/left.glb", "/assets/manus/right.glb",
+                "/assets/manus/left-thickness.bin", "/assets/manus/right-thickness.bin", "/assets/manus/skin-dark.jpg",
+                "/assets/manus/CREDITOS.md", "/assets/manus/LICENSE-hands.md",
                 "/assets/referencias-mano/palma.png", "/assets/referencias-mano/dorso.png",
                 "/assets/referencias-mano/canto.png", "/assets/referencias-mano/pinza.png",
                 "/avatar-blender.js", "/assets/avatar-blender.glb", "/assets/knit-blender.png",

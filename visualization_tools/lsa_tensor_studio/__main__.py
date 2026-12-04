@@ -49,6 +49,15 @@ def parser():
     classic.add_argument("--fps", type=float)
     verify = sub.add_parser("verify", help="Volver a calcular las huellas del paquete.")
     verify.add_argument("package", help="Identificador o ruta del paquete.")
+    hub = sub.add_parser("repos-train", help="Vincular el catálogo local de repos_train, videos y tensores H553.")
+    hub.add_argument("--catalog", type=Path, required=True, help="Carpeta docs/catalog de repos_train.")
+    hub.add_argument("--dataset", choices=("lsa64", "lsat"), required=True)
+    hub.add_argument("--split", choices=("train", "dev", "test"), required=True)
+    inputs = hub.add_mutually_exclusive_group(required=True)
+    inputs.add_argument("--cache-manifest", type=Path, help="Extraer los videos de un manifest.jsonl de repos_train.")
+    inputs.add_argument("--packages", type=Path, nargs="+", help="Paquetes H553 con recibo, tensor y texto.")
+    hub.add_argument("--stride", type=int, default=1)
+    hub.add_argument("--index", required=True, type=Path, help="Archivo JSONL de salida para esa partición.")
     return result
 
 
@@ -67,6 +76,10 @@ def main(argv=None):
     args = parser().parse_args(argv)
     root = args.output.expanduser().resolve()
     model = args.model.expanduser().resolve()
+    if args.command == "repos-train":
+        from .repos_train import integrate
+        emit(integrate(args, root, model))
+        return 0
     if args.command == "measure-hands":
         from .hand_appearance import measure_package
         emit(measure_package(packages.Package(resolve_package(args.package, root))))

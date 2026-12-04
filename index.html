@@ -15,7 +15,9 @@
   <main>
     <div class="intro"><div><p class="eyebrow">Lengua de Señas Argentina</p><h1>Explorador de señas</h1></div><p>Explorá el avatar con el ejemplo o seguí tus propios movimientos en el navegador.</p></div>
     <div class="sources" aria-label="Fuente de movimiento">
-      <button id="demo" aria-pressed="true">Ejemplo</button><button id="open" aria-pressed="false">Abrir video</button><input id="file" type="file" accept="video/*" hidden>
+      <button id="demo" aria-pressed="true">Ejemplo</button>
+      <select id="exercise" aria-label="Movimiento del ejemplo"><option value="sequence">Secuencia de manos</option><option value="pinch">Oposición y pinza</option><option value="curl">Palma y puño</option><option value="point">Índice y dos dedos</option><option value="stance">Cuerpo entero y apoyos</option></select>
+      <button id="open" aria-pressed="false">Abrir video</button><input id="file" type="file" accept="video/*" hidden>
       <button id="camera" aria-pressed="false">Usar cámara</button><span id="status" role="status">Cargando el ejemplo…</span>
     </div>
     <div class="workspace">
@@ -26,7 +28,7 @@
       </section>
       <aside>
         <section class="panel"><h2>Puntos de la captura</h2>
-          <div class="scan"><video id="source" muted playsinline hidden></video><canvas id="overlay" width="640" height="480" aria-label="Puntos y conexiones en el plano de la captura"></canvas></div>
+          <div class="scan"><video id="source" muted playsinline hidden></video><canvas id="overlay" width="640" height="480" tabindex="0" aria-label="Puntos de captura. Al medir, seleccioná dos extremos con puntero o flechas y Enter."></canvas></div>
           <dl class="counts"><div><dt>Cuerpo</dt><dd id="n0">—</dd></div><div><dt>Rostro</dt><dd id="n1">—</dd></div><div><dt>Mano izq.</dt><dd id="n2">—</dd></div><div><dt>Mano der.</dt><dd id="n3">—</dd></div></dl>
         </section>
         <section class="panel tensor"><h2>Tensor del cuadro</h2><label for="region">Región</label><select id="region"></select><p>Covarianza de las posiciones 2D, en unidades de altura de imagen al cuadrado.</p><output id="matrix" aria-label="Matriz de covarianza 2 por 2">—</output>
@@ -34,10 +36,28 @@
         </section>
       </aside>
     </div>
+    <details class="help"><summary>Calibración y rendimiento</summary>
+      <p>Con una referencia visible en el mismo plano que la mano, indicá su longitud y marcá ambos extremos sobre la imagen. La escala en milímetros vale para ese plano y distancia de cámara.</p>
+      <label>Longitud conocida (mm) <input id="reference-mm" type="number" min=".1" max="10000" step=".1" value="85.6" required></label>
+      <button id="set-scale" type="button" aria-pressed="false">Marcar referencia</button> <button id="clear-scale" type="button">Borrar escala</button>
+      <p><output id="scale-status"></output> <output id="measurement"></output></p><output id="timing">Las mediciones de tiempo empiezan al abrir la cámara o un video.</output>
+      <p>Guardá un perfil de proporciones para probarlo en otra toma de la misma persona. Las longitudes se expresan respecto del ancho de hombros.</p>
+      <button id="save-profile">Guardar perfil</button> <label>Aplicar perfil <input id="load-profile" type="file" accept=".json"></label>
+      <button id="clear-profile">Usar medidas de la toma</button> <output id="profile-status" role="status"></output>
+    </details>
+    <details class="help"><summary>Material local de repos_train</summary>
+      <p>Elegí el <code>manifest.jsonl</code> de un lote de videos y después su archivo local. El visor coteja el SHA-256 y guarda el ID, la partición y el texto de referencia junto al cuadro. <a href="https://github.com/GatDeguin/repos_train">Abrir el catálogo</a></p>
+      <label>Manifiesto <input type="file" id="hub-manifest" accept=".jsonl,.ndjson"></label>
+      <label>Video del manifiesto <input type="file" id="hub-video" accept="video/*" disabled></label>
+      <output id="hub-status" role="status"></output>
+    </details>
     <details class="help"><summary>Subtítulos y herramientas de escritorio</summary>
       <p>Cargá un archivo SRT o VTT para leer los subtítulos en el tiempo del video. Las capturas se procesan en tu dispositivo.</p>
       <label for="subs">Archivo de subtítulos</label> <input id="subs" type="file" accept=".srt,.vtt,text/vtt"><output id="subStatus" role="status"></output>
       <p>Para procesar un lote, conservar secuencias completas y exportar los tensores de entrenamiento, usá el <a href="https://github.com/GatDeguin/Extrae_Visualiza#ejecutar-en-windows">extractor de escritorio</a>.</p>
+      <p>Para registrar un estímulo, iniciá la grabación, reproducí la seña y detenela al terminar. Se guarda sólo el lienzo 3D.</p>
+      <button id="record-avatar">Grabar avatar</button> <output id="record-status" role="status"></output>
+      <p><a href="./pages/evaluacion.html">Evaluar la lectura de señas con tres videos en orden aleatorio</a></p>
     </details>
     <noscript>Activá JavaScript para usar el explorador.</noscript>
   </main>
