@@ -46,13 +46,14 @@ export function demoFrame(canonical, time, poseLibrary, exercise='sequence') {
   for (let side=0; side<2; side++) {
     const sign = side===0 ? 1 : -1;
     const swing = (1-Math.cos(phase+side*.44))*.5;
-    const wrist = [.5+sign*(.164+.035*swing), .574-.084*swing, -.19];
+    const wristStudy=exercise==='wrist';
+    const wrist = wristStudy ? [.5+sign*.172,.532,-.11] : [.5+sign*(.164+.035*swing), .574-.084*swing, -.19];
     native[11+side] = [.5+sign*.164,.448,0];
-    native[13+side] = [.5+sign*.203,.699-.035*swing,-.07];
+    native[13+side] = wristStudy ? [.5+sign*.183,.731,-.074] : [.5+sign*.203,.699-.035*swing,-.07];
     native[15+side] = wrist;
     native[23+side] = [.5+sign*.113,.926,.018];
     const hand = [wrist];
-    const rotation = sign*(.22-.54*swing);
+    const rotation = sign*(wristStudy ? .19*Math.cos(phase) : .22-.54*swing);
     const place = (x,y,z) => [wrist[0]+sign*(x*Math.cos(rotation)-y*Math.sin(rotation))/aspect,
       wrist[1]+x*Math.sin(rotation)+y*Math.cos(rotation), wrist[2]+z/aspect];
     for (const [x,y,z] of [[-.021,-.021,-.004],[-.043,-.039,-.009],[-.057,-.052,-.014],[-.068,-.064,-.020]]) {
@@ -71,17 +72,21 @@ export function demoFrame(canonical, time, poseLibrary, exercise='sequence') {
     }
     const start = side === 0 ? 511 : 532;
     if(poseLibrary){
-      const turn=sign*(.18+.50*Math.sin(phase));
+      const turn=sign*(wristStudy ? .26+.78*Math.sin(phase) : .18+.50*Math.sin(phase));
+      const flex=wristStudy ? .18+.62*Math.sin(phase) : 0;
+      const ct=Math.cos(turn),st=Math.sin(turn),cf=Math.cos(flex),sf=Math.sin(flex);
+      const cr=Math.cos(rotation),sr=Math.sin(rotation);
+      // Positions and nail normals undergo the same rigid wrist rotation.
+      const orient=v=>{
+        const x=v.x*ct+v.z*st,rolledZ=v.z*ct-v.x*st;
+        const y=v.y*cf-rolledZ*sf,z=v.y*sf+rolledZ*cf;
+        return [x*cr+y*sr,-x*sr+y*cr,z];
+      };
       const posed=poseLibrary(side,time/demoDuration,exercise);
-      dorsals[side]=posed.dorsals.map(v=>{
-        const x=v.x*Math.cos(turn)+v.z*Math.sin(turn);
-        return [x*Math.cos(rotation)+v.y*Math.sin(rotation),-x*Math.sin(rotation)+v.y*Math.cos(rotation),
-          v.z*Math.cos(turn)-v.x*Math.sin(turn)];
-      });
+      dorsals[side]=posed.dorsals.map(orient);
       for(let i=0;i<21;i++){
-        const v=posed[i], x=.82*(v.x*Math.cos(turn)+v.z*Math.sin(turn)), z=.82*(v.z*Math.cos(turn)-v.x*Math.sin(turn));
-        hand[i]=[wrist[0]+(x*Math.cos(rotation)+.82*v.y*Math.sin(rotation))/aspect,
-          wrist[1]+x*Math.sin(rotation)-.82*v.y*Math.cos(rotation),wrist[2]-z/aspect];
+        const [x,y,z]=orient(posed[i]);
+        hand[i]=[wrist[0]+.82*x/aspect,wrist[1]-.82*y,wrist[2]-.82*z/aspect];
       }
     }
     hand.forEach((p,i) => native[start+i] = p);

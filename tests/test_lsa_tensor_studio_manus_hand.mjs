@@ -70,6 +70,20 @@ test('partial support removes distal skin and the fingers layer restores the ori
   assert(Math.min(...low.map(p=>p.y))<0);rig.dispose();
 });
 
+test('thumb IP width changes the phalanges independently of the thenar base on both hands',async()=>{
+  for(const side of [0,1]){
+    const rig=await read(side),p=rig.joints.map(position);
+    const measure={width:p[5].distanceTo(p[17]),digitWidth:[.7,1,1,1,1],digitDepth:[.75,1,1,1,1]};
+    rig.update(p,measure,null);
+    const base=rig.joints[1].matrixWorld.clone(),shaft=rig.joints[2].matrixWorld.clone();
+    measure.digitWidth[0]=1.35;measure.digitDepth[0]=1.25;
+    rig.update(p,measure,null);
+    assert(base.equals(rig.joints[1].matrixWorld));assert(!shaft.equals(rig.joints[2].matrixWorld));
+    for(let i=0;i<5;i++)close(position(rig.joints[i]),p[i]);
+    rig.dispose();
+  }
+});
+
 test('the authored OK sign in the live demo keeps fingertip depth and each phalanx nail axis',async()=>{
   const readJSON=async name=>JSON.parse(await fs.readFile(new URL('../pages/'+name,import.meta.url),'utf8'));
   const [poses,face]=await Promise.all([readJSON('manus-poses.json'),readJSON('canonical-face.json')]);
@@ -87,5 +101,20 @@ test('the authored OK sign in the live demo keeps fingertip depth and each phala
       assert(axial.dot(new Vector3(...frame.hand_dorsals[side][i]))>.999);
     }
     rig.dispose();
+  }
+});
+
+test('wrist exercise varies palm orientation while both elbows and wrist landmarks stay in place',async()=>{
+  const json=async file=>JSON.parse(await fs.readFile(new URL('../pages/'+file,import.meta.url),'utf8'));
+  const library=createPoseLibrary(await json('manus-poses.json')),face=await json('canonical-face.json');
+  const frames=[0,1.5,3,4.5].map(time=>demoFrame(face,time,library,'wrist'));
+  for(const side of [0,1]){
+    const start=511+21*side;
+    for(const f of frames){
+      assert.deepEqual(f.native_xyz[13+side],frames[0].native_xyz[13+side]);
+      assert.deepEqual(f.native_xyz[start],frames[0].native_xyz[start]);
+      assert(Math.abs(new Vector3(...f.hand_dorsals[side][3]).length()-1)<1e-6);
+    }
+    assert(new Vector3(...frames[1].world.hands[side][9]).angleTo(new Vector3(...frames[3].world.hands[side][9]))>.65);
   }
 });

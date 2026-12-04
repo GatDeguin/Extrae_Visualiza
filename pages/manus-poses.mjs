@@ -1,7 +1,7 @@
 import {Quaternion,Vector3} from '../visualization_tools/lsa_tensor_studio/web/vendor/three/three.module.min.js';
 
 const sequences={sequence:['five','pinch','grip','point','peace','five'],pinch:['five','pinch','ok','pinch','five'],
-  curl:['straight','cup','grip','cup','straight'],point:['straight','point','peace','point','straight']};
+  wrist:['five','cup','ok','cup','five'],curl:['straight','cup','grip','cup','straight'],point:['straight','point','peace','point','straight']};
 export function createPoseLibrary(source) {
   const sides=['left','right'].map(s=>{
     const {nodes,slots,poses}=source[s];

@@ -4,7 +4,7 @@ import {applyHandMotion} from './hand-kinematics.js';
 import {createPoseDerivatives} from './pose-derivatives.js';
 import {digitTissue, palmPoseFeatures} from './hand-tissue.js';
 import {armSection, bodyFrame, bodyProportions, carpalDirection, cervicalCurve, elbowKinematics, footSkin, handClosure,
-  legRelief, plantedFoot, shoeCollar, shoulderGirdle, spineSection, trouserYoke} from './body-anatomy.js';
+  legRelief, plantedFoot, shoeCollar, shoulderGirdle, spineSection, trouserYoke, wristSection} from './body-anatomy.js';
 import {dentalArc, eyeSample, facialTissue, globeDepth, headEnvelope} from './face-anatomy.js';
 import {createManusLOD} from './manus-lod.js';
 
@@ -1052,14 +1052,11 @@ export function fitBlenderArm(details, joints, span, shoulderInset, handAxes, pa
   const wrist = details.arm && span > 0 && frames.get(2);
   if (wrist && handAxes?.along) {
     const along=carpalDirection(wrist.tangent,handAxes);
+    const length=joints[1].distanceTo(joints[2]);
+    const reach=Math.min(.34*length,.82*handAxes.width);
+    const start=2-reach/Math.max(length,1e-8);
     for (const [level,pose] of frames) {
-      if(!pose || level<=1.79) continue;
-      const weight=THREE.MathUtils.smoothstep(level,1.79,2);
-      const tangent=pose.tangent.clone().lerp(along,weight).normalize();
-      const rotation=new THREE.Quaternion().setFromUnitVectors(pose.tangent,tangent);
-      const correction=along.clone().sub(wrist.tangent).multiplyScalar(-span*.030*Math.sin(Math.PI*weight));
-      frames.set(level,{center:pose.center.clone().add(correction),tangent,
-        across:pose.across.clone().applyQuaternion(rotation),axis:pose.axis.clone().applyQuaternion(rotation)});
+      if(pose && level>start) frames.set(level,wristSection(pose,level,wrist.tangent,along,reach,start));
     }
   }
   const carpus=wrist && frames.get(2);
@@ -1067,9 +1064,22 @@ export function fitBlenderArm(details, joints, span, shoulderInset, handAxes, pa
   const fit = wrist && neutralRadii && handAxes && palmRadii;
   const radii = neutralRadii?.map((r, i) => fit
     ? THREE.MathUtils.clamp(palmRadii[i]*handAxes.width, .65*r*span, 1.8*r*span) : r*span);
+  if(fit && handAxes.along && handAxes.normal) {
+    // Linear blending across a bent joint shortens its cross-section in the
+    // plane of flexion. Share a bounded volume compensation across both skins.
+    const compression=wrist.tangent.clone().addScaledVector(handAxes.along,-wrist.tangent.dot(handAxes.along));
+    if(compression.lengthSq()>1e-6) {
+      compression.normalize();
+      const gain=Math.min(.15,1/Math.sqrt(Math.max(.25,(1+wrist.tangent.dot(handAxes.along))*.5))-1);
+      radii[0]*=1+gain*compression.dot(handAxes.across)**2;
+      radii[1]*=1+gain*compression.dot(handAxes.normal)**2;
+    }
+  }
   let twist = 0;
   if (fit) {
-    const radial = handAxes.across.clone().addScaledVector(carpus.tangent, -handAxes.across.dot(carpus.tangent));
+    const radial=handAxes.across.clone();
+    if(handAxes.along)radial.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(handAxes.along,carpus.tangent));
+    radial.addScaledVector(carpus.tangent,-radial.dot(carpus.tangent));
     if (radial.lengthSq() > .035) {
       radial.normalize();
       const oriented=handAxes.along && handAxes.normal && (controls.side===0 || controls.side===1);
@@ -1943,7 +1953,7 @@ export function createModel3D(container) {
         if (axes && hand.motion?.width) axes.width=hand.motion.width;
         if (source && axes && hand.authoredPalm) {
           const reach=source.joints[1].distanceTo(source.joints[2]);
-          const start=2-Math.min(.40,.70*axes.width/Math.max(reach,1e-8));
+          const start=2-Math.min(.98,2.1*axes.width/Math.max(reach,1e-8));
           const profile=bodyProportions(frame?.anthropometry?.body,source.span);
           hand.wristFrame=fitBlenderArm(arm,source.joints,source.span,null,axes,hand.authoredPalm.wristRadii,start,
             {side,armGirth:profile.armGirth[side],forearmGirth:profile.forearmGirth[side],grip:handClosure(positions,HAND_OFFSETS[side]),

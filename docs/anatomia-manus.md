@@ -26,11 +26,17 @@ El explorador abre con las dos mallas de `manus-three.zip`. Cada mano tiene 26 h
 | 49 | La resolución de la mano depende de su tamaño en pantalla, la actividad digital y la proximidad entre dedos. Uñas y unión a la muñeca conservan detalle. La interfaz mide intervalos de reproducción y tiempo de detección y envío al visor. La latencia de captura se informa si el navegador entrega esa marca temporal. Las mediciones disponibles proceden de Chrome en computadora. |
 | 50 | La prueba de lectura sortea las tres versiones, recoge respuestas abiertas, dificultades y tiempos y permite revisar con SRT/VTT después de responder. Se ensayó el flujo de software. El reconocimiento y la comprensión requieren sesiones con personas sordas usuarias de LSA. |
 
-### Qué muestran las mediciones
+### Revisión de la base del pulgar y la muñeca
+
+En **Muñeca y base del pulgar** el codo y el centro de la muñeca permanecen fijos mientras gira la palma y el pulgar pasa de extensión a oposición. La base del primer metacarpiano usa ahora las dimensiones de la palma. Las dos falanges del pulgar conservan su calibración digital. La eminencia tenar se ensancha hacia la palma y la muñeca reparte la flexión y el giro a lo largo del antebrazo. La luz rasante permite examinar el pliegue de flexión. [Probar el movimiento](https://gatdeguin.github.io/Extrae_Visualiza/?ejercicio=wrist&vista=left&angulo=perfil&t=3)
+
+En el cuadro 103, con cámara y luz fijas, la muesca bajo el pulgar bajó de 6,10 a 0,81 px. En el contorno de la muñeca, el mayor cambio de dirección entre dos tramos de seis píxeles bajó de 30,34° a 24,23°. Son medidas de esta silueta proyectada. En cinco cuadros y ambas manos, la mediana del error de ancho siguió en 3,56 px. El máximo aumentó de 71,09 a 74,09 px en el anular derecho superpuesto a otros dedos. [Comparación visual](verificacion/pulgar-muneca.webp) · [Recibo y método](verificacion/pulgar-muneca.json)
+
+### Mediciones de la integración inicial de MANUS
 
 - En un clip LSAT de 111 cuadros se conservaron las 4.645 posiciones de mano disponibles del paquete. Al recalcular la pose desde los puntos con el método en vivo, la diferencia mediana con el cálculo de escritorio fue 5,24 px en puntas izquierdas y 3,84 px en derechas, sobre imagen de 1920 × 1080.
 - En cinco cuadros de ese mismo clip se comparó la silueta MANUS con franjas de ancho medidas en el video. En 34 secciones comparables, la mediana del error bajó de 4,91 a 3,56 px al activar la calibración. El percentil 95 bajó de 37,93 a 22,93 px. Los dedos superpuestos siguen siendo la mayor fuente de error. El máximo observado fue 71,09 px.
-- La muesca bajo el pulgar en el cuadro 103 sigue siendo un punto débil. Con la métrica histórica se midieron 6,00 px en MANUS, 4,72 px en la escultura actual y 2,66 px en la revisión anterior. La métrica depende del encuadre y del umbral de color.
+- Antes de la revisión de la muñeca, la muesca bajo el pulgar en el cuadro 103 midió 6,00 px en MANUS, 4,72 px en la escultura paramétrica y 2,66 px en la revisión anterior. La métrica depende del encuadre y del umbral de color.
 - Se extrajeron y cotejaron 30 videos LSA64, tres clases de diez personas, con 1.350 cuadros en total. Una clase se usó para estimar el perfil y las otras dos para medir sobre 950 cuadros. Se informa por persona, lado y partición. Un lado con cero observaciones queda sin puntuación. Los videos con guantes sirven para estudiar movimiento y proporciones proyectadas.
 - Falta verificación física de latencia en celulares, profundidad y contacto multivista, escala absoluta con patrón filmado y legibilidad con señantes. El detalle de las manos y las pruebas de silueta no acreditan por sí solos el fotorrealismo del avatar completo ni la comprensión de una seña.
 

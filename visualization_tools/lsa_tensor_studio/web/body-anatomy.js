@@ -1,4 +1,4 @@
-import {MathUtils, Vector3} from './vendor/three/three.module.min.js';
+import {MathUtils, Quaternion, Vector3} from './vendor/three/three.module.min.js';
 
 const {clamp, lerp, smoothstep} = MathUtils;
 const bell = (value, center, spread) => Math.exp(-(((value-center)/spread)**2));
@@ -88,7 +88,11 @@ export function cervicalCurve(root, skull, chest, head, span, restRatio) {
 
 export function carpalDirection(forearm, palm) {
   if (!palm?.along) return forearm.clone();
-  const radial = palm.across.clone().addScaledVector(forearm,-palm.across.dot(forearm)).normalize();
+  // Undo the bend before measuring deviation. Projecting the radial axis
+  // directly onto the forearm collapses it in a sharply deviated wrist.
+  const unbend=new Quaternion().setFromUnitVectors(palm.along,forearm);
+  const radial=palm.across.clone().applyQuaternion(unbend);
+  radial.addScaledVector(forearm,-radial.dot(forearm)).normalize();
   if (radial.lengthSq()<.5) return forearm.clone();
   const dorsal=forearm.clone().cross(radial).normalize(), ahead = Math.max(.04,palm.along.dot(forearm));
   const flex=Math.atan2(palm.along.dot(dorsal),ahead), deviation=Math.atan2(palm.along.dot(radial),ahead);
@@ -96,6 +100,17 @@ export function carpalDirection(forearm, palm) {
   // takes the remaining mediocarpal rotation towards the observed metacarpals.
   return forearm.clone().addScaledVector(dorsal,Math.tan(.64*Math.tanh(.58*flex/.64)))
     .addScaledVector(radial,Math.tan(.32*Math.tanh(.38*deviation/.32))).normalize();
+}
+
+// Hermite end tangents in forearm-length units. Both the section orientation
+// and its actual centreline approach the same tangent at the palm seam.
+export function wristSection(pose, level, from, to, reach, start) {
+  const u=clamp((level-start)/(2-start),0,1), turn=to.clone().sub(from);
+  const center=pose.center.clone().addScaledVector(turn,reach*u**3*(-4+u*(7-3*u)));
+  const tangent=from.clone().addScaledVector(turn,u*u*(-12+u*(28-15*u))).normalize();
+  const rotation=new Quaternion().setFromUnitVectors(pose.tangent,tangent);
+  return {center,tangent,across:pose.across.clone().applyQuaternion(rotation),
+    axis:pose.axis.clone().applyQuaternion(rotation)};
 }
 
 export function handClosure(points, offset) {
@@ -155,6 +170,9 @@ export function armSection(pose, t, joints, span, twist, controls, sleeve) {
   // The ulna retains its proximal orientation. The radial ridge rotates toward
   // the thumb with the distal radius. Positions are in the twisted section frame.
   const radialX=controls.radialSign ?? sign, ulnarX=-radialX*Math.cos(turn), ulnarZ=radialX*Math.sin(turn);
+  const q=(2-t)/.065, waist=q*Math.exp(1-q), rimFade=1-smoothstep(t,1.945,2);
+  const radialStyloid=.0045*bell(t,1.924,.058)*rimFade-.010*waist;
+  const ulnarStyloid=.0055*bell(t,1.869,.065)*rimFade-.002*waist;
   if (sleeve && controls.quality<.64) return section;
   section.warp=(x,z)=>{
     const radius=Math.hypot(x,z);
@@ -174,6 +192,11 @@ export function armSection(pose, t, joints, span, twist, controls, sleeve) {
         +joint*(.006*epicondyle+.009*triceps*flex+.012*lateralShift)
         +proximal*(.004*radial+.005*grip*Math.max(0,bend)+.003*(1-grip)*triceps)
         +tendons*(.005*ulna+.003*radial+.002*grip*Math.cos(4*Math.atan2(nx,nz)))*cuffFade;
+      // The two styloids are offset along the arm. The radial prominence
+      // extends further towards the thumb, the ulnar head lies proximally.
+      // The soft waist lies just proximal to the wrist crease. Let the radial
+      // contour widen into the thenar heel instead of ending a taper abruptly.
+      bulge+=radialStyloid*radial+ulnarStyloid*ulna;
     }
     return delta.copy(across).multiplyScalar(span*nx*bulge).addScaledVector(axis,span*nz*bulge);
   };

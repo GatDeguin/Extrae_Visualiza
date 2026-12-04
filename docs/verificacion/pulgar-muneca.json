@@ -1,0 +1,136 @@
+{
+  "schema": "lsa-thumb-wrist-review/1",
+  "previous_commit": "79ea52408a7f36433435e68dc0afc875ec7ea985",
+  "source": {
+    "clip": "_21032021_66",
+    "manifest_sha256": "ff9dce5993af3598b19804aa5ca220009de2644628f6a3ce70d97c0ff436ae58",
+    "video_sha256": "f14b15c69122b28be1ed29f954724afb30f00e02c94d404ba004b6db885a1c0a",
+    "points_sha256": "0c13310fe1a225cdfedebf19561d240e5a0e43c86956b2e9c0fe067f02a50c77"
+  },
+  "reproduction": {
+    "renderer": "Chrome headless, SwiftShader, devicePixelRatio 1",
+    "viewport": [
+      1200,
+      900
+    ],
+    "frames": [
+      103,
+      18,
+      15,
+      72
+    ],
+    "region_measurements": "Left palm, frame 103, frontal, studio preset. Positive horizontal displacement of the left-most skin pixel from the chord between rows 264 and 344. Maximum screen-space outline turn across two six-pixel slopes centred on rows 330 through 360. Each threshold is R-G,G-B, plus R>70. This is projected outline curvature, not an anatomical angle.",
+    "before": {
+      "sha256_render": "8ffa50a2917f989f901a9d87b4bbb239791433966914ad57716c54a0bf1b85c1",
+      "render_size": [
+        813,
+        503
+      ],
+      "thresholds": {
+        "8,2": {
+          "thumb_notch_px": 6.1,
+          "wrist_outline_max_turn_deg": 30.34
+        },
+        "12,5": {
+          "thumb_notch_px": 6.1,
+          "wrist_outline_max_turn_deg": 30.34
+        },
+        "18,8": {
+          "thumb_notch_px": 6.4,
+          "wrist_outline_max_turn_deg": 30.34
+        }
+      }
+    },
+    "after": {
+      "sha256_render": "c9b11314e03b8c2166cefa0f9ca391aac2b2baf05b8fa6180d35e58fbda75c21",
+      "render_size": [
+        813,
+        503
+      ],
+      "thresholds": {
+        "8,2": {
+          "thumb_notch_px": 0.81,
+          "wrist_outline_max_turn_deg": 24.23
+        },
+        "12,5": {
+          "thumb_notch_px": 0.81,
+          "wrist_outline_max_turn_deg": 24.23
+        },
+        "18,8": {
+          "thumb_notch_px": 1.5,
+          "wrist_outline_max_turn_deg": 24.23
+        }
+      }
+    }
+  },
+  "five_frame_projection": {
+    "frames": [
+      15,
+      18,
+      31,
+      72,
+      103
+    ],
+    "skinTipErrorPx": {
+      "n": 50,
+      "median": 1.5676493484564247,
+      "p95": 4.568025915618928,
+      "max": 5.2197345220939235,
+      "mean": 2.1208027137699794
+    },
+    "jointErrorImageHeight": {
+      "n": 210,
+      "median": 1.8124332432935232e-16,
+      "p95": 4.0513871638045427e-16,
+      "max": 6.988675367311055e-16,
+      "mean": 1.9983189731266946e-16
+    },
+    "opticalWidthErrorPx": {
+      "n": 34,
+      "median": 3.55850812792778,
+      "p95": 22.932244807481766,
+      "max": 74.09010565280914,
+      "mean": 7.626330048722379
+    },
+    "rejectedSections": [
+      [
+        15,
+        1,
+        2,
+        0
+      ],
+      [
+        31,
+        1,
+        3,
+        1
+      ],
+      [
+        31,
+        1,
+        4,
+        0
+      ],
+      [
+        31,
+        1,
+        4,
+        1
+      ],
+      [
+        103,
+        1,
+        4,
+        0
+      ],
+      [
+        103,
+        1,
+        4,
+        1
+      ]
+    ],
+    "consoleErrors": []
+  },
+  "limitation": "Right ring finger at frame 15 overlaps adjacent surfaces. Maximum width error against the optical strip increased from 71.09 to 74.09 px. Tests have no stereo reference for the skin or contact."
+}

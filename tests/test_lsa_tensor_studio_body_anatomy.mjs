@@ -3,7 +3,7 @@ import test from 'node:test';
 import {readFile} from 'node:fs/promises';
 import {Scene,Vector3} from '../visualization_tools/lsa_tensor_studio/web/vendor/three/three.module.min.js';
 import {armSection,bodyFrame,bodyProportions,carpalDirection,cervicalCurve,elbowKinematics,footSkin,handClosure,
-  legRelief,plantedFoot,shoeCollar,shoulderGirdle,spineSection,trouserYoke} from '../visualization_tools/lsa_tensor_studio/web/body-anatomy.js';
+  legRelief,plantedFoot,shoeCollar,shoulderGirdle,spineSection,trouserYoke,wristSection} from '../visualization_tools/lsa_tensor_studio/web/body-anatomy.js';
 import {dentalArc,eyeSample,facialTissue,globeDepth,headEnvelope} from '../visualization_tools/lsa_tensor_studio/web/face-anatomy.js';
 import {attachBlenderAnatomy,createRig,fitBlenderArm,poseBody,poseFace,projectFrame,sampleFaceOpening} from '../visualization_tools/lsa_tensor_studio/web/model3d.js';
 import {DIGIT_PARTS,mountBlenderDeformer,readBlenderDetails} from '../visualization_tools/lsa_tensor_studio/web/avatar-blender.js';
@@ -56,6 +56,24 @@ test('arm relief separates muscle groups, radius and ulna under forearm turn and
   assert(skin(1.3,0,1).warp(0,.06).length()>skin(1.3,0,0).warp(0,.06).length());
   const hand=[]; hand[5]=v();hand[6]=v(0,1);hand[7]=v(0,2);
   near(handClosure(hand,0),0);hand[7]=v(0,1,1);assert(handClosure(hand,0)>.8);
+});
+
+test('the distal forearm surface follows its centreline up to the cuff on both sides',()=>{
+  const from=v(0,1), start=1.72, reach=2-start, delta=1e-5;
+  for(const side of [-1,1]){
+    const to=v(side*.32, .66, .55).normalize();
+    const sample=t=>wristSection({...pose,center:v(0,t)},t,from,to,reach,start);
+    for(const t of [start+.001,1.8,1.9,1.99,2-delta]){
+      const s=sample(t),derivative=sample(t+delta).center.sub(sample(t-delta).center).normalize();
+      assert(s.tangent.dot(derivative)>.999999);
+      near(s.tangent.dot(s.across),0);near(s.tangent.dot(s.axis),0);
+    }
+    near(sample(2).center.distanceTo(v(0,2)),0);near(sample(2).tangent.distanceTo(to),0);
+    // With the radial axis parallel to the forearm the old projection lost
+    // its reference and the wrist snapped back to neutral.
+    const deviated=carpalDirection(from,{along:v(side,0),across:v(0,-side)});
+    assert(deviated.x*side>.20);
+  }
 });
 
 test('elbow hinge persists in extension and lid closure has a separate clock from gaze',()=>{

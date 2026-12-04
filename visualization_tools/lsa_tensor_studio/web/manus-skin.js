@@ -79,7 +79,7 @@ function tissueMasks(mesh,bytes,side) {
 }
 
 function shadeSkin(material,u) {
-  material.customProgramCacheKey=()=> 'lsa-manus-skin-1';
+  material.customProgramCacheKey=()=> 'lsa-manus-skin-2';
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,u);
     shader.vertexShader=shader.vertexShader
@@ -87,11 +87,12 @@ function shadeSkin(material,u) {
         attribute vec4 lsaManusTissue,lsaManusPalmA,lsaManusPalmB;
         uniform vec4 lsaPress[5], lsaPalmPose, lsaExtension; uniform float lsaPressWidth[5];
         uniform vec3 lsaSplay; uniform float lsaRestWidth, lsaRadialSign;
-        varying float vManusThickness,vManusPressure,vManusNail,vManusDistal;`)
+        varying float vManusThickness,vManusPressure,vManusNail,vManusDistal;
+        varying vec3 vWrist; uniform vec3 lsaWristPose;`)
       .replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
         // The slanted scan cap should receive the same radial cuff normal
         // as the arm it joins. Fade into the measured skin above the wrist.
-        vec3 cuffNormal=vec3(position.x,0.,2.02*position.z);
+        vec3 cuffNormal=vec3(position.x,0.,lsaWristPose.z*position.z);
         float rim=smoothstep(.006,.019,length(cuffNormal))*(1.-smoothstep(.000,.021,position.y));
         if(rim>.0001) objectNormal=normalize(mix(objectNormal,normalize(cuffNormal),rim));`)
       .replace('#include <skinnormal_vertex>',`#include <skinnormal_vertex>
@@ -105,7 +106,8 @@ function shadeSkin(material,u) {
           +.010*pad*press.w*exp(-pow((facing-.45)/.25,2.))*(surface-facing*press.xyz);
         objectNormal=mix(objectNormal,press.xyz*length(objectNormal),.25*load);
         vManusThickness=lsaManusTissue.w;vManusPressure=load;vManusNail=lsaManusTissue.z;
-        vManusDistal=smoothstep(.002,.049,position.y);`)
+        vManusDistal=smoothstep(.001,.038,position.y);
+        vWrist=vec3(lsaRadialSign*position.x,position.y,position.z)/lsaRestWidth;`)
       .replace('#include <begin_vertex>',`#include <begin_vertex>
         float px=lsaRadialSign*position.x/lsaRestWidth;
         int ray=int(clamp(floor(2.-px/.32),0.,3.));
@@ -120,7 +122,8 @@ function shadeSkin(material,u) {
     shader.fragmentShader=shader.fragmentShader
       .replace('#include <common>',`#include <common>
         uniform sampler2D lsaDarkSkin; uniform float lsaSkinMix; uniform vec3 lsaWristAlbedo;
-        varying float vManusThickness,vManusPressure,vManusNail,vManusDistal;`)
+        varying float vManusThickness,vManusPressure,vManusNail,vManusDistal;
+        varying vec3 vWrist; uniform vec3 lsaWristPose;`)
       .replace('#include <map_fragment>',`#include <map_fragment>
         #ifdef USE_MAP
           // The fair texture approaches red-channel clipping. Reduce that
@@ -135,7 +138,22 @@ function shadeSkin(material,u) {
         #endif`)
       .replace('#include <normal_fragment_maps>',`vec3 manusBaseNormal=normal;
         #include <normal_fragment_maps>
-        normal=normalize(mix(manusBaseNormal,normal,vManusDistal));`)
+        normal=normalize(mix(manusBaseNormal,normal,vManusDistal));
+        // Two short, oblique flexion creases, confined to the palmar wrist.
+        // Filter the groove width in screen space at small viewing sizes.
+        float wy=vWrist.y-.10*vWrist.x*vWrist.x;
+        float footprint=fwidth(wy);
+        float volar=smoothstep(.035,.18,-vWrist.z)*(1.-smoothstep(.32,.53,abs(vWrist.x)));
+        float creaseWidth=.018+footprint;
+        float crease1=1.-smoothstep(0.,creaseWidth,abs(wy-.16+.058*vWrist.x));
+        float crease2=1.-smoothstep(0.,creaseWidth,abs(wy-.28-.043*vWrist.x));
+        float folds=volar*(crease1+.50*crease2)*(1.-smoothstep(.018,.065,footprint));
+        float relief=-lsaWristPose.x*(.0008+.0018*lsaWristPose.y)*folds;
+        vec3 dpdx=dFdx(-vViewPosition),dpdy=dFdy(-vViewPosition);
+        vec3 s=cross(dpdy,normal),t=cross(normal,dpdx);
+        float det=dot(dpdx,s);
+        vec3 gradient=s*dFdx(relief)+t*dFdy(relief);
+        normal=normalize(normal-sign(det)*gradient/max(abs(det),1e-12));`)
       .replace('#include <aomap_fragment>',ShaderChunk.aomap_fragment.replace('aoMapIntensity +','(aoMapIntensity*vManusDistal) +'))
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
         float drySkin=mix(.28,1.,roughnessFactor);
@@ -168,7 +186,9 @@ export function createManusSkin(mesh,thicknessBytes,side) {
   const press=Array.from({length:5},()=>new Vector4(0,0,0,0));
   const pressureWidth=new Float32Array(5);
   const palmPose=new Vector4(),extension=new Vector4(),splay=new Vector3();
+  const wristPose=new Float32Array([0,0,2.02]);
   const u={lsaPress:{value:press},lsaPressWidth:{value:pressureWidth},lsaPalmPose:{value:palmPose},lsaExtension:{value:extension},lsaSplay:{value:splay},
+    lsaWristPose:{value:wristPose},
     lsaRestWidth:{value:restWidth},lsaRadialSign:{value:side===0?1:-1},lsaDarkSkin:{value:original.map},
     lsaSkinMix:{value:0},lsaWristAlbedo:{value:wristAlbedo(0,new Color())}};
   shadeSkin(material,u);
@@ -184,9 +204,10 @@ export function createManusSkin(mesh,thicknessBytes,side) {
   });
   const local=new Matrix4(),inverseLinear=new Matrix3(),dir=new Vector3(),across=new Vector3(),along=new Vector3(),back=new Vector3();
   const shafts=Array.from({length:4},()=>new Vector3()),next=new Vector3(),arch=new Vector3();
-  return {setTone,update(points,motion) {
+  return {setTone,update(points,motion,wristFrame) {
     for(const pad of press) pad.set(0,0,0,0);
     palmPose.set(0,0,0,0);extension.set(0,0,0,0);splay.set(0,0,0);
+    wristPose[0]=0;wristPose[1]=0;wristPose[2]=2.02;
     if(!points?.[0] || !points[5] || !points[9] || !points[17])return;
     along.subVectors(points[9],points[0]).normalize();
     across.subVectors(points[5],points[17]);
@@ -194,6 +215,9 @@ export function createManusSkin(mesh,thicknessBytes,side) {
     if(width<1e-7)return;
     across.addScaledVector(along,-across.dot(along)).normalize();
     back.crossVectors(across,along).multiplyScalar(side===0?1:-1);
+    wristPose[0]=width;
+    wristPose[1]=wristFrame?.tangent ? smoothstep(wristFrame.tangent.dot(back),0,.75) : 0;
+    if(wristFrame?.radii?.every(r=>r>0))wristPose[2]=(wristFrame.radii[0]/wristFrame.radii[1])**2;
     if(points[1]&&points[2]){
       dir.subVectors(points[2],points[1]).normalize();
       palmPose.x=clamp(motion?.opposition??0,0,1);

@@ -74,7 +74,7 @@ function calibratedSections(geometry,skeleton,rest,neutral) {
 // The original asset has a capped, slightly slanted wrist. Translate that cap
 // proximally so its outline overlaps the avatar's forearm ring. Transfer its
 // basal skin weights onto the WRIST bone, fading into the authored weights.
-function wristAttachment(geometry,wristIndex) {
+function wristAttachment(geometry,wristIndex,side) {
   const p=geometry.attributes.position, ids=geometry.attributes.skinIndex, w=geometry.attributes.skinWeight;
   const normals=geometry.attributes.normal;
   let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
@@ -110,16 +110,29 @@ function wristAttachment(geometry,wristIndex) {
   });
   for(let i=0;i<p.count;i++) {
     const y=p.getY(i);
-    if(y>=.051)continue;
-    const blend=1-smooth(clamp((y-.019)/.032,0,1));
+    if(y>=.057)continue;
+    const blend=1-smooth(clamp((y-.022)/.035,0,1));
     const x=(p.getX(i)-centerX)/halfX,z=(p.getZ(i)-centerZ)/halfZ;
     const angle=(Math.atan2(z,x)*60/Math.PI+120)%120, bin=Math.floor(angle);
     const radius=envelope[bin]+(angle-bin)*(envelope[(bin+1)%120]-envelope[bin]);
     const normalized=Math.hypot(x,z)/radius;
     // Taper the portion hidden inside the forearm, particularly the cap's
     // corners. Its distal section remains tangent to the visible arm outline.
-    const taper=1-.24*smooth(clamp((cut-y)/.010,0,1));
-    const ratio=Math.min(normalized,1.005)*taper/Math.max(1e-9,Math.hypot(x,z));
+    const taper=1-.24*smooth(clamp((cut-.003-y)/.007,0,1));
+    // Only the buried cap has to fit inside the ellipse. Above the seam the
+    // scan widens towards the thumb saddle; retaining that flare avoids a
+    // cylindrical waist between the styloid and the first metacarpal.
+    const distal=smooth(clamp((y-cut-.004)/.024,0,1));
+    const wall=smooth(clamp((normalized-.70)/.24,0,1));
+    const atRim=normalized+(1-normalized)*wall;
+    // Continue the radial flare of the distal forearm through the crease.
+    // A constant cylinder here makes the surface turn sharply as soon as
+    // the thumb starts moving, even when the underlying centres are smooth.
+    const distance=y-cut;
+    const radial=Math.max(0,(side ? -x : x)/Math.max(1e-8,Math.hypot(x,z)))**4;
+    const flare=.63*distance/halfX*Math.exp(-((distance/(.42*halfX))**2))*radial*wall;
+    const reach=atRim*(1-distal)+normalized*distal+flare;
+    const ratio=reach*taper/Math.max(1e-9,Math.hypot(x,z));
     p.setXYZ(i,p.getX(i)*(1-blend)+x*ratio*halfX*blend,y-cut*blend,
       p.getZ(i)*(1-blend)+z*ratio*halfZ*blend);
     if(normalized>.80 && y>.008) {
@@ -137,6 +150,36 @@ function wristAttachment(geometry,wristIndex) {
   }
   p.needsUpdate=true;ids.needsUpdate=true;w.needsUpdate=true;normals.needsUpdate=true;
   return [halfX,halfZ];
+}
+
+// Shape the radial heel of the palm in bind space, so the skin between the
+// wrist and the thumb can deform across both bones. The thumb-index web,
+// first phalanx and common forearm rim lie outside the correction.
+function shapeThenarBase(geometry,cmc,mcp,width,side) {
+  const {position,normal}=geometry.attributes;
+  const sign=side ? -1 : 1, radial=sign*cmc.x+.16*width;
+  const level=cmc.y-.06*width, depth=cmc.z*.72;
+  const sx=.29*width, sy=.32*width, sz=.32*width;
+  const height=.075*width, fade=.23*width;
+  for(let i=0;i<position.count;i++){
+    const x=sign*position.getX(i),y=position.getY(i),z=position.getZ(i);
+    if(y<=0 || y>=mcp.y || x<=0)continue;
+    const dx=(x-radial)/sx,dy=(y-level)/sy,dz=(z-depth)/sz;
+    const g=height*Math.exp(-dx*dx-dy*dy-dz*dz);
+    const t=clamp(y/fade,0,1),end=clamp((mcp.y-y)/fade,0,1),edge=clamp(x/fade,0,1);
+    const a=smooth(t),b=smooth(end),c=smooth(edge),amount=g*a*b*c;
+    position.setXYZ(i,position.getX(i)+sign*amount,y,z-.38*amount);
+    // Inverse-transpose of this local displacement keeps the shading aligned
+    // with the new geometry, including duplicated vertices along UV seams.
+    const gx=sign*(-2*dx/sx*amount+g*a*b*6*edge*(1-edge)/fade);
+    const gy=-2*dy/sy*amount+g*c*(6*t*(1-t)*b-6*end*(1-end)*a)/fade;
+    const gz=-2*dz/sz*amount;
+    const nx=normal.getX(i),ny=normal.getY(i),nz=normal.getZ(i);
+    const k=(sign*nx-.38*nz)/(1+sign*gx-.38*gz);
+    const xx=nx-k*gx,yy=ny-k*gy,zz=nz-k*gz,length=Math.hypot(xx,yy,zz)||1;
+    normal.setXYZ(i,xx/length,yy/length,zz/length);
+  }
+  position.needsUpdate=true;normal.needsUpdate=true;
 }
 
 function visibilityIndex(geometry,skeleton,chains,rest) {
@@ -199,7 +242,8 @@ export function bindManusHand(object,side,thickness) {
     const f=axes(tangent,neutral.z);
     return {length:rest[r].distanceTo(rest[r+1]),tangent,frame:f,inverse:basis(f).invert()};
   }));
-  const cuffRadii=wristAttachment(mesh.geometry,skeleton.bones.indexOf(wrist));
+  const cuffRadii=wristAttachment(mesh.geometry,skeleton.bones.indexOf(wrist),side);
+  shapeThenarBase(mesh.geometry,rest[1],rest[2],neutral.width,side);
   const visibility=visibilityIndex(mesh.geometry,skeleton,chains,rest);
   const tissue=thickness ? createManusSkin(mesh,thickness,side) : null;
   mesh.frustumCulled=false;
@@ -229,7 +273,8 @@ export function bindManusHand(object,side,thickness) {
     let wristMatrix=palmMap.clone();
     if(wristFrame?.tangent && wristFrame?.across && wristFrame?.radii?.every(n=>n>0)) {
       const tangent=wristFrame.tangent.clone().normalize(), x=wristFrame.across.clone().normalize();
-      if(x.dot(hand.x)<0)x.negate();
+      const transported=hand.x.clone().applyQuaternion(rotationBetween(hand.y,tangent));
+      if(x.dot(transported)<0)x.negate();
       const frame=axes(tangent,x.clone().cross(tangent));
       // At the capped base, the mesh uses its original X/Y/Z wrist axes.
       wristMatrix=basis(frame,wristFrame.radii[0]/cuffRadii[0],longitudinal,wristFrame.radii[1]/cuffRadii[1]);
@@ -276,8 +321,11 @@ export function bindManusHand(object,side,thickness) {
         const f=axes(dir,projectedDorsal || dorsal);
         const calibrate=!authored && motion?.width>0;
         const section=calibres[d][j===2 ? 1 : 0];
-        const scaleX=breadth*clamp(motion?.digitWidth?.[d] || 1,.65,1.45)*(calibrate ? section.widthGain : 1);
-        const scaleZ=breadth*clamp(motion?.digitDepth?.[d] || 1,.65,1.45)*(calibrate ? calibres[d][0].depthGain ?? 1 : 1);
+        // The root of the thumb sits within the palm. Applying the measured
+        // diameter of its IP joint to this whole bone pinches the thenar pad.
+        const thumbBase=d===0 && j===0;
+        const scaleX=thumbBase ? breadth : breadth*clamp(motion?.digitWidth?.[d] || 1,.65,1.45)*(calibrate ? section.widthGain : 1);
+        const scaleZ=thumbBase ? depth : breadth*clamp(motion?.digitDepth?.[d] || 1,.65,1.45)*(calibrate ? calibres[d][0].depthGain ?? 1 : 1);
         const inverse=projectedDorsal ? basis(axes(c.tangent,Z)).invert() : c.inverse;
         const linear=basis(f,scaleX,p[k].distanceTo(p[k+1])/c.length,scaleZ).multiply(inverse);
         set(bone,linear.clone().setPosition(p[k]));
@@ -295,7 +343,7 @@ export function bindManusHand(object,side,thickness) {
     }
     visibility.visible(visible);
     object.updateMatrixWorld(true);skeleton.update();
-    tissue?.update(p,motion);
+    tissue?.update(p,motion,wristFrame);
     return true;
   }
   function dispose() {
