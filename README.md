@@ -2,6 +2,8 @@
 
 Extractor de puntos y visualizador de Lengua de Señas Argentina (LSA). Procesa la webcam, un video o un lote con MediaPipe Holistic. Permite revisar 553 puntos de rostro, cuerpo y manos, reproducir la seña en un avatar Three.js y sincronizar subtítulos SRT o VTT. Exporta los puntos, sus máscaras y tiempos, y los tensores por región y entre regiones para preparar datos de entrenamiento.
 
+El entrenamiento de LSA a español recibe **tensores visuales** como entrada y **tokens del subtítulo en español** como objetivo. El extractor calcula los tensores a partir de los keypoints del video. El tokenizador opera sobre el texto, conservando su orden y con independencia de los tiempos de los cuadros. [Flujo de datos y entrenamiento](docs/flujo-lsa-espanol.md)
+
 ## Probar en GitHub Pages
 
 Abrí el [explorador de señas](https://gatdeguin.github.io/Extrae_Visualiza/) desde la computadora o el celular. Tocá **Reproducir** para ver una apertura y giro de manos sintéticos. Podés rotar el avatar, acercarte a una mano y activar las capas de puntos, malla y relaciones.
