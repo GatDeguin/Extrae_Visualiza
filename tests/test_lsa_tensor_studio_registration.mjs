@@ -113,6 +113,32 @@ test('la flexión observada desplaza el bíceps de cada lado y la extensión y l
   assert.ok(flat.rotations['forearm.R']);
 });
 
+test('MANUS conserva la mirada por ojo, el desplazamiento de mandíbula y la edición por región',()=>{
+  const {frame,add}=fixture();add(33,v(.02,.04,0));
+  frame.face_expression={eyeLookInRight:.8,eyeLookOutLeft:.2,eyeLookDownLeft:.5,
+    jawLeft:.75,jawForward:.4,jawOpen:.3,eyeBlinkLeft:.7,mouthRollLower:.47};
+  const capture=capturePose(frame),rig=createAvatarRig(T);
+  const state={capture,autoBlink:false};
+  rig.apply({});const neutral=rig.bones.jaw.position.clone();
+  rig.apply(state);
+  assert.ok(Math.abs(rig.channels['eye.L'].twist-5.4)<1e-8);
+  assert.ok(Math.abs(rig.channels['eye.R'].twist-21.6)<1e-8);
+  assert.equal(rig.channels['eye.L'].flex,-9.5);
+  assert.equal(rig.channels['eye.R'].flex??0,0);
+  assert.ok(Math.abs(rig.bones.jaw.position.x-neutral.x-.0045)<1e-8);
+  assert.ok(Math.abs(rig.bones.jaw.position.z-neutral.z-.0024)<1e-8);
+  assert.equal(rig.faceValues.blink,.35);assert.equal(rig.faceValues['blink.asymmetry'],.35);
+  rig.apply({...state,face:{lookX:-.5}});
+  assert.equal(rig.channels['eye.R'].twist,-13.5);
+  assert.equal(rig.channels['eye.L'].twist,-13.5);
+  assert.equal(rig.faceMotion.eyeBlinkLeft,.7);
+  assert.equal(rig.faceMotion.mouthRollLower,.47);
+  rig.apply({...state,face:{followExpression:false}});
+  assert.deepEqual(rig.faceMotion,{});
+  assert.equal(rig.faceValues.blink,0);assert.equal(rig.channels.jaw.flex,0);
+  assert.deepEqual(rig.bones.jaw.position.toArray(),neutral.toArray());
+});
+
 test('la expresión por lado conserva centro, edición manual, falta de observación y pesos de animación',()=>{
   const rig=createAvatarRig(T),g=new T.BufferGeometry(),scene=new T.Group();
   g.setAttribute('position',new T.Float32BufferAttribute([-.03,0,0,0,0,0,.03,0,0],3));

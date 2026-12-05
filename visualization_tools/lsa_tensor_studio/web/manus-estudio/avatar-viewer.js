@@ -4,7 +4,7 @@ import {OrbitControls} from './vendor/controls/OrbitControls.js';
 import {createCanvasRenderer} from './avatar-raster.js';
 import {createAvatarRig,JOINTS,MOVEMENTS,FACE_CONTROLS} from './avatar-rig.js';
 import {attachSkinThickness} from './avatar-skin.js';
-import {bindNativeSurface} from './native-surface.js';
+import {bindCharacterSurface,bindNativeSurface} from './native-surface.js';
 import {BINDING} from './avatar-binding.js';
 
 import {MODELS} from './personajes/contract.mjs';
@@ -114,7 +114,8 @@ export async function createAvatarViewer(host,feedback,initialAppearance={}){
     if(kind==='skin')extra=readBinary('avatar'+suffix+'-thickness.bin').catch(()=>null);
     if(kind==='wardrobe')extra=readBinary('wardrobe-'+variant+'-mask.bin');
     const shape=kind==='skin'?readBinary('avatar'+suffix+'.surface.bin'):null;
-    entry.promise=Promise.all([loader.loadAsync('./assets/'+files[kind]),extra,shape]).then(([gltf,data,detailData])=>{
+    const face=kind==='skin'?readBinary('avatar'+suffix+'.face.bin').catch(error=>{console.warn(error);return null;}):null;
+    entry.promise=Promise.all([loader.loadAsync('./assets/'+files[kind]),extra,shape,face]).then(([gltf,data,detailData,faceData])=>{
       const root=gltf.scene,meshes=[];
       root.traverse(m=>{
         if(!m.isMesh)return;
@@ -127,7 +128,10 @@ export async function createAvatarViewer(host,feedback,initialAppearance={}){
       });
       root.name={skin:'Superficie',anatomy:'Anatomia',wardrobe:'Vestuario'}[kind];
       root.userData.variant=variant;
-      if(detailData){
+      if(detailData&&faceData){
+        root.applySurfaceDetail=bindCharacterSurface(meshes,detailData,faceData);
+        root.hasFaceSurface=true;
+      }else if(detailData){
         const mesh=meshes.find(m=>m.name==='Piel');
         root.applySurfaceDetail=bindNativeSurface(mesh,detailData);
       }

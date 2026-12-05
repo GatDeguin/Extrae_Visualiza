@@ -1,4 +1,4 @@
-import {createAvatarRig} from './avatar-rig.js';
+import {createAvatarRig,hasRegionalBrow} from './avatar-rig.js';
 
 const durationSeconds={breathe:4.65,walk:1.19,wave:1.18,squat:3.5};
 const animationNames={breathe:'Respiración',walk:'Marcha en el lugar',wave:'Saludo',squat:'Sentadilla'};
@@ -35,7 +35,7 @@ export function bakeAvatarClip(THREE,rig,modelRoot,state={},options={}){
   for(const id of rig.names){
     const real=rig.bones[id],sample=source.bones[id];
     track(real,'quaternion',(buffer,offset)=>sample.quaternion.toArray(buffer,offset),4,'quaternion');
-    if(id==='pelvis') track(real,'position',(buffer,offset)=>sample.position.toArray(buffer,offset),3,'vector');
+    if(id==='pelvis'||id==='jaw') track(real,'position',(buffer,offset)=>sample.position.toArray(buffer,offset),3,'vector');
     if(id==='chest') track(real,'scale',(buffer,offset)=>sample.scale.toArray(buffer,offset),3,'vector');
   }
   modelRoot.traverse(mesh=>{
@@ -45,7 +45,8 @@ export function bakeAvatarClip(THREE,rig,modelRoot,state={},options={}){
     const base=mesh.morphTargetInfluences.slice();
     track(mesh,'morphTargetInfluences',(buffer,offset)=>{
       buffer.set(base,offset);
-      for(const [channel,index] of channels) buffer[offset+index]=source.faceValues[channel]??source.muscleValues[channel]??0;
+      const sculpted=state.faceSurface!==false&&rig.hasFaceSurface(mesh)&&hasRegionalBrow(source.faceMotion);
+      for(const [channel,index] of channels) buffer[offset+index]=sculpted&&channel.startsWith('brow')?0:source.faceValues[channel]??source.muscleValues[channel]??0;
     },base.length,'Number');
   });
   for(let i=0;i<times.length;i++){

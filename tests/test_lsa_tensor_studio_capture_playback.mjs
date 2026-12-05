@@ -18,6 +18,42 @@ const deg=(a,b)=>a.angleTo(b)*180/Math.PI;
 const rotation=c=>new Quaternion().fromArray(c.rotations['hand.L']);
 const blank={support:[0,0,0,0]};
 
+test('una ceja ocluida vence desde su propia observación incluso durante un hueco facial o corporal',()=>{
+  for(const support of [[33,0,0,0],[0,0,0,0]]){
+    const play=createCapturePlayback();
+    const first=frame(0),partial=frame(1,{t:80000});
+    first.faceMotion={browOuterUpLeft:.8,eyeBlinkRight:1};
+    partial.faceMotion={jawOpen:.5};
+    play.update(first,true,'a');
+    assert.equal(play.update(partial,true,'a').capture.faceMotion.eyeBlinkRight,1);
+    const occluded=t=>frame(t,{t,support});
+    assert.equal(play.update(occluded(110000),true,'a').capture.faceMotion.browOuterUpLeft,.8);
+    const expired=play.update(occluded(140000),true,'a').capture;
+    assert.deepEqual(expired.faceMotion,{jawOpen:.5});
+    assert.equal(expired.face.jaw,.5);
+    assert.deepEqual(partial.faceMotion,{jawOpen:.5});
+  }
+});
+
+test('la nueva medida común del entrecejo reemplaza las estimaciones laterales previas',()=>{
+  const p=createCapturePlayback(),a=frame(0),b=frame(1);
+  a.faceMotion={browInnerUpLeft:.9,browInnerUpRight:0};
+  b.faceMotion={browInnerUp:0};b.blendshapes={browInnerUp:0};
+  p.update(a,false,'a');
+  assert.deepEqual(p.update(b,true,'a').capture.faceMotion,{browInnerUp:0});
+});
+
+test('un cero observado, una pausa y un segmento nuevo descartan expresiones retenidas',()=>{
+  for(const options of [{playing:true,segment:1},{playing:false,segment:1},{playing:true,segment:2}]){
+    const p=createCapturePlayback(),a=frame(0),b=frame(1,{segment:options.segment});
+    a.faceMotion={eyeBlinkLeft:1,mouthPucker:.8}; b.faceMotion={eyeBlinkLeft:0};
+    p.update(a,false,'a');const view=p.update(b,options.playing,'a').capture;
+    assert.equal(view.faceMotion.eyeBlinkLeft,0);
+    assert.equal(view.faceMotion.mouthPucker,options.playing&&options.segment===1?.8:undefined);
+    assert.deepEqual(b.faceMotion,{eyeBlinkLeft:0});
+  }
+});
+
 test('la pérdida total conserva una imagen identificada hasta 120 ms desde la última muestra observada',()=>{
   const p=createCapturePlayback(),start=frame(0);
   p.update(start,false,'a');

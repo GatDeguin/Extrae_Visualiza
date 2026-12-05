@@ -1,0 +1,1283 @@
+{
+  "unidades": "Fracción de la distancia entre centros oculares. Coordenadas en el marco de la cabeza.",
+  "criterio_direccion": "Transiciones contiguas en el mismo segmento cuyo cambio observado alcanza 0,005 distancias interoculares. El signo estimado debe coincidir, tolerancia numérica de 0,00001.",
+  "criterio_error": "RMSE del movimiento después de quitar la mediana del clip por rasgo y personaje, sin ajuste de amplitud, tiempo, escala ni calibración por persona.",
+  "procedencia": {
+    "antes": "b0a493113250ead98e2759cc153903338621f1674ad5d53633e2dcdabce1c971",
+    "despues": "a6e6bdea621a1a7288ddb194ca6533bc608c73a0624232c20ea048c47b3ed816"
+  },
+  "clips": [
+    {
+      "corpus": "lsa64",
+      "id": "001_007_003",
+      "cuadros": 50,
+      "conRelojValidado": 0,
+      "modos": {
+        "original": {
+          "boca": {
+            "rangoObservado": 0.04865,
+            "female": {
+              "antes": {
+                "r": 0.6861,
+                "rDiferencias": 0.7427,
+                "rangoP95P05": 0.01359,
+                "rmseCentrado": 0.01184,
+                "direccionCorrecta": 18,
+                "cambiosEvaluables": 23
+              },
+              "despues": {
+                "r": 0.7135,
+                "rDiferencias": 0.7612,
+                "rangoP95P05": 0.01343,
+                "rmseCentrado": 0.01166,
+                "direccionCorrecta": 19,
+                "cambiosEvaluables": 23
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.6882,
+                "rDiferencias": 0.744,
+                "rangoP95P05": 0.01219,
+                "rmseCentrado": 0.01197,
+                "direccionCorrecta": 18,
+                "cambiosEvaluables": 23
+              },
+              "despues": {
+                "r": 0.72,
+                "rDiferencias": 0.7643,
+                "rangoP95P05": 0.012,
+                "rmseCentrado": 0.01181,
+                "direccionCorrecta": 19,
+                "cambiosEvaluables": 23
+              }
+            }
+          },
+          "ancho": {
+            "rangoObservado": 0.05571,
+            "female": {
+              "antes": {
+                "r": 0.8596,
+                "rDiferencias": 0.5424,
+                "rangoP95P05": 0.00445,
+                "rmseCentrado": 0.02171,
+                "direccionCorrecta": 19,
+                "cambiosEvaluables": 23
+              },
+              "despues": {
+                "r": 0.567,
+                "rDiferencias": 0.737,
+                "rangoP95P05": 0.00524,
+                "rmseCentrado": 0.02214,
+                "direccionCorrecta": 20,
+                "cambiosEvaluables": 23
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.8596,
+                "rDiferencias": 0.5424,
+                "rangoP95P05": 0.00445,
+                "rmseCentrado": 0.02171,
+                "direccionCorrecta": 19,
+                "cambiosEvaluables": 23
+              },
+              "despues": {
+                "r": 0.543,
+                "rDiferencias": 0.738,
+                "rangoP95P05": 0.00526,
+                "rmseCentrado": 0.02217,
+                "direccionCorrecta": 20,
+                "cambiosEvaluables": 23
+              }
+            }
+          },
+          "parpadoL": {
+            "rangoObservado": 0.02058,
+            "female": {
+              "antes": {
+                "r": 0.9602,
+                "rDiferencias": 0.9232,
+                "rangoP95P05": 0.01632,
+                "rmseCentrado": 0.00207,
+                "direccionCorrecta": 11,
+                "cambiosEvaluables": 11
+              },
+              "despues": {
+                "r": 0.9598,
+                "rDiferencias": 0.9487,
+                "rangoP95P05": 0.00919,
+                "rmseCentrado": 0.00407,
+                "direccionCorrecta": 11,
+                "cambiosEvaluables": 11
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.9602,
+                "rDiferencias": 0.9232,
+                "rangoP95P05": 0.01632,
+                "rmseCentrado": 0.00207,
+                "direccionCorrecta": 11,
+                "cambiosEvaluables": 11
+              },
+              "despues": {
+                "r": 0.966,
+                "rDiferencias": 0.9488,
+                "rangoP95P05": 0.00996,
+                "rmseCentrado": 0.00369,
+                "direccionCorrecta": 11,
+                "cambiosEvaluables": 11
+              }
+            }
+          },
+          "parpadoR": {
+            "rangoObservado": 0.02055,
+            "female": {
+              "antes": {
+                "r": 0.9706,
+                "rDiferencias": 0.9759,
+                "rangoP95P05": 0.01468,
+                "rmseCentrado": 0.00207,
+                "direccionCorrecta": 15,
+                "cambiosEvaluables": 15
+              },
+              "despues": {
+                "r": 0.9016,
+                "rDiferencias": 0.9774,
+                "rangoP95P05": 0.01107,
+                "rmseCentrado": 0.0044,
+                "direccionCorrecta": 15,
+                "cambiosEvaluables": 15
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.9706,
+                "rDiferencias": 0.9759,
+                "rangoP95P05": 0.01468,
+                "rmseCentrado": 0.00207,
+                "direccionCorrecta": 15,
+                "cambiosEvaluables": 15
+              },
+              "despues": {
+                "r": 0.93,
+                "rDiferencias": 0.9831,
+                "rangoP95P05": 0.01147,
+                "rmseCentrado": 0.00404,
+                "direccionCorrecta": 15,
+                "cambiosEvaluables": 15
+              }
+            }
+          },
+          "cejaL": {
+            "rangoObservado": 0.01312,
+            "female": {
+              "antes": {
+                "r": 0.7536,
+                "rDiferencias": 0.6477,
+                "rangoP95P05": 2e-05,
+                "rmseCentrado": 0.00445,
+                "direccionCorrecta": 1,
+                "cambiosEvaluables": 5
+              },
+              "despues": {
+                "r": 0.8397,
+                "rDiferencias": 0.7461,
+                "rangoP95P05": 0.00984,
+                "rmseCentrado": 0.00268,
+                "direccionCorrecta": 4,
+                "cambiosEvaluables": 5
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.7536,
+                "rDiferencias": 0.6477,
+                "rangoP95P05": 2e-05,
+                "rmseCentrado": 0.00444,
+                "direccionCorrecta": 1,
+                "cambiosEvaluables": 5
+              },
+              "despues": {
+                "r": 0.8398,
+                "rDiferencias": 0.7467,
+                "rangoP95P05": 0.00862,
+                "rmseCentrado": 0.00267,
+                "direccionCorrecta": 4,
+                "cambiosEvaluables": 5
+              }
+            }
+          },
+          "cejaR": {
+            "rangoObservado": 0.01924,
+            "female": {
+              "antes": {
+                "r": 0.7495,
+                "rDiferencias": 0.6544,
+                "rangoP95P05": 1e-05,
+                "rmseCentrado": 0.00619,
+                "direccionCorrecta": 1,
+                "cambiosEvaluables": 9
+              },
+              "despues": {
+                "r": 0.7379,
+                "rDiferencias": 0.7289,
+                "rangoP95P05": 0.00949,
+                "rmseCentrado": 0.00448,
+                "direccionCorrecta": 8,
+                "cambiosEvaluables": 9
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.7495,
+                "rDiferencias": 0.6544,
+                "rangoP95P05": 1e-05,
+                "rmseCentrado": 0.00619,
+                "direccionCorrecta": 1,
+                "cambiosEvaluables": 9
+              },
+              "despues": {
+                "r": 0.7381,
+                "rDiferencias": 0.7295,
+                "rangoP95P05": 0.00831,
+                "rmseCentrado": 0.00455,
+                "direccionCorrecta": 8,
+                "cambiosEvaluables": 9
+              }
+            }
+          },
+          "comisuraL": {
+            "rangoObservado": 0.02778,
+            "female": {
+              "antes": {
+                "r": 0.8108,
+                "rDiferencias": 0.6997,
+                "rangoP95P05": 0.00377,
+                "rmseCentrado": 0.00751,
+                "direccionCorrecta": 13,
+                "cambiosEvaluables": 15
+              },
+              "despues": {
+                "r": 0.8136,
+                "rDiferencias": 0.7018,
+                "rangoP95P05": 0.00376,
+                "rmseCentrado": 0.00749,
+                "direccionCorrecta": 13,
+                "cambiosEvaluables": 15
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.8052,
+                "rDiferencias": 0.6933,
+                "rangoP95P05": 0.00375,
+                "rmseCentrado": 0.00758,
+                "direccionCorrecta": 13,
+                "cambiosEvaluables": 15
+              },
+              "despues": {
+                "r": 0.8148,
+                "rDiferencias": 0.6994,
+                "rangoP95P05": 0.00371,
+                "rmseCentrado": 0.00754,
+                "direccionCorrecta": 13,
+                "cambiosEvaluables": 15
+              }
+            }
+          },
+          "comisuraR": {
+            "rangoObservado": 0.01956,
+            "female": {
+              "antes": {
+                "r": 0.697,
+                "rDiferencias": 0.6241,
+                "rangoP95P05": 0.00513,
+                "rmseCentrado": 0.00484,
+                "direccionCorrecta": 12,
+                "cambiosEvaluables": 13
+              },
+              "despues": {
+                "r": 0.7055,
+                "rDiferencias": 0.6332,
+                "rangoP95P05": 0.00523,
+                "rmseCentrado": 0.00482,
+                "direccionCorrecta": 12,
+                "cambiosEvaluables": 13
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.6561,
+                "rDiferencias": 0.6115,
+                "rangoP95P05": 0.00518,
+                "rmseCentrado": 0.00493,
+                "direccionCorrecta": 12,
+                "cambiosEvaluables": 13
+              },
+              "despues": {
+                "r": 0.6766,
+                "rDiferencias": 0.6235,
+                "rangoP95P05": 0.00511,
+                "rmseCentrado": 0.00488,
+                "direccionCorrecta": 12,
+                "cambiosEvaluables": 13
+              }
+            }
+          }
+        },
+        "sinCoeficientes": {
+          "boca": {
+            "rangoObservado": 0.04865,
+            "female": {
+              "antes": {
+                "r": 0.9893,
+                "rDiferencias": 0.9981,
+                "rangoP95P05": 0.1075,
+                "rmseCentrado": 0.01813,
+                "direccionCorrecta": 23,
+                "cambiosEvaluables": 23
+              },
+              "despues": {
+                "r": 0.974,
+                "rDiferencias": 0.988,
+                "rangoP95P05": 0.09297,
+                "rmseCentrado": 0.01339,
+                "direccionCorrecta": 23,
+                "cambiosEvaluables": 23
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.9899,
+                "rDiferencias": 0.9981,
+                "rangoP95P05": 0.09673,
+                "rmseCentrado": 0.01487,
+                "direccionCorrecta": 23,
+                "cambiosEvaluables": 23
+              },
+              "despues": {
+                "r": 0.9666,
+                "rDiferencias": 0.9856,
+                "rangoP95P05": 0.08366,
+                "rmseCentrado": 0.01117,
+                "direccionCorrecta": 23,
+                "cambiosEvaluables": 23
+              }
+            }
+          },
+          "ancho": {
+            "rangoObservado": 0.05571,
+            "female": {
+              "antes": {
+                "r": 0.9554,
+                "rDiferencias": 0.8147,
+                "rangoP95P05": 0.02299,
+                "rmseCentrado": 0.01479,
+                "direccionCorrecta": 20,
+                "cambiosEvaluables": 23
+              },
+              "despues": {
+                "r": 0.9269,
+                "rDiferencias": 0.7519,
+                "rangoP95P05": 0.04607,
+                "rmseCentrado": 0.00946,
+                "direccionCorrecta": 20,
+                "cambiosEvaluables": 23
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.9554,
+                "rDiferencias": 0.8147,
+                "rangoP95P05": 0.02299,
+                "rmseCentrado": 0.01479,
+                "direccionCorrecta": 20,
+                "cambiosEvaluables": 23
+              },
+              "despues": {
+                "r": 0.9273,
+                "rDiferencias": 0.7523,
+                "rangoP95P05": 0.0465,
+                "rmseCentrado": 0.00937,
+                "direccionCorrecta": 20,
+                "cambiosEvaluables": 23
+              }
+            }
+          },
+          "parpadoL": {
+            "rangoObservado": 0.02058,
+            "female": {
+              "antes": {
+                "r": 0.9905,
+                "rDiferencias": 0.9948,
+                "rangoP95P05": 0.03534,
+                "rmseCentrado": 0.0057,
+                "direccionCorrecta": 11,
+                "cambiosEvaluables": 11
+              },
+              "despues": {
+                "r": 0.9972,
+                "rDiferencias": 0.9981,
+                "rangoP95P05": 0.03823,
+                "rmseCentrado": 0.0069,
+                "direccionCorrecta": 11,
+                "cambiosEvaluables": 11
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.9905,
+                "rDiferencias": 0.9948,
+                "rangoP95P05": 0.03534,
+                "rmseCentrado": 0.0057,
+                "direccionCorrecta": 11,
+                "cambiosEvaluables": 11
+              },
+              "despues": {
+                "r": 0.9975,
+                "rDiferencias": 0.9983,
+                "rangoP95P05": 0.03823,
+                "rmseCentrado": 0.00687,
+                "direccionCorrecta": 11,
+                "cambiosEvaluables": 11
+              }
+            }
+          },
+          "parpadoR": {
+            "rangoObservado": 0.02055,
+            "female": {
+              "antes": {
+                "r": 0.9891,
+                "rDiferencias": 0.9961,
+                "rangoP95P05": 0.03533,
+                "rmseCentrado": 0.00574,
+                "direccionCorrecta": 15,
+                "cambiosEvaluables": 15
+              },
+              "despues": {
+                "r": 0.9969,
+                "rDiferencias": 0.9981,
+                "rangoP95P05": 0.0377,
+                "rmseCentrado": 0.00675,
+                "direccionCorrecta": 15,
+                "cambiosEvaluables": 15
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.9891,
+                "rDiferencias": 0.9961,
+                "rangoP95P05": 0.03533,
+                "rmseCentrado": 0.00574,
+                "direccionCorrecta": 15,
+                "cambiosEvaluables": 15
+              },
+              "despues": {
+                "r": 0.9974,
+                "rDiferencias": 0.9983,
+                "rangoP95P05": 0.03764,
+                "rmseCentrado": 0.00671,
+                "direccionCorrecta": 15,
+                "cambiosEvaluables": 15
+              }
+            }
+          },
+          "cejaL": {
+            "rangoObservado": 0.01312,
+            "female": {
+              "antes": {
+                "r": 0.8419,
+                "rDiferencias": 0.6441,
+                "rangoP95P05": 0.00848,
+                "rmseCentrado": 0.00251,
+                "direccionCorrecta": 4,
+                "cambiosEvaluables": 5
+              },
+              "despues": {
+                "r": 0.3976,
+                "rDiferencias": 0.7412,
+                "rangoP95P05": 0.00469,
+                "rmseCentrado": 0.0041,
+                "direccionCorrecta": 5,
+                "cambiosEvaluables": 5
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.8419,
+                "rDiferencias": 0.6441,
+                "rangoP95P05": 0.00894,
+                "rmseCentrado": 0.00249,
+                "direccionCorrecta": 4,
+                "cambiosEvaluables": 5
+              },
+              "despues": {
+                "r": 0.3999,
+                "rDiferencias": 0.7428,
+                "rangoP95P05": 0.0041,
+                "rmseCentrado": 0.00411,
+                "direccionCorrecta": 5,
+                "cambiosEvaluables": 5
+              }
+            }
+          },
+          "cejaR": {
+            "rangoObservado": 0.01924,
+            "female": {
+              "antes": {
+                "r": 0.8029,
+                "rDiferencias": 0.6493,
+                "rangoP95P05": 0.00848,
+                "rmseCentrado": 0.00411,
+                "direccionCorrecta": 8,
+                "cambiosEvaluables": 9
+              },
+              "despues": {
+                "r": 0.7053,
+                "rDiferencias": 0.8493,
+                "rangoP95P05": 0.00469,
+                "rmseCentrado": 0.005,
+                "direccionCorrecta": 9,
+                "cambiosEvaluables": 9
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.8029,
+                "rDiferencias": 0.6493,
+                "rangoP95P05": 0.00894,
+                "rmseCentrado": 0.00405,
+                "direccionCorrecta": 8,
+                "cambiosEvaluables": 9
+              },
+              "despues": {
+                "r": 0.7064,
+                "rDiferencias": 0.8498,
+                "rangoP95P05": 0.0041,
+                "rmseCentrado": 0.00512,
+                "direccionCorrecta": 9,
+                "cambiosEvaluables": 9
+              }
+            }
+          },
+          "comisuraL": {
+            "rangoObservado": 0.02778,
+            "female": {
+              "antes": {
+                "r": 0.4107,
+                "rDiferencias": 0.5759,
+                "rangoP95P05": 0.03476,
+                "rmseCentrado": 0.01039,
+                "direccionCorrecta": 9,
+                "cambiosEvaluables": 15
+              },
+              "despues": {
+                "r": 0.7541,
+                "rDiferencias": 0.6896,
+                "rangoP95P05": 0.03076,
+                "rmseCentrado": 0.00745,
+                "direccionCorrecta": 13,
+                "cambiosEvaluables": 15
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.3772,
+                "rDiferencias": 0.5647,
+                "rangoP95P05": 0.03275,
+                "rmseCentrado": 0.01035,
+                "direccionCorrecta": 9,
+                "cambiosEvaluables": 15
+              },
+              "despues": {
+                "r": 0.7546,
+                "rDiferencias": 0.6859,
+                "rangoP95P05": 0.02852,
+                "rmseCentrado": 0.00693,
+                "direccionCorrecta": 13,
+                "cambiosEvaluables": 15
+              }
+            }
+          },
+          "comisuraR": {
+            "rangoObservado": 0.01956,
+            "female": {
+              "antes": {
+                "r": 0.4785,
+                "rDiferencias": 0.6352,
+                "rangoP95P05": 0.03476,
+                "rmseCentrado": 0.00928,
+                "direccionCorrecta": 11,
+                "cambiosEvaluables": 13
+              },
+              "despues": {
+                "r": 0.6559,
+                "rDiferencias": 0.7124,
+                "rangoP95P05": 0.03323,
+                "rmseCentrado": 0.00734,
+                "direccionCorrecta": 11,
+                "cambiosEvaluables": 13
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.4458,
+                "rDiferencias": 0.6225,
+                "rangoP95P05": 0.03275,
+                "rmseCentrado": 0.00912,
+                "direccionCorrecta": 11,
+                "cambiosEvaluables": 13
+              },
+              "despues": {
+                "r": 0.631,
+                "rDiferencias": 0.6996,
+                "rangoP95P05": 0.03175,
+                "rmseCentrado": 0.00723,
+                "direccionCorrecta": 11,
+                "cambiosEvaluables": 13
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "corpus": "lsat",
+      "id": "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal-31102021_65",
+      "cuadros": 324,
+      "conRelojValidado": 324,
+      "modos": {
+        "original": {
+          "boca": {
+            "rangoObservado": 0.48174,
+            "female": {
+              "antes": {
+                "r": 0.9255,
+                "rDiferencias": 0.9207,
+                "rangoP95P05": 0.36321,
+                "rmseCentrado": 0.06645,
+                "direccionCorrecta": 208,
+                "cambiosEvaluables": 266
+              },
+              "despues": {
+                "r": 0.9686,
+                "rDiferencias": 0.9508,
+                "rangoP95P05": 0.41755,
+                "rmseCentrado": 0.04996,
+                "direccionCorrecta": 223,
+                "cambiosEvaluables": 266
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.9267,
+                "rDiferencias": 0.921,
+                "rangoP95P05": 0.32967,
+                "rmseCentrado": 0.07053,
+                "direccionCorrecta": 209,
+                "cambiosEvaluables": 266
+              },
+              "despues": {
+                "r": 0.9704,
+                "rDiferencias": 0.9518,
+                "rangoP95P05": 0.38179,
+                "rmseCentrado": 0.05104,
+                "direccionCorrecta": 223,
+                "cambiosEvaluables": 266
+              }
+            }
+          },
+          "ancho": {
+            "rangoObservado": 0.33108,
+            "female": {
+              "antes": {
+                "r": 0.9253,
+                "rDiferencias": 0.7545,
+                "rangoP95P05": 0.18834,
+                "rmseCentrado": 0.04698,
+                "direccionCorrecta": 238,
+                "cambiosEvaluables": 275
+              },
+              "despues": {
+                "r": 0.9282,
+                "rDiferencias": 0.7867,
+                "rangoP95P05": 0.28002,
+                "rmseCentrado": 0.03553,
+                "direccionCorrecta": 242,
+                "cambiosEvaluables": 275
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.9257,
+                "rDiferencias": 0.7556,
+                "rangoP95P05": 0.18896,
+                "rmseCentrado": 0.04683,
+                "direccionCorrecta": 238,
+                "cambiosEvaluables": 275
+              },
+              "despues": {
+                "r": 0.9256,
+                "rDiferencias": 0.783,
+                "rangoP95P05": 0.28569,
+                "rmseCentrado": 0.03582,
+                "direccionCorrecta": 242,
+                "cambiosEvaluables": 275
+              }
+            }
+          },
+          "parpadoL": {
+            "rangoObservado": 0.16772,
+            "female": {
+              "antes": {
+                "r": 0.9586,
+                "rDiferencias": 0.9525,
+                "rangoP95P05": 0.09039,
+                "rmseCentrado": 0.02285,
+                "direccionCorrecta": 204,
+                "cambiosEvaluables": 214
+              },
+              "despues": {
+                "r": 0.9455,
+                "rDiferencias": 0.9563,
+                "rangoP95P05": 0.10749,
+                "rmseCentrado": 0.02192,
+                "direccionCorrecta": 198,
+                "cambiosEvaluables": 214
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.9586,
+                "rDiferencias": 0.9525,
+                "rangoP95P05": 0.09039,
+                "rmseCentrado": 0.02285,
+                "direccionCorrecta": 204,
+                "cambiosEvaluables": 214
+              },
+              "despues": {
+                "r": 0.955,
+                "rDiferencias": 0.9622,
+                "rangoP95P05": 0.1059,
+                "rmseCentrado": 0.0214,
+                "direccionCorrecta": 200,
+                "cambiosEvaluables": 214
+              }
+            }
+          },
+          "parpadoR": {
+            "rangoObservado": 0.16545,
+            "female": {
+              "antes": {
+                "r": 0.9491,
+                "rDiferencias": 0.9542,
+                "rangoP95P05": 0.08824,
+                "rmseCentrado": 0.02308,
+                "direccionCorrecta": 206,
+                "cambiosEvaluables": 219
+              },
+              "despues": {
+                "r": 0.9571,
+                "rDiferencias": 0.9545,
+                "rangoP95P05": 0.11444,
+                "rmseCentrado": 0.01931,
+                "direccionCorrecta": 203,
+                "cambiosEvaluables": 219
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.9491,
+                "rDiferencias": 0.9542,
+                "rangoP95P05": 0.08824,
+                "rmseCentrado": 0.02308,
+                "direccionCorrecta": 206,
+                "cambiosEvaluables": 219
+              },
+              "despues": {
+                "r": 0.9633,
+                "rDiferencias": 0.9601,
+                "rangoP95P05": 0.11192,
+                "rmseCentrado": 0.01921,
+                "direccionCorrecta": 204,
+                "cambiosEvaluables": 219
+              }
+            }
+          },
+          "cejaL": {
+            "rangoObservado": 0.1349,
+            "female": {
+              "antes": {
+                "r": 0.7751,
+                "rDiferencias": 0.4575,
+                "rangoP95P05": 0.01849,
+                "rmseCentrado": 0.03692,
+                "direccionCorrecta": 170,
+                "cambiosEvaluables": 209
+              },
+              "despues": {
+                "r": 0.9209,
+                "rDiferencias": 0.6823,
+                "rangoP95P05": 0.0624,
+                "rmseCentrado": 0.02581,
+                "direccionCorrecta": 173,
+                "cambiosEvaluables": 209
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.7751,
+                "rDiferencias": 0.4575,
+                "rangoP95P05": 0.01949,
+                "rmseCentrado": 0.03666,
+                "direccionCorrecta": 170,
+                "cambiosEvaluables": 209
+              },
+              "despues": {
+                "r": 0.9251,
+                "rDiferencias": 0.6959,
+                "rangoP95P05": 0.05732,
+                "rmseCentrado": 0.02701,
+                "direccionCorrecta": 174,
+                "cambiosEvaluables": 209
+              }
+            }
+          },
+          "cejaR": {
+            "rangoObservado": 0.12784,
+            "female": {
+              "antes": {
+                "r": 0.7695,
+                "rDiferencias": 0.518,
+                "rangoP95P05": 0.01596,
+                "rmseCentrado": 0.03375,
+                "direccionCorrecta": 176,
+                "cambiosEvaluables": 215
+              },
+              "despues": {
+                "r": 0.8634,
+                "rDiferencias": 0.7181,
+                "rangoP95P05": 0.05339,
+                "rmseCentrado": 0.02493,
+                "direccionCorrecta": 188,
+                "cambiosEvaluables": 215
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.7695,
+                "rDiferencias": 0.518,
+                "rangoP95P05": 0.01683,
+                "rmseCentrado": 0.03352,
+                "direccionCorrecta": 176,
+                "cambiosEvaluables": 215
+              },
+              "despues": {
+                "r": 0.8591,
+                "rDiferencias": 0.7306,
+                "rangoP95P05": 0.04839,
+                "rmseCentrado": 0.02617,
+                "direccionCorrecta": 189,
+                "cambiosEvaluables": 215
+              }
+            }
+          },
+          "comisuraL": {
+            "rangoObservado": 0.18997,
+            "female": {
+              "antes": {
+                "r": 0.9109,
+                "rDiferencias": 0.7785,
+                "rangoP95P05": 0.23625,
+                "rmseCentrado": 0.04487,
+                "direccionCorrecta": 197,
+                "cambiosEvaluables": 256
+              },
+              "despues": {
+                "r": 0.9041,
+                "rDiferencias": 0.7798,
+                "rangoP95P05": 0.22637,
+                "rmseCentrado": 0.04333,
+                "direccionCorrecta": 197,
+                "cambiosEvaluables": 256
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.9127,
+                "rDiferencias": 0.7783,
+                "rangoP95P05": 0.23032,
+                "rmseCentrado": 0.0431,
+                "direccionCorrecta": 196,
+                "cambiosEvaluables": 256
+              },
+              "despues": {
+                "r": 0.9062,
+                "rDiferencias": 0.7794,
+                "rangoP95P05": 0.21958,
+                "rmseCentrado": 0.0415,
+                "direccionCorrecta": 198,
+                "cambiosEvaluables": 256
+              }
+            }
+          },
+          "comisuraR": {
+            "rangoObservado": 0.17003,
+            "female": {
+              "antes": {
+                "r": 0.9086,
+                "rDiferencias": 0.7529,
+                "rangoP95P05": 0.23995,
+                "rmseCentrado": 0.04732,
+                "direccionCorrecta": 194,
+                "cambiosEvaluables": 252
+              },
+              "despues": {
+                "r": 0.9014,
+                "rDiferencias": 0.7538,
+                "rangoP95P05": 0.23516,
+                "rmseCentrado": 0.04614,
+                "direccionCorrecta": 194,
+                "cambiosEvaluables": 252
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.9106,
+                "rDiferencias": 0.7539,
+                "rangoP95P05": 0.23077,
+                "rmseCentrado": 0.04553,
+                "direccionCorrecta": 197,
+                "cambiosEvaluables": 252
+              },
+              "despues": {
+                "r": 0.9039,
+                "rDiferencias": 0.7543,
+                "rangoP95P05": 0.22736,
+                "rmseCentrado": 0.0438,
+                "direccionCorrecta": 197,
+                "cambiosEvaluables": 252
+              }
+            }
+          }
+        },
+        "sinCoeficientes": {
+          "boca": {
+            "rangoObservado": 0.48174,
+            "female": {
+              "antes": {
+                "r": 0.9439,
+                "rDiferencias": 0.8981,
+                "rangoP95P05": 0.53251,
+                "rmseCentrado": 0.07238,
+                "direccionCorrecta": 228,
+                "cambiosEvaluables": 266
+              },
+              "despues": {
+                "r": 0.9553,
+                "rDiferencias": 0.9227,
+                "rangoP95P05": 0.5919,
+                "rmseCentrado": 0.07533,
+                "direccionCorrecta": 232,
+                "cambiosEvaluables": 266
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.9441,
+                "rDiferencias": 0.8983,
+                "rangoP95P05": 0.48133,
+                "rmseCentrado": 0.06103,
+                "direccionCorrecta": 229,
+                "cambiosEvaluables": 266
+              },
+              "despues": {
+                "r": 0.9549,
+                "rDiferencias": 0.9228,
+                "rangoP95P05": 0.54078,
+                "rmseCentrado": 0.06172,
+                "direccionCorrecta": 232,
+                "cambiosEvaluables": 266
+              }
+            }
+          },
+          "ancho": {
+            "rangoObservado": 0.33108,
+            "female": {
+              "antes": {
+                "r": 0.9858,
+                "rDiferencias": 0.9404,
+                "rangoP95P05": 0.12714,
+                "rmseCentrado": 0.05982,
+                "direccionCorrecta": 252,
+                "cambiosEvaluables": 275
+              },
+              "despues": {
+                "r": 0.9338,
+                "rDiferencias": 0.8234,
+                "rangoP95P05": 0.31162,
+                "rmseCentrado": 0.03889,
+                "direccionCorrecta": 244,
+                "cambiosEvaluables": 275
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.9858,
+                "rDiferencias": 0.9404,
+                "rangoP95P05": 0.12714,
+                "rmseCentrado": 0.05982,
+                "direccionCorrecta": 252,
+                "cambiosEvaluables": 275
+              },
+              "despues": {
+                "r": 0.9346,
+                "rDiferencias": 0.825,
+                "rangoP95P05": 0.31413,
+                "rmseCentrado": 0.0389,
+                "direccionCorrecta": 244,
+                "cambiosEvaluables": 275
+              }
+            }
+          },
+          "parpadoL": {
+            "rangoObservado": 0.16772,
+            "female": {
+              "antes": {
+                "r": 0.8479,
+                "rDiferencias": 0.8706,
+                "rangoP95P05": 0.11748,
+                "rmseCentrado": 0.02778,
+                "direccionCorrecta": 101,
+                "cambiosEvaluables": 214
+              },
+              "despues": {
+                "r": 0.9067,
+                "rDiferencias": 0.8977,
+                "rangoP95P05": 0.171,
+                "rmseCentrado": 0.02295,
+                "direccionCorrecta": 177,
+                "cambiosEvaluables": 214
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.8479,
+                "rDiferencias": 0.8706,
+                "rangoP95P05": 0.11748,
+                "rmseCentrado": 0.02778,
+                "direccionCorrecta": 101,
+                "cambiosEvaluables": 214
+              },
+              "despues": {
+                "r": 0.9035,
+                "rDiferencias": 0.8956,
+                "rangoP95P05": 0.16776,
+                "rmseCentrado": 0.02318,
+                "direccionCorrecta": 174,
+                "cambiosEvaluables": 214
+              }
+            }
+          },
+          "parpadoR": {
+            "rangoObservado": 0.16545,
+            "female": {
+              "antes": {
+                "r": 0.8534,
+                "rDiferencias": 0.8768,
+                "rangoP95P05": 0.11748,
+                "rmseCentrado": 0.02716,
+                "direccionCorrecta": 106,
+                "cambiosEvaluables": 219
+              },
+              "despues": {
+                "r": 0.91,
+                "rDiferencias": 0.9091,
+                "rangoP95P05": 0.17648,
+                "rmseCentrado": 0.02283,
+                "direccionCorrecta": 182,
+                "cambiosEvaluables": 219
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.8534,
+                "rDiferencias": 0.8768,
+                "rangoP95P05": 0.11748,
+                "rmseCentrado": 0.02716,
+                "direccionCorrecta": 106,
+                "cambiosEvaluables": 219
+              },
+              "despues": {
+                "r": 0.9062,
+                "rDiferencias": 0.9072,
+                "rangoP95P05": 0.17132,
+                "rmseCentrado": 0.02317,
+                "direccionCorrecta": 181,
+                "cambiosEvaluables": 219
+              }
+            }
+          },
+          "cejaL": {
+            "rangoObservado": 0.1349,
+            "female": {
+              "antes": {
+                "r": 0.3441,
+                "rDiferencias": 0.1486,
+                "rangoP95P05": 0.00576,
+                "rmseCentrado": 0.04157,
+                "direccionCorrecta": 25,
+                "cambiosEvaluables": 209
+              },
+              "despues": {
+                "r": 0.9348,
+                "rDiferencias": 0.8655,
+                "rangoP95P05": 0.05851,
+                "rmseCentrado": 0.02566,
+                "direccionCorrecta": 191,
+                "cambiosEvaluables": 209
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.3441,
+                "rDiferencias": 0.1486,
+                "rangoP95P05": 0.00607,
+                "rmseCentrado": 0.04154,
+                "direccionCorrecta": 25,
+                "cambiosEvaluables": 209
+              },
+              "despues": {
+                "r": 0.9359,
+                "rDiferencias": 0.8503,
+                "rangoP95P05": 0.05192,
+                "rmseCentrado": 0.0274,
+                "direccionCorrecta": 189,
+                "cambiosEvaluables": 209
+              }
+            }
+          },
+          "cejaR": {
+            "rangoObservado": 0.12784,
+            "female": {
+              "antes": {
+                "r": 0.2971,
+                "rDiferencias": 0.1512,
+                "rangoP95P05": 0.00576,
+                "rmseCentrado": 0.03771,
+                "direccionCorrecta": 24,
+                "cambiosEvaluables": 215
+              },
+              "despues": {
+                "r": 0.9462,
+                "rDiferencias": 0.8655,
+                "rangoP95P05": 0.05962,
+                "rmseCentrado": 0.02181,
+                "direccionCorrecta": 203,
+                "cambiosEvaluables": 215
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.2971,
+                "rDiferencias": 0.1512,
+                "rangoP95P05": 0.00607,
+                "rmseCentrado": 0.03769,
+                "direccionCorrecta": 24,
+                "cambiosEvaluables": 215
+              },
+              "despues": {
+                "r": 0.9479,
+                "rDiferencias": 0.8475,
+                "rangoP95P05": 0.05473,
+                "rmseCentrado": 0.02347,
+                "direccionCorrecta": 199,
+                "cambiosEvaluables": 215
+              }
+            }
+          },
+          "comisuraL": {
+            "rangoObservado": 0.18997,
+            "female": {
+              "antes": {
+                "r": 0.8274,
+                "rDiferencias": 0.6894,
+                "rangoP95P05": 0.25124,
+                "rmseCentrado": 0.05009,
+                "direccionCorrecta": 181,
+                "cambiosEvaluables": 256
+              },
+              "despues": {
+                "r": 0.872,
+                "rDiferencias": 0.7159,
+                "rangoP95P05": 0.27535,
+                "rmseCentrado": 0.04884,
+                "direccionCorrecta": 192,
+                "cambiosEvaluables": 256
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.832,
+                "rDiferencias": 0.6908,
+                "rangoP95P05": 0.23847,
+                "rmseCentrado": 0.04623,
+                "direccionCorrecta": 182,
+                "cambiosEvaluables": 256
+              },
+              "despues": {
+                "r": 0.8714,
+                "rDiferencias": 0.7093,
+                "rangoP95P05": 0.26693,
+                "rmseCentrado": 0.04582,
+                "direccionCorrecta": 193,
+                "cambiosEvaluables": 256
+              }
+            }
+          },
+          "comisuraR": {
+            "rangoObservado": 0.17003,
+            "female": {
+              "antes": {
+                "r": 0.8595,
+                "rDiferencias": 0.7013,
+                "rangoP95P05": 0.25124,
+                "rmseCentrado": 0.05019,
+                "direccionCorrecta": 178,
+                "cambiosEvaluables": 252
+              },
+              "despues": {
+                "r": 0.8617,
+                "rDiferencias": 0.6815,
+                "rangoP95P05": 0.27362,
+                "rmseCentrado": 0.04948,
+                "direccionCorrecta": 189,
+                "cambiosEvaluables": 252
+              }
+            },
+            "male": {
+              "antes": {
+                "r": 0.8639,
+                "rDiferencias": 0.7039,
+                "rangoP95P05": 0.23847,
+                "rmseCentrado": 0.04583,
+                "direccionCorrecta": 179,
+                "cambiosEvaluables": 252
+              },
+              "despues": {
+                "r": 0.858,
+                "rDiferencias": 0.6736,
+                "rangoP95P05": 0.26693,
+                "rmseCentrado": 0.04669,
+                "direccionCorrecta": 189,
+                "cambiosEvaluables": 252
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -25,7 +25,7 @@ def bell(x, radius):
     return np.exp(-(x/radius)**2)
 
 
-def bake(path):
+def read_meshes(path):
     raw = path.read_bytes()
     size = struct.unpack_from("<I", raw, 12)[0]
     gltf = json.loads(raw[20:20+size])
@@ -46,6 +46,35 @@ def bake(path):
             values[rows] = read(s["values"], a["componentType"], s["count"]*width).reshape(-1, width)
         return values
 
+    return raw, gltf, accessor
+
+
+def sparse_channels(p, faces, minimum_offset=.000002, minimum_normal=.0009):
+    """Encode position and welded-normal corrections relative to this rest mesh."""
+    _, weld = np.unique(p, axis=0, return_inverse=True)
+    def normals(points):
+        a,b,c = (points[faces[:,k]] for k in range(3))
+        oriented = np.cross(b-a,c-a)
+        total = np.zeros((weld.max()+1, 3))
+        for k in range(3):
+            np.add.at(total, weld[faces[:,k]], oriented)
+        return unit(total)[weld]
+    neutral = normals(p)
+    names_counts, records = [], []
+    def add(key, delta):
+        delta[np.linalg.norm(delta, axis=1) < minimum_offset] = 0
+        normal_delta = normals(p+delta) - neutral
+        ids = np.flatnonzero(np.any(delta, axis=1) | (np.linalg.norm(normal_delta, axis=1) > minimum_normal))
+        assert len(ids) and p.shape[0] < 65536
+        row = np.rint(np.column_stack([delta[ids]*1e6, normal_delta[ids]*8192]))
+        assert np.abs(row).max() < 32767
+        records.append(np.column_stack([ids, row]).astype("<i4").astype("<i2").tobytes())
+        names_counts.append([key, int(ids.size)])
+    return names_counts, records, add
+
+
+def bake(path):
+    raw, gltf, accessor = read_meshes(path)
     nodes = gltf["nodes"]
     parents = {c: i for i, node in enumerate(nodes) for c in node.get("children", [])}
     def origin(i):
@@ -65,25 +94,7 @@ def bake(path):
     if gltf["accessors"][attrs["WEIGHTS_0"]].get("normalized"):
         weights = weights / np.iinfo(weights.dtype).max
     faces = accessor(pr["indices"]).reshape(-1, 3)
-    _, weld = np.unique(p, axis=0, return_inverse=True)
-    def normals(points):
-        a,b,c = (points[faces[:,k]] for k in range(3))
-        oriented = np.cross(b-a,c-a)
-        total = np.zeros((weld.max()+1, 3))
-        for k in range(3):
-            np.add.at(total, weld[faces[:,k]], oriented)
-        return unit(total)[weld]
-    neutral = normals(p)
-    names_counts, records = [], []
-    def add(key, delta):
-        delta[np.linalg.norm(delta, axis=1) < .000002] = 0
-        normal_delta = normals(p+delta) - neutral
-        ids = np.flatnonzero(np.any(delta, axis=1) | (np.linalg.norm(normal_delta, axis=1) > .0009))
-        assert len(ids) and p.shape[0] < 65536
-        row = np.rint(np.column_stack([delta[ids]*1e6, normal_delta[ids]*8192]))
-        assert np.abs(row).max() < 32767
-        records.append(np.column_stack([ids, row]).astype("<i4").astype("<i2").tobytes())
-        names_counts.append([key, int(ids.size)])
+    names_counts, records, add = sparse_channels(p, faces)
 
     for side, sign in (("L", 1), ("R", -1)):
         if hd and side != path.stem[0].upper():

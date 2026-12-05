@@ -65,6 +65,7 @@ function runtimeState(useDisplay=true){
     contactPlaying:displayed?.playing??!!displayed?.frame?.playbackOnly,
     contactStream:displayed?.stream??displayed?.source,
     handSurfaceFrame:useDisplay&&following&&state.capture?displayed?.frame:null,
+    faceSurface:useDisplay,
     rawBones:state.rawByActor[appearance.variant]||{},waitingForCapture:following&&!capture};
 }
 function surfaceStatus(){$('hdSurfaceStatus').textContent=following?viewer?.handSurfaceStatus()||'':'';}
@@ -112,6 +113,7 @@ function applyCapture(){
   state=initialState();state.autoBlink=false;
   if(capture){state.capture=capture;state.face={...state.face,...capture.face};}
   update();captureStatus();
+  if(activeTab==='face')syncCapturedFace();
   if(activeTab==='hands' && performance.now()-lastHandRefresh>125){handPanel.refresh();lastHandRefresh=performance.now();}
 }
 function setFollowing(next,refreshInspector=true){
@@ -248,9 +250,21 @@ function syncFace(){
     slider(fields,'av-face-'+row.id,row,state.face[row.id]||0,v=>Math.round(v*100)+' %',v=>{playback(false);state.face[row.id]=v;update();});
   }
 }
+function syncCapturedFace(){
+  if(!following)return;
+  const values=presentation?.capture?.face??state.capture?.face??{};
+  for(const {id} of FACE_CONTROLS){
+    const field=$('av-face-'+id);
+    if(!field)continue;
+    const percent=Math.round(100*(values[id]??0));
+    if(Math.round(100*field.value)===percent)continue;
+    field.value=percent/100;fill(field);
+    field.previousElementSibling.value=percent+' %';
+  }
+}
 $('expression').onchange=e=>{playback(false);const name=e.target.value;
-  state.face={lookX:state.face.lookX||0,lookY:state.face.lookY||0,expression:name,strength:1,...facialPresets[name]};syncFace();update();};
-$('faceReset').onclick=()=>{playback(false);state.face={expression:'neutral',strength:1};syncFace();update();};
+  state.face={lookX:state.face.lookX||0,lookY:state.face.lookY||0,expression:name,strength:1,followExpression:false,...facialPresets[name]};syncFace();update();};
+$('faceReset').onclick=()=>{playback(false);state.face={expression:'neutral',strength:1,followExpression:false};syncFace();update();};
 $('autoBlink').onchange=e=>{state.autoBlink=e.target.checked;update();};
 function handAvailable(side){return info.joints?.includes(handsId(side))??native(appearance.variant);}
 function actorName(){return actors.find(a=>a.id===appearance.variant)?.label||info.name||'Modelo importado';}
@@ -344,6 +358,7 @@ function syncExports(){
 }
 function showPage(tab){
   activeTab=tab;pressed('[data-tab]','tab',tab);nodes('[data-page]').forEach(p=>p.hidden=p.dataset.page!==tab);syncURL();
+  if(tab==='face')syncCapturedFace();
 }
 function markFocus(key){
   surfaceStatus();

@@ -1,7 +1,8 @@
 import {Vector3, Quaternion, Matrix4, MathUtils} from './vendor/three.core.min.js';
 import * as Three from './vendor/three.core.min.js';
 import {createAvatarRig, JOINTS} from './avatar-rig.js';
-import {LANDMARK_COUNT, HAND_STARTS, nativeDepth, observedXY, sampleAspectRatio} from './h553-observations.js';
+import {LANDMARK_COUNT, FACE_START, HAND_STARTS, nativeDepth, observedXY, sampleAspectRatio} from './h553-observations.js';
+import {facialControlsFromMotion, facialMotion, headAxes, validFaceMotion} from './face-motion.js';
 
 const digits = ['thumb','index','middle','ring','pinky'];
 const jointIds = new Set(JOINTS.map(j => j.id));
@@ -139,43 +140,13 @@ function knuckleSpread(bones,s,h,move) {
   }
 }
 
-function faceFromPoints(f,blend) {
-  const dist=(a,b)=>f[a]&&f[b]?f[a].distanceTo(f[b]):null;
-  const ratio=(a,b,c,d)=>{const x=dist(a,b),y=dist(c,d);return x!==null&&y>1e-6?x/y:null;};
-  const mean=arr=>{const values=arr.filter(Number.isFinite);return values.length?values.reduce((a,b)=>a+b)/values.length:null;};
-  const value=(names,fallback)=>mean(names.map(n=>Number.isFinite(blend?.[n])?blend[n]:null)) ?? fallback ?? 0;
-  const eyes=mean([ratio(159,145,33,133),ratio(386,374,263,362)]);
-  const lips=ratio(13,14,61,291), brows=mean([ratio(105,159,33,133),ratio(334,386,263,362)]);
-  const smile=ratio(61,291,234,454);
-  const gaze=(inner,outer,iris,upper,lower)=>{
-    if (![inner,outer,iris,upper,lower].every(i=>f[i])) return null;
-    const across=difference(f[outer],f[inner]);
-    if(across.x<0)across.negate();
-    const vertical=difference(f[upper],f[lower]);
-    if (!usableDirection(across)||!usableDirection(vertical)) return null;
-    return [difference(f[iris],midpoint(f[inner],f[outer])).dot(across)/across.lengthSq()*3,
-      difference(f[iris],midpoint(f[upper],f[lower])).dot(vertical)/vertical.lengthSq()*2];
-  };
-  const looks=[gaze(133,33,468,159,145),gaze(362,263,473,386,374)].filter(Boolean);
-  const signed=(positive,negative,fallback)=>MathUtils.clamp(
-    (positive.concat(negative).some(n=>Number.isFinite(blend?.[n])) ?
-      value(positive,0)-value(negative,0) : fallback) || 0,-1,1);
-  return {
-    blink:unit(value(['eyeBlinkLeft','eyeBlinkRight'],eyes===null?0:(.27-eyes)/.22)),
-    jaw:unit(value(['jawOpen'],lips===null?0:(lips-.025)*2.8)),
-    brow:unit(value(['browInnerUp','browOuterUpLeft','browOuterUpRight'],brows===null?0:(brows-.3)*2.4)),
-    smile:unit(value(['mouthSmileLeft','mouthSmileRight'],smile===null?0:(smile-.32)*5)),
-    lookX:signed(['eyeLookOutLeft','eyeLookInRight'],['eyeLookInLeft','eyeLookOutRight'],mean(looks.map(x=>x[0]))),
-    lookY:signed(['eyeLookUpLeft','eyeLookUpRight'],['eyeLookDownLeft','eyeLookDownRight'],mean(looks.map(x=>x[1]))),
-  };
-}
-
 let reference;
 export function capturePose(frame,source='',caption='') {
   if (!frame || frame.xy?.length!==LANDMARK_COUNT || frame.usable?.length!==LANDMARK_COUNT ||
       !(frame.width>0 && frame.height>0 && Number.isFinite(frame.width/frame.height))) return null;
   const body=region(frame,0,33,frame.world?.pose,[[11,12],[11,13],[12,14],[23,24]]);
-  const pose=body.points,face=region(frame,33,478,null,[]).points;
+  const pose=body.points,face=region(frame,FACE_START,478,null,[]).points;
+  const hasFaceDepth=i=>Number.isFinite(nativeDepth(frame,FACE_START+i));
   const hands=HAND_STARTS.map((s,i)=>region(frame,s,21,frame.world?.hands?.[i],[[0,5],[0,9],[0,17],[5,17]]).points);
   const rig=reference??=createAvatarRig(Three);
   rig.apply({pose:'neutral',autoBlink:false});
@@ -197,11 +168,12 @@ export function capturePose(frame,source='',caption='') {
   const [eyeL,eyeR]=faceEyeL&&faceEyeR ? [faceEyeL,faceEyeR] : [pose[2],pose[5]];
   // MediaPipe pose uses 2 = left eye and 5 = right eye.
   const bodyEyes=midpoint(pose[2],pose[5]);
-  const faceUp=difference(face[10],face[152])??difference(bodyEyes,midpoint(pose[9],pose[10]));
-  move('head',between('eye.R','eye.L'),difference(eyeL,eyeR),
-    up.clone().applyQuaternion(worldRotation(bones.head)),faceUp);
+  const head=headAxes(face,hasFaceDepth);
+  const headUp=head.up??difference(bodyEyes,midpoint(pose[9],pose[10]));
+  move('head',between('eye.R','eye.L'),head.across??difference(eyeL,eyeR),
+    up.clone().applyQuaternion(worldRotation(bones.head)),headUp);
   if(rotations.head && scale && body.metricScale>0 && bodyEyes && finite3(frame.world?.pose?.[2]) && finite3(frame.world.pose[5])){
-    const eyes=midpoint(eyeL,eyeR);
+    const eyes=midpoint(eyeL,eyeR)??bodyEyes;
     const shoulderCenter=midpoint(worldPoint(bones['upperArm.L']),worldPoint(bones['upperArm.R']));
     const eyeCenter=midpoint(worldPoint(bones['eye.L']),worldPoint(bones['eye.R']));
     const measured=eyes.clone().sub(shoulders).multiplyScalar(scale).add(shoulderCenter);
@@ -275,11 +247,13 @@ export function capturePose(frame,source='',caption='') {
   const blendshapes=Object.fromEntries(Object.entries(support[1]?frame.face_expression??{}:{})
     .filter(([k,v])=>/^(brow|cheek|eye|jaw|mouth|nose|tongue)[A-Za-z]{1,35}$/.test(k)&&Number.isFinite(v))
     .map(([k,v])=>[k,unit(v)]));
+  const faceMotion=support[1]?facialMotion(face,blendshapes,hasFaceDepth):{};
   return {
     source:String(source),caption:String(caption),index:frame.index??frame.frame_index??null,
     frame_index:frame.frame_index??frame.index??null,time_valid:frame.time_valid!==false,
     timestamp_us:frame.timestamp_us??null,segment_id:frame.segment_id??null,
-    support,rotations,channels,hands:relative,face:support[1]?faceFromPoints(face,blendshapes):{},blendshapes,
+    support,rotations,channels,hands:relative,face:support[1]?facialControlsFromMotion(faceMotion):{},blendshapes,
+    ...(Object.keys(faceMotion).length?{faceMotion}:{}),
   };
 }
 
@@ -311,5 +285,6 @@ export function validCapture(c) {
     c.channels && Object.entries(c.channels).every(([id,row])=>jointIds.has(id)&&Number.isFinite(row?.flex)&&Math.abs(row.flex)<=180) &&
     Array.isArray(c.hands)&&c.hands.length===2&&c.hands.every(h=>Array.isArray(h)&&h.length===21&&h.every(p=>p===null||finite3(p))) &&
     c.face && Object.entries(c.face).every(([k,v])=>['blink','brow','smile','jaw','lookX','lookY'].includes(k)&&Number.isFinite(v)&&Math.abs(v)<=1) &&
+    (c.faceMotion===undefined || validFaceMotion(c.faceMotion)) &&
     c.blendshapes && Object.entries(c.blendshapes).every(([k,v])=>/^(brow|cheek|eye|jaw|mouth|nose|tongue)[A-Za-z]{1,35}$/.test(k)&&Number.isFinite(v)&&v>=0&&v<=1);
 }

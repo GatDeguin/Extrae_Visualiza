@@ -18,6 +18,25 @@ function add(map,key,values,factor=1){
   const row=map[key] || (map[key]={});
   for(const [id,angle] of Object.entries(values)) row[id]=(row[id]||0)+angle*factor;
 }
+const faceGroups={blink:/^eye(Blink|Squint|Wide)/,brow:/^brow/,smile:/^mouth(Smile|Frown|Dimple|Stretch)/,
+  jaw:/^(jaw|mouthClose)/,lookX:/^eyeLook(In|Out)/,lookY:/^eyeLook(Up|Down)/};
+function capturedFaceMotion(capture,input,face){
+  if(!capture?.support?.[1] || input.followExpression===false)return {};
+  // Imported actors may also implement detector channels outside the
+  // native skin palette, such as tongueOut or mouthRollLower.
+  const motion={...capture.blendshapes,...capture.faceMotion};
+  // A manual edit takes priority in its own region. For instance, opening
+  // the jaw manually still permits a captured wink or an asymmetric brow.
+  for(const [control,pattern] of Object.entries(faceGroups)){
+    if(Math.abs(face[control]-(capture.face?.[control]??0))<1e-6)continue;
+    for(const key of Object.keys(motion))if(pattern.test(key))delete motion[key];
+  }
+  return motion;
+}
+function directedGaze(motion,positive,negative,fallback){
+  if(!Number.isFinite(motion[positive])&&!Number.isFinite(motion[negative]))return fallback;
+  return (motion[positive]??0)-(motion[negative]??0);
+}
 function curl(map,side,amount){
   fingers.forEach((finger,i)=>{
     for(let j=1;j<=3;j++) add(map,`${finger}${j}.${side}`,{flex:amount*(j===2?1:.71)*(.42+.14*i)});
@@ -127,11 +146,20 @@ export function evaluatePose(state={}){
     const row=map[id]??={};
     for(const axis of ['flex','side'])if(Number.isFinite(target?.[axis]))row[axis]=target[axis];
   }
-  const input=state.face||{};const unit=(v)=>Number.isFinite(v)?Math.max(0,Math.min(1,v)):0;
+  const input=state.face?.followExpression===false?state.face:{...state.capture?.face,...state.face};
+  const unit=(v)=>Number.isFinite(v)?Math.max(0,Math.min(1,v)):0;
   const signed=(v)=>Number.isFinite(v)?Math.max(-1,Math.min(1,v)):0;
   const auto=(state.autoBlink??movement!=='none')?blinkAt(t):0;
   const face={blink:Math.max(unit(input.blink),auto),smile:unit(input.smile),brow:unit(input.brow),jaw:unit(input.jaw),lookX:signed(input.lookX),lookY:signed(input.lookY)};
+  const faceMotion=capturedFaceMotion(state.capture,input,face);
   add(map,'jaw',{flex:face.jaw*23});
-  for(const side of sides) add(map,'eye.'+side,{twist:face.lookX*27,flex:face.lookY*19});
-  return {channels:map,face,breath,shiftX};
+  const horizontalObserved=['eyeLookOutLeft','eyeLookInLeft','eyeLookOutRight','eyeLookInRight'].some(k=>Number.isFinite(faceMotion[k]));
+  const verticalObserved=['eyeLookUpLeft','eyeLookDownLeft','eyeLookUpRight','eyeLookDownRight'].some(k=>Number.isFinite(faceMotion[k]));
+  for(const side of sides){
+    const left=side==='L',suffix=left?'Left':'Right';
+    const x=directedGaze(faceMotion,(left?'eyeLookOut':'eyeLookIn')+suffix,(left?'eyeLookIn':'eyeLookOut')+suffix,horizontalObserved?0:face.lookX);
+    const y=directedGaze(faceMotion,'eyeLookUp'+suffix,'eyeLookDown'+suffix,verticalObserved?0:face.lookY);
+    add(map,'eye.'+side,{twist:x*27,flex:y*19});
+  }
+  return {channels:map,face,faceMotion,breath,shiftX};
 }

@@ -30,6 +30,18 @@ El mismo giro distal alcanza las manos del cuerpo completo en ambos GLB nativos.
 
 Los puntos de rostro pueden examinarse en toda su extensión. MANUS anima los controles que contiene cada personaje. La equivalencia entre un punto facial particular y un vértice de la piel requiere una correspondencia específica para ese personaje. Los archivos de observaciones y los tensores para entrenamiento proceden del extractor. El archivo de pose o de personaje exportado en MANUS representa la animación.
 
+## Movimiento de rostro en MANUS
+
+Para comparar una expresión, abrí **Comparar**, elegí **Rostro** y pausá la secuencia. Los dos visores reciben la misma muestra H553. La orientación de MANUS toma como referencia las esquinas externas de los ojos, la frente y la base de la nariz, igual que Avatar 3D. La mandíbula puede abrirse o desplazarse hacia un lado mientras la cabeza conserva su orientación. Cada ojo tiene su propia mirada y su propio cierre.
+
+En los dos cuerpos MANUS, la elevación interior y exterior de las cejas, el entrecejo, el contorno de los párpados, las mejillas y los labios mueven la piel. Las cejas y las pestañas acompañan esa deformación. Las comisuras pueden moverse de forma asimétrica y el redondeo, la presión y la apertura de los labios tienen controles distintos. Los otros personajes utilizan las articulaciones y las formas faciales que trae su propio GLB.
+
+Cuando el cuadro contiene coeficientes de MediaPipe, se conserva el valor observado, incluido el cero. Para los canales ausentes se estiman los movimientos que permiten los puntos visibles. Durante la reproducción se sostiene una región ocluida hasta 120 ms desde su última observación. Al pausar o saltar de cuadro se muestra la muestra elegida. **Piel con ajuste visual (.glb)** guarda las deformaciones visibles. El JSON de pose conserva la captura original con sus coeficientes y los controles derivados en `capture.faceMotion`.
+
+Se compararon 324 cuadros con rostro de una toma de LSA-T y 50 de LSA64, en los dos cuerpos nativos. En el femenino de LSA-T, usando sólo los puntos, el movimiento de la ceja izquierda coincidió en dirección con 191 de 209 cambios observados y el de la derecha con 203 de 215. Antes coincidían 25 y 24, respectivamente. Con los coeficientes originales, el error de apertura de la boca bajó de 0,066 a 0,050 distancias interoculares. En LSA64, el error de apertura palpebral con coeficientes aumentó en esta toma. Las medidas comparan el movimiento con los puntos observados en cámara. La lectura lingüística de la expresión requiere evaluación por señantes de LSA. [Mediciones por rasgo, cuerpo y fuente](verificacion/rostro-manus.json)
+
+![Tres cuadros de LSA-T que muestran las cejas elevadas, los párpados casi cerrados y los labios abiertos en Avatar 3D y en las dos versiones de MANUS](verificacion/rostro-manus.jpg)
+
 ## Brazos delante del cuerpo y contacto entre las manos
 
 Al reproducir una captura, el frente del señante sigue la orientación de su pecho. Si la estimación de profundidad deja un brazo activo detrás de la espalda, MANUS lleva la muñeca al espacio anterior y elige una posición de codo compatible con la longitud de ambos huesos. Girar la cámara permite ver la corrección de perfil. Un brazo que pasa lateralmente junto a las costillas puede seguir allí. Las manos pueden tocarse y cruzarse en la imagen conservando una delante de la otra.

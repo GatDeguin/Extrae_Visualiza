@@ -8,7 +8,12 @@ import {createCharacterAnatomy} from './studio-character-anatomy.js';
 const clamp=T.MathUtils.clamp, clothingNames=new Set(Object.values(OUTFITS).flat());
 const outfits={original:'Original',formal:'Formal',shirt:'Camisa',tee:'Remera'};
 const movements={breathe:['Respiración',4.65],walk:['Marcha en el lugar',1.19],wave:['Saludo',1.18],squat:['Sentadilla',3.5]};
-const faceLinks={blink:['eyeBlinkLeft','eyeBlinkRight','blink'],smile:['mouthSmileLeft','mouthSmileRight','smile'],brow:['browInnerUp','browOuterUpLeft','browOuterUpRight','brow'],jaw:['jawOpen'],lookX:['eyeLookInLeft','eyeLookOutLeft'],lookY:['eyeLookUpLeft','eyeLookDownLeft']};
+const faceLinks={
+  blink:['eyeBlinkLeft','eyeBlinkRight','blink'],smile:['mouthSmileLeft','mouthSmileRight','smile'],
+  brow:['browInnerUp','browOuterUpLeft','browOuterUpRight','brow'],jaw:['jawOpen'],
+  lookX:['eyeLookOutLeft','eyeLookInRight','eyeLookInLeft','eyeLookOutRight'],
+  lookY:['eyeLookUpLeft','eyeLookUpRight','eyeLookDownLeft','eyeLookDownRight']
+};
 function texNormal(kind,anisotropy){
   const n=128,c=document.createElement('canvas');c.width=c.height=n;
   const ctx=c.getContext('2d'),pixels=ctx.createImageData(n,n),heights=new Float32Array(n*n);
@@ -104,24 +109,23 @@ function restore(rows){
     if(m)for(let i=0;i<m.length;i++)node.morphTargetInfluences[i]=m[i];
   }
 }
-function express(meshes,values,state){
+function express(meshes,values,state,motion={}){
   const face=state.face||{},recipe=EXPRESSIONS[face.expression]||{},strength=clamp(face.strength??face.expressionStrength??1,0,1);
   const targets={};for(const [key,value] of Object.entries(recipe))targets[key]=value*strength;
   function add(keys,value){if(value>0)for(const key of keys)targets[key]=Math.max(targets[key]||0,value);}
-  for(const id of ['blink','smile','brow','jaw'])add(faceLinks[id],values[id]);
-  add(['eyeLookInLeft','eyeLookOutRight'],Math.max(0,values.lookX)*.7);add(['eyeLookOutLeft','eyeLookInRight'],Math.max(0,-values.lookX)*.7);
-  add(['eyeLookUpLeft','eyeLookUpRight'],Math.max(0,values.lookY)*.7);add(['eyeLookDownLeft','eyeLookDownRight'],Math.max(0,-values.lookY)*.7);
-  if(state.capture){
-    // Preserve the detector's left/right coefficients and non-manual features
-    // available on this actor. A manually edited control takes priority.
-    const controlFor=k=>k.startsWith('eyeBlink')?'blink':k.startsWith('mouthSmile')?'smile':
-      /^brow(Inner|Outer)Up/.test(k)?'brow':k==='jawOpen'?'jaw':/^eyeLook(In|Out)/.test(k)?'lookX':
-      /^eyeLook(Up|Down)/.test(k)?'lookY':null;
-    for(const [key,v] of Object.entries(state.capture.blendshapes)){
-      const id=controlFor(key);
-      if(!id||face[id]===state.capture.face[id])targets[key]=v;
-    }
+  for(const id of ['blink','smile','brow','jaw']){
+    const keys=faceLinks[id];
+    add(keys.some(key=>Object.hasOwn(motion,key))?keys.filter(key=>key===id):keys,values[id]);
   }
+  if(!Object.keys(motion).some(k=>/^eyeLook(In|Out)/.test(k))){
+    add(['eyeLookOutLeft','eyeLookInRight'],Math.max(0,values.lookX)*.7);add(['eyeLookInLeft','eyeLookOutRight'],Math.max(0,-values.lookX)*.7);
+  }
+  if(!Object.keys(motion).some(k=>/^eyeLook(Up|Down)/.test(k))){
+    add(['eyeLookUpLeft','eyeLookUpRight'],Math.max(0,values.lookY)*.7);add(['eyeLookDownLeft','eyeLookDownRight'],Math.max(0,-values.lookY)*.7);
+  }
+  // The canonical rig has already applied observation masks and manual
+  // overrides. Only morphs actually present on this actor are assigned.
+  Object.assign(targets,motion);
   for(const mesh of meshes)for(const [key,value] of Object.entries(targets)){
     const index=mesh.morphTargetDictionary[key];if(index!=null)mesh.morphTargetInfluences[index]=value;
   }
@@ -185,7 +189,7 @@ export function createStudioCharacter(gltf,{id,name,anisotropy=1}={}){
       b.quaternion.multiply(new T.Quaternion().setFromEuler(new T.Euler(...angles.map(a=>T.MathUtils.degToRad(clamp(a,-180,180))))));
     }
     if(!clip&&next.ground!==false)retarget.alignFloor();
-    express(morphs,driver.faceValues,next);
+    express(morphs,driver.faceValues,next,driver.faceMotion);
     root.updateMatrixWorld(true);atlas.update(layers,selected);
   }
   function setMode(next,flags=layers,id=selected){

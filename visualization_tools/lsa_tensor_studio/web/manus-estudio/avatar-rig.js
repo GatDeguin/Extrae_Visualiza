@@ -72,6 +72,9 @@ export function getJointControls(id){
 function clamp(n,min,max){return Math.max(min,Math.min(max,n));}
 const rad=Math.PI/180;
 const lateralFace={blink:['eyeBlinkLeft','eyeBlinkRight'],brow:['browOuterUpLeft','browOuterUpRight'],smile:['mouthSmileLeft','mouthSmileRight']};
+export function hasRegionalBrow(motion){
+  return ['browInnerUp','browInnerUpLeft','browInnerUpRight','browOuterUpLeft','browOuterUpRight'].some(key=>Number.isFinite(motion[key]));
+}
 
 // The native MakeHuman meshes are in the same metre-based bind frame as the
 // skeleton, with anatomical left at positive X. A signed copy of each authored
@@ -101,16 +104,20 @@ function addLateralFaceMorphs(THREE,mesh){
   }
 }
 
-function captureFaceSides(face,capture){
-  const blends=capture?.blendshapes;
+function captureFaceSides(face,capture,blends){
   for(const [key,[left,right]] of Object.entries(lateralFace)){
     let delta=0;
-    if(capture?.support?.[1]>0 && Number.isFinite(blends?.[left]) && Number.isFinite(blends?.[right])
-      && Math.abs(face[key]-capture.face[key])<1e-6){
+    const hasLeft=Number.isFinite(blends[left]),hasRight=Number.isFinite(blends[right]);
+    if(hasLeft && hasRight){
       // Inner brow elevation is the common third channel in capturePose().
       const outer=key==='brow' && Number.isFinite(blends.browInnerUp) ? 2/3 : 1;
       const room=Math.min(face[key],1-face[key]);
       delta=clamp((blends[left]-blends[right])*outer/2,-room,room);
+    }else if(capture?.faceMotion && (hasLeft||hasRight) && key!=='brow'){
+      // A one-sided observation must not close both eyelids or pull both
+      // mouth corners. During playback a briefly lost side can be held.
+      face[key]=((blends[left]??0)+(blends[right]??0))/2;
+      delta=((blends[left]??0)-(blends[right]??0))/2;
     }
     face[key+'.asymmetry']=delta;
   }
@@ -132,6 +139,7 @@ export function createAvatarRig(THREE,{rest=BINDING}={}){
   root.updateMatrixWorld(true);
   const skeleton=new THREE.Skeleton(names.map(k=>bones[k]));
   const boundSkeletons=new Set([skeleton]),boundMeshes=new Set(),morphs=new Map(),surfaceDetails=new Set();
+  const faceSurfaceMeshes=new Set();
   const jointTissue=new Map();
   const X=new THREE.Vector3(1,0,0),Y=new THREE.Vector3(0,1,0),Z=new THREE.Vector3(0,0,1);
   const longitudinal=(a,b)=>points[b].clone().sub(points[a]).normalize();
@@ -187,12 +195,13 @@ export function createAvatarRig(THREE,{rest=BINDING}={}){
     return bones[id]?{bone:bones[id],axis:ends[id].clone().sub(points[id]).normalize()}:null;
   }));
   const api={root,bones,names,skeleton,parents,faceValues:{},muscleValues:{},channels:{},apply,bindScene,unbindScene,getJointWorld,getHandAttachment,pickJoint,
+    hasFaceSurface:mesh=>faceSurfaceMeshes.has(mesh),
     getJointControls, getJointInfo:(id)=>infoById[canonicalJoint(id)],getSkinMatrix,rest:byName};
   let solveContact,boundVariant='male';
   function apply(state={}){
     for(const tissue of jointTissue.values())tissue.restore();
     const result=evaluatePose(state);const channels=result.channels;
-    captureFaceSides(result.face,state.capture);
+    captureFaceSides(result.face,state.capture,result.faceMotion);
     for(const s of ['L','R']){
       const upper=channels['upperArm.'+s]||{};
       const lift=Math.max(0,(upper.side||0)-16)*.18+Math.max(0,(upper.flex||0)-66)*.13;
@@ -223,6 +232,11 @@ export function createAvatarRig(THREE,{rest=BINDING}={}){
         if(axis && value) bone.quaternion.multiply(tmpQ.setFromAxisAngle(axis,value*rad));
       }
     }
+    // These small translations are in the head's authored local frame.
+    // Teeth and the mandibular skin follow the same jaw joint.
+    const fm=result.faceMotion;
+    bones.jaw.position.x+=.006*((fm.jawLeft??0)-(fm.jawRight??0));
+    bones.jaw.position.z+=.006*(fm.jawForward??0);
     api.surfaceStatus='';
     const hands=[null,null];
     if(state.handSurfaceFrame&&state.capture){
@@ -234,7 +248,7 @@ export function createAvatarRig(THREE,{rest=BINDING}={}){
       if(counts.some(Boolean))api.surfaceStatus='Giro distal estimado en el personaje · mano izq. '+counts[0]+'/5 · mano der. '+counts[1]+'/5';
     }
     if(surfaceDetails.size){
-      const weights=nativeSurfaceWeights(state.capture?state.handSurfaceFrame:null,hands);
+      const weights=nativeSurfaceWeights(state.capture?state.handSurfaceFrame:null,hands,state.faceSurface===false?{}:fm);
       for(const applyDetail of surfaceDetails)applyDetail(weights);
     }
     const b=result.breath; bones.chest.scale.set(1+.007*b,1+.0015*b,1+.009*b);
@@ -271,12 +285,18 @@ export function createAvatarRig(THREE,{rest=BINDING}={}){
       const loaded=clamp((hip+9)/56,0,1);
       muscles['quadriceps.'+side]=clamp(knee/93,0,1)*loaded;
     }
-    for(const [mesh,targets] of morphs){for(const [key,index] of targets) mesh.morphTargetInfluences[index]=result.face[key]??muscles[key]??0;}
+    const regionalBrow=state.faceSurface!==false&&hasRegionalBrow(fm);
+    for(const [mesh,targets] of morphs){
+      for(const [key,index] of targets){
+        const sculptedBrow=regionalBrow&&faceSurfaceMeshes.has(mesh)&&key.startsWith('brow');
+        mesh.morphTargetInfluences[index]=sculptedBrow?0:result.face[key]??muscles[key]??0;
+      }
+    }
     for(const tissue of jointTissue.values())tissue.apply(state.avoidIntersections===true&&!!state.capture);
     result.muscles=muscles;api.muscleValues=muscles;
     // Cached bounds from a different pose can otherwise discard valid ray hits.
     for(const mesh of boundMeshes){mesh.boundingSphere=null;mesh.boundingBox=null;}
-    api.faceValues=result.face;api.channels=channels;api.floorOffset=offset;
+    api.faceValues=result.face;api.faceMotion=fm;api.channels=channels;api.floorOffset=offset;
     return {...result,floorOffset:offset};
   }
   function getJointWorld(name,target=new THREE.Vector3()){
@@ -300,6 +320,7 @@ export function createAvatarRig(THREE,{rest=BINDING}={}){
     scene.updateWorldMatrix(true,true);
     scene.traverse(mesh=>{
       if(!mesh.isMesh) return;
+      if(scene.hasFaceSurface)faceSurfaceMeshes.add(mesh);
       if(mesh.morphTargetDictionary && mesh.morphTargetInfluences){
         if(['female','male'].includes(scene.userData.variant))addLateralFaceMorphs(THREE,mesh);
         const targets=[];
@@ -337,7 +358,7 @@ export function createAvatarRig(THREE,{rest=BINDING}={}){
     for(const mesh of group.localMeshes){
       const tissue=jointTissue.get(mesh);
       if(tissue){tissue.restore();tissue.apply(false);jointTissue.delete(mesh);}
-      morphs.delete(mesh);boundMeshes.delete(mesh);
+      faceSurfaceMeshes.delete(mesh);morphs.delete(mesh);boundMeshes.delete(mesh);
     }
     for(const sk of group.localSkeletons.values()){boundSkeletons.delete(sk);sk.dispose();}
     bindings.delete(scene);

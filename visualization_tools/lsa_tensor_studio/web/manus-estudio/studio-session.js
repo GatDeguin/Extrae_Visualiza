@@ -76,6 +76,7 @@ export function parsePoseFile(doc,previous,actorId){
   for(const row of FACE_CONTROLS)if(doc.face?.[row.id]!=null){check(bounded(doc.face[row.id],row.min,row.max));state.face[row.id]=doc.face[row.id];}
   if(['neutral','smile','joy','surprise','serious'].includes(doc.face?.expression))state.face.expression=doc.face.expression;
   if(bounded(doc.face?.strength,0,1))state.face.strength=doc.face.strength;
+  if(doc.face?.followExpression===false)state.face.followExpression=false;
   for(const [id,rows] of Object.entries(doc.rawByActor||{})){check(safeKey(id));state.rawByActor[id]=cleanRaw(rows);}
   const clip=doc.clip;check(!clip||typeof clip.id==='string'&&typeof clip.label==='string'&&bounded(clip.duration,.00001,1e6));
   return {state,clip,movingPose:!!doc.movingPose,full:true};

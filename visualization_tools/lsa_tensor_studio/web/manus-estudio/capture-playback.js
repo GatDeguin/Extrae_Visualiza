@@ -1,5 +1,6 @@
 import {Quaternion,Vector3} from './vendor/three.core.min.js';
 import {palmOrientation} from './lsa-capture.js';
+import {facialControlsFromMotion} from './face-motion.js';
 
 // Media time, independent of display refresh and the user's playback speed.
 const HOLD_US=120000;
@@ -62,7 +63,17 @@ function displayCopy(c){
 
 export function createCapturePlayback(){
   let prev,streamId,lastObserved,lastFace,hands=[],result;
-  function reset(){prev=null;lastObserved=null;lastFace=null;hands=[];result=null;streamId=null;}
+  const lastFaceChannels=new Map();
+  function faceAtTime(observed,t){
+    const missing={};
+    for(const [key,prior] of lastFaceChannels){
+      if(t-prior.time>HOLD_US)lastFaceChannels.delete(key);
+      else if(!Object.hasOwn(observed,key))missing[key]=prior.value;
+    }
+    for(const [key,value] of Object.entries(observed))lastFaceChannels.set(key,{value,time:t});
+    return missing;
+  }
+  function reset(){prev=null;lastObserved=null;lastFace=null;hands=[];result=null;streamId=null;lastFaceChannels.clear();}
   function update(raw,playing,stream){
     if(!raw){reset();return {capture:null,notice:''};}
     const t=raw.timestamp_us;
@@ -74,7 +85,7 @@ export function createCapturePlayback(){
       && raw.index>prev.index && t>prev.timestamp_us && t-prev.timestamp_us<=HOLD_US);
     if(!continuous)reset();
     const sameSegment=continuous && prev.segment_id===raw.segment_id;
-    if(!sameSegment){hands=[];lastFace=null;}
+    if(!sameSegment){hands=[];lastFace=null;lastFaceChannels.clear();}
     let capture=raw,notice='';
     if(raw.support.some(Boolean)){
       if(sameSegment){
@@ -86,11 +97,32 @@ export function createCapturePlayback(){
       }
       lastObserved=capture;
       const held=[];
-      if(raw.support[1])lastFace=raw;
+      if(raw.support[1]){
+        // Keep the clock per coefficient. A visible mouth does not refresh the
+        // last observation of an occluded eyelid. A newly observed zero wins.
+        const observed=raw.faceMotion||{};
+        if(Number.isFinite(raw.blendshapes?.browInnerUp)){
+          // A measured common brow replaces older estimates of either side.
+          lastFaceChannels.delete('browInnerUpLeft');
+          lastFaceChannels.delete('browInnerUpRight');
+        }
+        const missing=faceAtTime(observed,t);
+        if(Object.keys(missing).length){
+          capture=displayCopy(capture);
+          capture.faceMotion={...missing,...observed};
+          capture.face=facialControlsFromMotion(capture.faceMotion);
+          held.push('regiones del rostro');
+        }
+        lastFace=raw;
+      }
       else if(lastFace && t-lastFace.timestamp_us<=HOLD_US){
         capture=displayCopy(lastObserved);
         capture.face=lastFace.face;
         capture.blendshapes=lastFace.blendshapes;
+        if(lastFace.faceMotion){
+          capture.faceMotion=faceAtTime({},t);
+          capture.face=facialControlsFromMotion(capture.faceMotion);
+        }
         capture.support[1]=lastFace.support[1];
         // If pose landmarks still locate the head, use that current rotation.
         if(!capture.rotations.head && lastFace.rotations.head)capture.rotations.head=lastFace.rotations.head;
@@ -107,6 +139,12 @@ export function createCapturePlayback(){
       if(held.length)notice='Pose anterior de '+held.join(' y ')+' · sin observación';
     }else if(continuous && lastObserved && t-lastObserved.timestamp_us<=HOLD_US){
       capture=lastObserved;
+      if(sameSegment && lastFace?.faceMotion){
+        capture=displayCopy(lastObserved);
+        capture.faceMotion=faceAtTime({},t);
+        capture.face=facialControlsFromMotion(capture.faceMotion);
+        capture.support[1]=Object.keys(capture.faceMotion).length?lastFace.support[1]:0;
+      }
       notice='Sin observación · se mantiene el cuadro '+lastObserved.frame_index;
     }
     prev=raw;streamId=stream;
