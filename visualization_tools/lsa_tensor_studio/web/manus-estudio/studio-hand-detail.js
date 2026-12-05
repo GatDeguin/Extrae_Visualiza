@@ -4,6 +4,7 @@ import {createAtlasHandMaterial,attachHandThickness} from './skin.js';
 import {createAnatomy} from './anatomy.js';
 import {updateTissue} from './tissue.js';
 import {capturedSurfaceCues,applyCapturedRoll} from './capture-surface.js';
+import {bindNativeSurface,nativeSurfaceWeights} from './native-surface.js';
 import {resolvedHand} from './studio-hands.js';
 import {driveDetailHand} from './lsa-capture.js';
 
@@ -37,9 +38,10 @@ function mapName(id,side){
 // renderer, lighting and export controls. Coordinates are wrist-local metres.
 export async function createHandDetail({loader,renderer,side}){
   if(!['left','right'].includes(side))throw Error('Lado de mano no válido.');
-  const [gltf,table,dark,zones,thickness]=await Promise.all([
+  const [gltf,table,dark,zones,thickness,shape]=await Promise.all([
     loader.loadAsync(asset(side+'.glb')),loadPoses(),texture('skin-dark.jpg',THREE.SRGBColorSpace),
-    texture('tissue-zones.png',THREE.NoColorSpace),fetch(asset(side+'-thickness.bin')).then(r=>{if(!r.ok)throw Error('Falta el mapa de espesores de mano.');return r.arrayBuffer();})
+    texture('tissue-zones.png',THREE.NoColorSpace),fetch(asset(side+'-thickness.bin')).then(r=>{if(!r.ok)throw Error('Falta el mapa de espesores de mano.');return r.arrayBuffer();}),
+    fetch(asset(side+'.surface.bin')).then(r=>{if(!r.ok)throw Error('Falta el detalle de la mano.');return r.arrayBuffer();})
   ]);
   const root=new THREE.Group(),hand=gltf.scene,skinMeshes=[];
   root.name=side==='left'?'Detalle_mano_izquierda':'Detalle_mano_derecha';root.add(hand);
@@ -53,6 +55,7 @@ export async function createHandDetail({loader,renderer,side}){
   const toneDefault=1,skin=createAtlasHandMaterial(THREE,skinMeshes[0].material,dark,{tone:toneDefault,zones,microDetail:!!renderer?.isWebGLRenderer});
   skinMeshes.forEach(m=>{m.frustumCulled=false;m.material=skin.skin;m.castShadow=true;m.receiveShadow=true;});
   const rig=new HandRig(hand,table[side]);const turn=new THREE.Quaternion(),baseNormal=skin.skin.normalScale.clone();
+  const surface=bindNativeSurface(skinMeshes[0],shape);
   const layers={bones:true,tendons:true,muscles:true};let anatomy=null,items=[],selected=null,mode='skin',tone=toneDefault;
   let lastPose='',lastCapture=null,lastSurfaceFrame=null,surfaceStatus='';
   const distal=DIGITS.map(d=>{
@@ -87,6 +90,7 @@ export async function createHandDetail({loader,renderer,side}){
     }
     if(capture)driveDetailHand(rig,side,capture.hands[side==='left'?0:1]);
     const cues=capturedSurfaceCues(frame,side);
+    surface(nativeSurfaceWeights(null,side==='left'?[cues,null]:[null,cues]));
     const turns=applyCapturedRoll(distal,cues,turn);
     const lift=updateTissue(skinMeshes,rig,h.preset,h.overrides,h.spread,cues?.opposition);
     const changes=[];

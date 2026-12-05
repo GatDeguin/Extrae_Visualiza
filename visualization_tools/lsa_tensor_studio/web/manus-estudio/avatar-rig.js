@@ -1,5 +1,6 @@
 import { BINDING, SOLE } from './avatar-binding.js';
 import {capturedSurfaceCues,applyCapturedRoll} from './capture-surface.js';
+import {nativeSurfaceWeights} from './native-surface.js';
 import { POSES, MOVEMENTS, evaluatePose } from './avatar-poses.js';
 export { POSES, MOVEMENTS };
 export const FACE_CONTROLS=Object.freeze([
@@ -128,7 +129,7 @@ export function createAvatarRig(THREE,{rest=BINDING}={}){
   }
   root.updateMatrixWorld(true);
   const skeleton=new THREE.Skeleton(names.map(k=>bones[k]));
-  const boundSkeletons=new Set([skeleton]),boundMeshes=new Set(),morphs=new Map();
+  const boundSkeletons=new Set([skeleton]),boundMeshes=new Set(),morphs=new Map(),surfaceDetails=new Set();
   const X=new THREE.Vector3(1,0,0),Y=new THREE.Vector3(0,1,0),Z=new THREE.Vector3(0,0,1);
   const longitudinal=(a,b)=>points[b].clone().sub(points[a]).normalize();
   const skinnedAxes={},handBasis={},elbowAngle={};
@@ -218,12 +219,18 @@ export function createAvatarRig(THREE,{rest=BINDING}={}){
       }
     }
     api.surfaceStatus='';
+    const hands=[null,null];
     if(state.handSurfaceFrame&&state.capture){
       const counts=['left','right'].map((side,i)=>{
         const cues=state.hands?.[side]?.enabled?null:capturedSurfaceCues(state.handSurfaceFrame,side);
+        hands[i]=cues;
         return applyCapturedRoll(distalLinks[i],cues,tmpQ);
       });
       if(counts.some(Boolean))api.surfaceStatus='Giro distal estimado en el personaje · mano izq. '+counts[0]+'/5 · mano der. '+counts[1]+'/5';
+    }
+    if(surfaceDetails.size){
+      const weights=nativeSurfaceWeights(state.capture?state.handSurfaceFrame:null,hands);
+      for(const applyDetail of surfaceDetails)applyDetail(weights);
     }
     const b=result.breath; bones.chest.scale.set(1+.007*b,1+.0015*b,1+.009*b);
     bones.pelvis.position.x+=result.shiftX;
@@ -274,6 +281,7 @@ export function createAvatarRig(THREE,{rest=BINDING}={}){
   const bindings=new WeakMap();
   function bindScene(scene){
     if(bindings.has(scene)) return bindings.get(scene).summary;
+    if(scene.applySurfaceDetail)surfaceDetails.add(scene.applySurfaceDetail);
     const localMeshes=[],localSkeletons=new Map();let missing=0;
     scene.updateWorldMatrix(true,true);
     scene.traverse(mesh=>{
@@ -307,6 +315,7 @@ export function createAvatarRig(THREE,{rest=BINDING}={}){
   }
   function unbindScene(scene){
     const group=bindings.get(scene);if(!group)return;
+    if(scene.applySurfaceDetail){scene.applySurfaceDetail({});surfaceDetails.delete(scene.applySurfaceDetail);}
     for(const mesh of group.localMeshes){morphs.delete(mesh);boundMeshes.delete(mesh);}
     for(const sk of group.localSkeletons.values()){boundSkeletons.delete(sk);sk.dispose();}
     bindings.delete(scene);

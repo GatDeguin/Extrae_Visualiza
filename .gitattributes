@@ -8,6 +8,7 @@
 *.glb binary
 *.task binary
 *.wasm binary
+*.onnx binary
 *.bin binary
 *.jpg binary
 *.png binary

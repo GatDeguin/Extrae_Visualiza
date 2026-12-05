@@ -41,6 +41,13 @@ EXPLORER_FILES = {
     "index.html", "pages/studio.mjs", "pages/studio.css", "pages/profiles.mjs", "pages/frames.mjs",
     "pages/corpus-browser.mjs", "pages/corpus.mjs", "pages/corpus-native.mjs", "pages/corpus-sequence.mjs", "pages/repos-train.mjs",
     "pages/local-digest.mjs", "pages/prediction.mjs",
+    "pages/signer.mjs", "pages/signer-repertoire.mjs", "pages/signer-retrieval.mjs",
+    "pages/signer-asr.mjs", "pages/signer-asr-worker.mjs",
+    "pages/vendor/asr/transformers.min.js", "pages/vendor/asr/ort-wasm-simd.wasm",
+    *("pages/vendor/asr/whisper-tiny/" + file for file in (
+        "config.json", "generation_config.json", "preprocessor_config.json", "tokenizer.json", "tokenizer_config.json",
+        "onnx/encoder_model_quantized.onnx", "onnx/decoder_model_merged_quantized.onnx",
+    )),
     "pages/datasets/lsat.json", "pages/datasets/lsa64.json", "pages/manus-poses.json", "pages/manus-poses.mjs",
     "pages/topology.json", "pages/canonical-face.json", "pages/calibration.mjs", "pages/record-viewport.mjs",
     "pages/subtitulos.mjs", "pages/evaluacion.html", "pages/evaluacion.mjs", "safari_prototype/site/landmarker.mjs",

@@ -63,3 +63,20 @@ h2{font-size:1.03rem;font-weight:650;letter-spacing:-.025em;margin:0 0 .9rem}.vi
 .scan #source { opacity: 0; pointer-events: none; }
 .scan #sampled-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .scan #sampled-video[hidden] { display: none; }
+.signer-panel {margin-bottom:1rem;padding:1rem clamp(.85rem,2vw,1.5rem);border:1px solid #a9bfb0;border-radius:.8rem;background:#f7fbf6}
+.signer-panel h2 {font-size:1.2rem;margin:0 0 .5rem}
+.signer-panel p {max-width:90ch;margin:.5rem 0 .75rem;line-height:1.45;font-size:.9rem}
+.signer-panel label {font-size:.88rem;font-weight:600}
+.signer-panel textarea {width:100%;max-width:54rem;display:block;margin:.35rem 0 .65rem;resize:vertical;font:inherit;color:var(--ink);line-height:1.5;border:1px solid #91a599;border-radius:.4rem;padding:.55rem .7rem}
+.signer-actions {display:flex;align-items:center;gap:.5rem .85rem;flex-wrap:wrap}
+.signer-panel button,.signer-panel select {max-width:100%;padding:.5rem .75rem;border:1px solid #91a599;border-radius:.4rem;background:white;color:var(--ink)}
+.signer-panel label input,.signer-panel label select {max-width:100%;font-weight:400}
+#signer-play {background:#185c45;color:white;border-color:#185c45}
+#source-signer[aria-expanded=true] {background:var(--ink);color:white}
+#signer-status {font-weight:600}
+#signer-matches {padding:0;display:flex;flex-wrap:wrap;gap:.35rem;list-style:none}
+#signer-matches li {padding:.28rem .55rem;border-radius:.3rem;background:#e1ece3;font-size:.83rem}
+#signer-matches [data-type=missing] {background:#f8ead6;color:#693c0b}
+#signer-matches [aria-current=true] {outline:2px solid #316449}
+.signer-panel details {margin:.8rem 0 0;border-top:1px solid #c7d5c9;padding-top:.65rem}
+@media(max-width:580px){.signer-actions label {flex-basis:100%}.signer-panel select,.signer-panel input[type=file]{display:block;margin-top:.3rem}}

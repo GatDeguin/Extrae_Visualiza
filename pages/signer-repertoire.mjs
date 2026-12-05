@@ -1,0 +1,131 @@
+import {provenance} from './corpus.mjs';
+import {openNativePose} from './corpus-native.mjs';
+import {readSequence} from './corpus-sequence.mjs';
+
+// Accents, question/exclamation marks and quantitative notation can change
+// the intended utterance. Keep them when comparing whole published phrases.
+function words(text) {
+  const terms=/[+−-]?\d+(?:[.,:/-]\d+)*|[\p{L}\p{M}]+|[\p{N}]+|[\p{S}¿?¡!%‰°/\-]/gu;
+  return Array.from(text.matchAll(terms), match=>({
+    key:match[0].normalize('NFC').toLocaleLowerCase('es'), start:match.index, end:match.index+match[0].length
+  }));
+}
+const key = text=>words(text).map(word=>word.key).join(' ');
+const fitRole = role=>['train','ajuste'].includes(role);
+
+export function eligibleSign(row) {
+  if (row.split!=='train' || !row.text?.trim()) return false;
+  return row.dataset==='lsat' ? fitRole(row.local_role) :
+    row.dataset==='lsa64' && (!row.local_role || fitRole(row.local_role));
+}
+
+export function buildSignIndex(entries) {
+  // Callers put imported and locally extracted H553 ahead of remote poses.
+  const phrases=new Map(), labels=new Map();
+  for (const entry of entries) {
+    if (!eligibleSign(entry.row)) continue;
+    const bank=entry.row.dataset==='lsat' ? phrases : labels;
+    const terms=key(entry.row.text);
+    if (terms && !bank.has(terms)) bank.set(terms,entry);
+  }
+  const maxLabelWords=Math.max(1,...Array.from(labels.keys(),label=>label.split(' ').length));
+  return {phrases,labels,maxLabelWords};
+}
+
+export function matchSigns(text,index) {
+  const tokens=words(text), full=tokens.map(t=>t.key).join(' ');
+  const phrase=index.phrases.get(full);
+  if (phrase) return [{type:'phrase',text,entry:phrase}];
+  const spans=[];
+  for (let i=0;i<tokens.length;) {
+    let length=Math.min(index.maxLabelWords,tokens.length-i), entry;
+    while (length) {
+      entry=index.labels.get(tokens.slice(i,i+length).map(t=>t.key).join(' '));
+      if (entry) break;
+      length--;
+    }
+    const start=tokens[i].start, end=tokens[i+(length || 1)-1].end;
+    if (!entry && spans.at(-1)?.type==='missing') {
+      const last=spans.at(-1);
+      last.text=text.slice(last.start,end);
+    } else {
+      spans.push({type:entry?'label':'missing',text:text.slice(start,end),start,entry});
+    }
+    i+=length || 1;
+  }
+  return spans;
+}
+
+export function createRepertoire(catalog, localStudio) {
+  const imported=new Map(), local=[];
+  let warning='';
+  async function load(signal) {
+    await catalog.bank('lsa64');
+    signal.throwIfAborted();
+    if (localStudio) {
+      try {
+        const response=await fetch('/api/library',{signal});
+        if (!response.ok) throw Error();
+        const {packages}=await response.json();
+        const staged=[];
+        for (const card of packages) {
+          const info=card.library, dataset=({'LSA-T':'lsat',LSA64:'lsa64'})[info?.corpus];
+          if (!dataset || info.official_split!=='train' || !info.text) continue;
+          const base=(await catalog.bank(dataset)).get(info.clip_id);
+          if (!base || base.split!==info.official_split || base.text && base.text!==info.text) continue;
+          const row={...base,text:info.text,local_role:info.local_role};
+          if (eligibleSign(row)) staged.push({row,packageId:card.id});
+        }
+        signal.throwIfAborted();
+        local.splice(0,local.length,...staged);
+        warning='';
+      } catch (error) {
+        if (signal.aborted) throw error;
+        warning='La biblioteca de la PC no está disponible.';
+      }
+    }
+    signal.throwIfAborted();
+  }
+  function index() {
+    const native=[];
+    for (const dataset of ['lsa64','lsat']) {
+      for (const row of catalog.loaded(dataset)?.values() || []) {
+        if (row.pose_url && eligibleSign(row)) native.push({row});
+      }
+    }
+    return buildSignIndex([...imported.values(),...local,...native]);
+  }
+  async function addFile(file,signal) {
+    const raw=JSON.parse(await file.text());
+    if (raw.schema!=='lsa-pages-sequence/1' || !['lsa64','lsat'].includes(raw.dataset))
+      throw Error('Elegí una secuencia H553 exportada de LSA64 o LSA-T con su referencia.');
+    const row=(await catalog.bank(raw.dataset)).get(raw.id);
+    const data=readSequence(raw,row);
+    const reference={...row,text:data.text,local_role:data.local_role};
+    if (row.local_role && raw.local_role && row.local_role!==raw.local_role)
+      throw Error('La partición local difiere del índice.');
+    if (!eligibleSign(reference)) throw Error('Se requiere una referencia de Train. En LSA-T también debe pertenecer al ajuste local.');
+    signal.throwIfAborted();
+    imported.set(reference.dataset+'/'+reference.id,{row:reference,data});
+    return data.text;
+  }
+  async function open(entry,signal) {
+    const {row,packageId}=entry;
+    let data=entry.data;
+    if (packageId) {
+      const response=await fetch('/api/web-sequence?id='+encodeURIComponent(packageId),{signal});
+      if (!response.ok) throw Error('No se pudo abrir el H553 local de '+row.id+'.');
+      const raw=await response.json();
+      if (raw.package_id!==packageId || row.local_role && row.local_role!==raw.local_role)
+        throw Error('El paquete o la partición local cambió desde que se abrió la biblioteca.');
+      data=readSequence(raw,row);
+    }
+    if (data) return {data,source:{...provenance(row),local_role:row.local_role ?? null,package_id:data.package_id,
+      points_sha256:data.points_sha256,source_video_sha256:data.source_video_sha256,native_points:553,source_format:'lsa-pages-sequence/1'}};
+    data=await openNativePose(row,signal);
+    return {data,source:{...provenance(row),source_video_sha256:null,source_pose_url:row.pose_url,
+      pose_git_sha1:row.pose_git_sha1 ?? null,source_format:row.dataset==='lsa64'?'npy':'pose-format/0.2',
+      native_points:row.dataset==='lsa64'?75:543,clock:'nominal_fps'}};
+  }
+  return {load,index,addFile,open,get warning(){return warning;}};
+}

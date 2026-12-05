@@ -7,6 +7,30 @@ const WRIST_RAD_PER_US=1440*Math.PI/180/1e6;
 const sideNames=['izquierda','derecha'];
 const sideIds=['L','R'];
 
+// The capture stores local rotations on pelvis → spine → chest. Once the
+// pelvis is planted, preserve the chest's world orientation for both arms
+// and the head. Share the turn across the lumbar and thoracic joints.
+export function captureForPosture(capture,posture){
+  if(!capture || posture!=='standing' || !capture.support[0])return capture;
+  const rotations={...capture.rotations};
+  const chestWorld=new Quaternion();
+  for(const id of ['pelvis','spine','chest']){
+    if(rotations[id])chestWorld.multiply(new Quaternion().fromArray(rotations[id]));
+  }
+  if(rotations.chest || rotations.pelvis || rotations.spine){
+    const lumbar=new Quaternion();
+    const halfAngle=lumbar.angleTo(chestWorld)/2;
+    lumbar.rotateTowards(chestWorld,Math.min(halfAngle,17*Math.PI/180));
+    rotations.spine=lumbar.toArray();
+    rotations.chest=lumbar.invert().multiply(chestWorld).normalize().toArray();
+  }
+  delete rotations.pelvis;
+  for(const side of sideIds){
+    for(const id of ['thigh','shin','foot','toes'])delete rotations[id+'.'+side];
+  }
+  return {...capture,rotations};
+}
+
 function limitWrist(view,prior,side,step) {
   const key='hand.'+sideIds[side], before=prior.rotations[key], after=view.rotations[key];
   if(before && after){

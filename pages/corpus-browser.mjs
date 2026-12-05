@@ -239,4 +239,5 @@ export function setupCorpus({openVideo,openSequence,sourceVersion,refreshReferen
       openVideo(file,{...provenance(hit),local_role:hit.local_role || null,extracted_points:553}); focusViewer();
     } catch(e) {if(current()) importStatus.textContent=e.message;}
   };
+  return {bank, loaded:dataset=>banks.get(dataset)};
 }

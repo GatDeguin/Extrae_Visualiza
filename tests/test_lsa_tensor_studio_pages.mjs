@@ -6,7 +6,7 @@ import {avatarModeFromRoute,createStudioBridge} from '../visualization_tools/lsa
 import {sameSample} from '../pages/record-viewport.mjs';
 
 test('las rutas antiguas conservan representación y encuadre, y ambas vistas comparten la referencia al cuadro',()=>{
-  for(const [route,mode] of [['','personaje'],['view=avatar','puntos'],['view=manus','personaje'],
+  for(const [route,mode] of [['','personaje'],['view=avatar','personaje'],['view=manus','personaje'],['view=avatar&modo=puntos','puntos'],
     ['ejercicio=pinch&vista=left','puntos'],['view=avatar&modo=comparar','comparar']]){
     assert.equal(avatarModeFromRoute(new URLSearchParams(route)),mode);
   }

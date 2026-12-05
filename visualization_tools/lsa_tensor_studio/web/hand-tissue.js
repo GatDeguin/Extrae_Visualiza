@@ -1,4 +1,5 @@
 import {MathUtils, Vector3} from './vendor/three/three.module.min.js';
+import {palmMotion} from './manus-estudio/palm-motion.js';
 
 const {clamp, smoothstep} = MathUtils;
 const DORSAL_ROLL_LIMIT = [.52,.40,.34,.38,.47];
@@ -158,27 +159,7 @@ function palmCorrective(opposition, forward, abduction, cup, extension, spread) 
 
 export function palmPoseFeatures(points, axes, motion) {
   if (!axes) return {cup:0, opposition:0, depth:1};
-  const [wrist,,,,,index,,,,middle,,,,ring,,,,pinky] = points;
-  let cup = 0;
-  if (index && pinky && middle && ring) {
-    const bridge = index.clone().lerp(pinky,.5);
-    const arch = middle.clone().lerp(ring,.5).sub(bridge);
-    cup = clamp(Math.abs(arch.dot(axes.normal))/axes.width*3.25,0,1);
-  }
-  const thumbReach = wrist && points[4] && pinky ? points[4].distanceTo(pinky)/axes.width : 2;
-  const opposition=clamp(motion?.opposition ?? 1-smoothstep(thumbReach,.45,1.65),0,1);
-  const thumb = points[1] && points[2] && points[2].clone().sub(points[1]).normalize();
-  const forward = thumb ? smoothstep(Math.abs(thumb.dot(axes.normal)),.08,.82) : 0;
-  const abduct = thumb ? smoothstep(thumb.dot(axes.across),.25,.96)*(1-.75*opposition) : 0;
-  const rays = [5,9,13,17].map(i => points[i] && points[i+1] && points[i+1].clone().sub(points[i]).normalize());
-  const extension=rays.map((ray,j)=>{
-    const i=5+j*4;
-    if(!ray || !points[i+2]) return 0;
-    const middle=points[i+2].clone().sub(points[i+1]).normalize();
-    return smoothstep(ray.dot(axes.along),.18,.98)*smoothstep(ray.dot(middle),.16,.97);
-  });
-  const spread=rays.slice(1).map((ray,j)=>ray && rays[j] ?
-    smoothstep(Math.abs(ray.dot(axes.across)-rays[j].dot(axes.across)),.045,.51) : 0);
+  const {cup,opposition,forward,abduct,extension,spread}=palmMotion(points,axes,motion);
   return {cup, opposition, palmWarp:palmCorrective(opposition,forward,abduct,cup,extension,spread),
     breadthRatio:motion?.palmBreadthRatio,
     depth:motion?.palmDepth && motion?.width ? clamp(motion.palmDepth/(.40*motion.width),.76,1.28) : 1};

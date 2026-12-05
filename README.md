@@ -6,6 +6,8 @@ En Windows, `estudio.ps1` reúne captura, conversión, integración con repos_tr
 
 ## Probar en GitHub Pages
 
+Para que MANUS le señe a otra persona, abrí **Voz a señas**. Dictá en español, elegí un audio o escribí, por ejemplo, «Gracias». Vas a ver el texto reconocido, la referencia del repertorio y el avatar de pie reproduciendo la seña. Las palabras sin cobertura quedan visibles. [Abrir Voz a señas](https://gatdeguin.github.io/Extrae_Visualiza/?entrada=voz)
+
 Abrí el [explorador de señas](https://gatdeguin.github.io/Extrae_Visualiza/) desde la computadora o el celular. Tocá **Reproducir** para ver una apertura y giro de manos sintéticos. Podés rotar el avatar, acercarte a una mano y activar las capas de puntos, malla y relaciones.
 
 Con **Abrir video** o **Usar cámara**, MediaPipe procesa la imagen en el navegador. La primera captura descarga unos 29 MB de modelo y runtime. El cuadro muestra los puntos, las conexiones y la covarianza espacial 2D de la región elegida. **Descargar cuadro JSON** guarda los puntos, la máscara, los tensores 2D y las distancias entre pares observados de ese instante. Podés cargar subtítulos SRT o VTT en la sección bajo el visor. El ejemplo ilustra el movimiento y carece de glosa lingüística.

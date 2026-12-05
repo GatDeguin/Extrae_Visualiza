@@ -15,6 +15,11 @@ flowchart LR
     M --> P
     P --> H["Hipótesis en español"]
     K --> V3["Avatar 3D y MANUS"]
+    HZ["Voz en español"] --> W["Whisper en el navegador"]
+    W --> TX["Texto editable"]
+    TX --> R["Recuperación de referencias LSA disponibles"]
+    R --> S3["Movimiento de la secuencia y subtítulo"]
+    S3 --> V3
 ```
 
 ## De las fuentes al modelo
@@ -25,6 +30,16 @@ flowchart LR
 4. **Modelo → español escrito.** En inferencia, el extractor calcula los tensores de una nueva seña. El modelo recibe esos tensores, genera tokens y el tokenizador los decodifica como texto en español.
 
 ## Recorrido en Windows
+
+### Del habla en español al señante virtual en LSA
+
+En **Voz a señas**, elegí **Dictar con micrófono**, grabá una intervención breve y tocá **Terminar dictado**. También podés cargar un audio de hasta 30 segundos o escribir directamente. Whisper tiny multilingüe se ejecuta en un trabajador del navegador. La primera transcripción carga unos 55 MB de modelo y motor desde el mismo sitio. El micrófono necesita permiso y HTTPS o localhost. Desde el enlace HTTP de Wi-Fi podés escribir o seleccionar un audio grabado en el teléfono. [Abrir el señante](https://gatdeguin.github.io/Extrae_Visualiza/?entrada=voz)
+
+El texto reconocido queda a la vista y se puede corregir. Si coincide con el texto de una frase completa de LSA-T disponible para ajuste, MANUS reproduce la secuencia con su movimiento, ritmo y expresión capturados. Para una etiqueta de LSA64, reproduce una toma de esa seña aislada. Los paquetes H553 incorporados al repertorio tienen prioridad. La versión web también puede abrir las poses del catálogo y permite importar una secuencia H553 con su referencia. El detalle visible depende de los puntos presentes en la fuente.
+
+Cuando faltan señas, el panel señala las palabras sin cobertura. La reproducción de varias etiquetas aisladas sigue el orden de selección en español. Para sugerir una referencia cercana, el modelo de recuperación aprende el peso de los rasgos textuales sobre el repertorio disponible para ajuste. La sugerencia muestra el texto de la referencia y requiere confirmación. Podés corregir la transcripción, ensayar esa referencia o reproducir las coincidencias. Este modo permite comunicar las expresiones documentadas en el repertorio. La traducción productiva de oraciones nuevas y la comprensión del resultado por usuarios de LSA requieren otra evaluación.
+
+### Captura y entrenamiento de LSA a español
 
 Desde `D:\2026\SLT_LSA\Extrae_Visualiza`, el lanzador abre la biblioteca compartida en `..\data\lsa_tensor_studio`. Usa el entorno de MediaPipe para captura y el de PyTorch para entrenamiento y predicción. En una instalación independiente usa el entorno del repositorio o el Python activo. Para el modelo se necesita la implementación de `training_tools` de SLT_LSA.
 

@@ -4,7 +4,7 @@ import {createAvatarViewer} from './avatar-viewer.js';
 import {attachHandPanel,getHandJoint} from './studio-hands.js';
 import {actors,native,regions,frames,commonClips,initialState,matchClip,poseDocument,parsePoseFile,fold} from './studio-session.js';
 import {capturePose} from './lsa-capture.js';
-import {createCapturePlayback} from './capture-playback.js';
+import {captureForPosture,createCapturePlayback} from './capture-playback.js';
 import {observedSlotForJoint} from './h553-inspection.js';
 
 drawIcons();
@@ -55,7 +55,9 @@ function slider(node,id,row,value,format,change){
   input.oninput=()=>{update();change(+input.value);};update();return input;
 }
 function runtimeState(useDisplay=true){
-  const capture=useDisplay && following && state.capture ? presentation?.capture ?? state.capture : state.capture;
+  const capture=useDisplay && following && state.capture
+    ? captureForPosture(presentation?.capture ?? state.capture,$('capturePosture').value)
+    : state.capture;
   return {...state,capture,face:capture && capture.face!==state.capture?.face?{...state.face,...capture.face}:state.face,
     sampleIndex:state.capture?.frame_index,sampleTime:state.capture?.timestamp_us,followingCapture:following,
     sampleNotice:useDisplay && following ? presentation?.notice ?? '' : '',
@@ -87,6 +89,7 @@ function shareH553(slot){
 }
 function captureStatus() {
   const c=state.capture;
+  $('capturePostureControl').hidden=!following;
   $('visualExport').hidden=!(following && c?.support.some(Boolean));
   $('captureStatus').textContent=c?[(following?'':'Copia · ')+c.source,
     c.frame_index==null?'':'Cuadro '+c.frame_index,c.time_valid===false?'Tiempo sin validar':c.timestamp_us==null?'':fmt(c.timestamp_us/1e6)+' s',
@@ -120,6 +123,7 @@ function setFollowing(next,refreshInspector=true){
 if(linked){
   document.body.classList.add('lsa-linked','is-following');$('capturePanel').hidden=false;
   $('followCapture').onclick=()=>setFollowing(true);$('editCapture').onclick=()=>setFollowing(false);
+  $('capturePosture').onchange=()=>{update();syncInspection();};
   $('h553Inspection').onchange=syncInspection;$('h553Region').onchange=syncInspection;
   window.addEventListener('message',e=>{
     if(e.source!==window.parent || e.origin!==location.origin)return;

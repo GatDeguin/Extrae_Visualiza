@@ -1,12 +1,12 @@
 // Both viewers keep ownership of the clock, source and current frame.
 const studioUrl = new URL('./manus-estudio/index.html?lsa=1', import.meta.url);
 
-const modes = {personaje:'Personaje MANUS', puntos:'Reconstrucción 3D', comparar:'Comparar'};
+const modes = {personaje:'MANUS · detalle Avatar 3D', puntos:'Reconstrucción 3D', comparar:'Comparar'};
 
 export function avatarModeFromRoute(params) {
   const mode=params.get('modo');
   if (Object.hasOwn(modes,mode)) return mode;
-  return params.get('view')==='avatar' || (!params.has('view') && ['vista','angulo','ejercicio'].some(k=>params.has(k)))
+  return params.get('view')!=='manus' && ['vista','angulo','ejercicio'].some(k=>params.has(k))
     ? 'puntos' : 'personaje';
 }
 

@@ -19,8 +19,35 @@
       <select id="exercise" aria-label="Movimiento del ejemplo"><option value="sequence">Secuencia de manos</option><option value="pinch">Oposición y pinza</option><option value="wrist">Muñeca y base del pulgar</option><option value="curl">Palma y puño</option><option value="point">Índice y dos dedos</option><option value="stance">Cuerpo entero y apoyos</option></select>
       <button id="open" aria-pressed="false">Abrir video</button><input id="file" type="file" accept="video/*" hidden>
       <button id="open-sequence" type="button" disabled>Abrir secuencia H553</button><input id="sequence-file" type="file" accept=".json,application/json" hidden>
-      <button id="camera" aria-pressed="false">Usar cámara</button><span id="status" role="status">Cargando el ejemplo…</span>
+      <button id="camera" aria-pressed="false">Usar cámara</button>
+      <button id="source-signer" type="button" aria-expanded="false" aria-controls="signer-panel" disabled>Voz a señas</button>
+      <span id="status" role="status">Cargando el ejemplo…</span>
     </div>
+    <section id="signer-panel" class="signer-panel" aria-labelledby="signer-title" hidden>
+      <h2 id="signer-title">Del español al avatar</h2>
+      <p>Dictá o escribí en español. El avatar reproduce una frase documentada de LSA-T si coincide el texto completo. Para las demás entradas, busca señas aisladas de LSA64 en el orden del texto. Las palabras sin coincidencia quedan marcadas.</p>
+      <div class="signer-actions">
+        <button id="signer-mic" type="button">Dictar con micrófono</button>
+        <label>O elegir un audio <input id="signer-audio" type="file" accept="audio/*,.mp3,.wav,.m4a,.webm,.ogg"></label>
+      </div>
+      <p id="signer-asr-note">La transcripción corre en este dispositivo. El primer uso de voz carga unos 55 MB. Podés dictar hasta 30 segundos por vez.</p>
+      <label for="signer-text">Texto en español</label>
+      <textarea id="signer-text" rows="2" placeholder="Por ejemplo, agua" aria-describedby="signer-asr-note"></textarea>
+      <div class="signer-actions">
+        <button id="signer-play" type="button" disabled>Reproducir en MANUS</button>
+        <button id="signer-stop" type="button" disabled>Detener</button>
+        <label>Probar una referencia <select id="signer-example" disabled><option value="">Elegí una seña o frase</option></select></label>
+      </div>
+      <p id="signer-status" role="status"></p>
+      <ol id="signer-matches" aria-label="Cobertura de la transcripción"></ol>
+      <div id="signer-suggestion" hidden><p id="signer-suggested-text"></p>
+        <button id="signer-accept" type="button" aria-describedby="signer-suggested-text">Reproducir esta sugerencia</button>
+      </div>
+      <details><summary>Repertorio y secuencias locales</summary>
+        <p id="signer-sources"></p>
+        <label>Agregar secuencias H553 de Train <input id="signer-files" type="file" accept=".json,application/json" multiple></label>
+      </details>
+    </section>
     <details id="corpus-panel" class="library">
       <summary>Explorar los corpus <span>LSA-T y LSA64</span></summary>
       <div class="filters">

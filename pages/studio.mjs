@@ -3,6 +3,7 @@ import {createOpticalSampler} from '../visualization_tools/lsa_tensor_studio/web
 import {avatarModeFromRoute,createAvatarWorkspace,createStudioBridge} from '../visualization_tools/lsa_tensor_studio/web/studio-bridge.js';
 import {setupCalibration} from './calibration.mjs';
 import {setupCorpus} from './corpus-browser.mjs';
+import {setupSigner} from './signer.mjs';
 import {corpusNames} from './corpus.mjs';
 import {frameAt,sequenceFrame} from './corpus-sequence.mjs';
 import {predictionPanel} from './prediction.mjs';
@@ -24,7 +25,7 @@ const regionNames = {hand_left:'Mano izquierda',hand_right:'Mano derecha',palm_l
   brow_left:'Ceja izquierda',brow_right:'Ceja derecha',iris_left:'Iris izquierdo',iris_right:'Iris derecho'};
 const components = ['pose','face','hand_left','hand_right'];
 const colors = ['#9acde8','#f0b595','#7fe4bd','#f5a6d3'];
-let model, activeView, sourceLabel = '';
+let model, signer, activeView, sourceLabel = '';
 const studio = createStudioBridge(byId('pane-manus'),{mount:byId('model'),getModel:()=>model});
 const showAvatarMode=createAvatarWorkspace(byId('avatar-workspace'),view=>setAvatarView(view,true));
 const recorder=setupAvatarRecording({getMode:()=>activeView,getModel:()=>model,studio,
@@ -119,7 +120,7 @@ function display(input,continuous=playing) {
   byId('clock').textContent=stamp(t);
   seek.value=t;
   const caption=byId('caption');
-  caption.textContent=captionAt(cues,t);
+  caption.textContent=captionAt(cues,t) || (signer?.active && !cues.length ? hubProvenance?.text || '' : '');
   caption.hidden=!caption.textContent;
   studio.update(f,sourceLabel,caption.textContent,playing && continuous,epoch);
   if (mode==='sequence') {
@@ -202,7 +203,12 @@ function stopMedia() {
   if (url) URL.revokeObjectURL(url);
   url=null;
 }
-function select(name, label) {
+function select(name, label, keepSigner=false) {
+  if (signer?.active && !keepSigner) {
+    signer.leave();
+    const target=new URL(location.href);
+    target.searchParams.delete('entrada'); history.replaceState(null,'',target);
+  }
   recorder.stop();
   hubProvenance=null;sequence=null;solver.reset();calibration.reset();costSamples=[];lastOptical=-Infinity;
   showPrediction(null);
@@ -239,9 +245,9 @@ function refreshCorpusReference(getRow) {
     if (frame) studio.update(frame,sourceLabel,captionAt(cues,frame.timestamp_us/1e6),playing,epoch);
   }
 }
-function openSequence(data,source) {
+function openSequence(data,source,keepSigner=false) {
   const label=corpusLabel(source);
-  select('sequence',label);
+  select('sequence',label,keepSigner);
   sequence=data; ready=true; sequenceTime=data.frames[0].timestamp_us/1e6; cues=data.cues;
   showPrediction({...data,frames:data.frames.length});
   corpusReference(source); paintControls(); display(sequenceFrame(data,0));
@@ -276,7 +282,7 @@ function tick(now) {
         const next=sequence.frames[frame.index+1]?.timestamp_us/1e6;
         const target=sequenceTime+elapsed;
         showSequencePosition(Math.min(end,stalled && Number.isFinite(next)?Math.min(target,next):target));
-        if (sequenceTime>=end) {playing=false; runClock(); return;}
+        if (sequenceTime>=end) {playing=false; runClock(); signer?.ended(); return;}
       } else sampleVideo();
     } catch (err) {fail(err);return;}
     previousWall=now;
@@ -407,16 +413,49 @@ byId('subs').onchange=async()=>{
 };
 document.addEventListener('visibilitychange',()=>{
   if(!document.hidden)return;
+  if (signer?.active) signer.suspend();
   if(mode==='camera'){showDemo('Cámara cerrada al salir de la página.');return;}
   if(mode==='video')video.pause();
   playing=false;runClock();
 });
-window.addEventListener('pagehide',()=>{++epoch;ready=false;recorder.stop(true);stopMedia();});
+window.addEventListener('pagehide',()=>{signer?.leave();++epoch;ready=false;recorder.stop(true);stopMedia();});
 window.addEventListener('pageshow',e=>{if(e.persisted && canonical)showDemo();});
 async function json(name) {
   const response=await fetch(new URL(name,import.meta.url));
   if(!response.ok)throw Error('No se pudo cargar '+name);
   return response.json();
+}
+let characterReady=false;
+const characterStarted=new EventTarget();
+window.addEventListener('message',event=>{
+  if (event.origin!==location.origin || event.data?.type!=='lsa:ready' ||
+      event.source!==byId('pane-manus').querySelector('iframe')?.contentWindow) return;
+  characterReady=true; characterStarted.dispatchEvent(new Event('ready'));
+});
+async function prepareCharacter(signal) {
+  await setAvatarView('personaje',true);
+  signal.throwIfAborted();
+  if (!characterReady) await new Promise((resolve,reject)=>{
+    const clean=()=>{
+      clearTimeout(timer);
+      characterStarted.removeEventListener('ready',done);
+      signal.removeEventListener('abort',abort);
+    };
+    const done=()=>{clean();resolve();};
+    const abort=()=>{clean();reject(signal.reason);};
+    const timer=setTimeout(()=>{clean();reject(Error('El personaje MANUS sigue sin estar disponible. Volvé a intentar.'));},90000);
+    characterStarted.addEventListener('ready',done);
+    signal.addEventListener('abort',abort,{once:true});
+  });
+  const follow=byId('pane-manus').querySelector('iframe')?.contentDocument?.getElementById('followCapture');
+  if (follow?.getAttribute('aria-pressed')==='false') follow.click();
+}
+function openSigner() {
+  const label='Voz a señas · español a MANUS';
+  select('signer',label,true); status.textContent=label;
+  const target=new URL(location.href); target.searchParams.set('entrada','voz'); history.replaceState(null,'',target);
+  setAvatarView('personaje',true);
+  signer.enter();
 }
 try {
   for(const button of Object.values(sourceButtons))button.disabled=true;
@@ -426,12 +465,20 @@ try {
   const query=new URLSearchParams(location.search);
   const exercise=byId('exercise');
   if(Array.from(exercise.options).some(option=>option.value===query.get('ejercicio')))exercise.value=query.get('ejercicio');
-  setAvatarView(avatarModeFromRoute(query));
-  showDemo();
-  setupCorpus({openVideo:(file,source)=>startMedia('video',file,source),openSequence,sourceVersion:()=>epoch,
-    refreshReference:refreshCorpusReference});
+  const catalog=setupCorpus({openVideo:(file,source)=>startMedia('video',file,source),openSequence,sourceVersion:()=>epoch,
+    refreshReference:getRow=>{refreshCorpusReference(getRow);signer?.refresh();}});
+  signer=setupSigner({catalog,prepareCharacter,
+    resetPlayer:()=>{if (mode==='sequence' && signer.active) {
+      select('signer','Voz a señas',true); status.textContent='Voz a señas · español a MANUS';
+    }},
+    playClip:({data,source})=>{openSequence(data,source,true);playing=true;runClock();}
+  });
+  byId('source-signer').disabled=false;
+  byId('source-signer').onclick=()=>{if (signer.active) showDemo();else openSigner();};
+  if (query.get('entrada')==='voz') openSigner();
+  else {setAvatarView(avatarModeFromRoute(query));showDemo();}
   const start=Number(query.get('t'));
-  if(Number.isFinite(start) && start>0){
+  if(mode==='demo' && Number.isFinite(start) && start>0){
     demoTime=Math.min(start,demoDuration);display(example(demoTime));
   }
   for(const button of Object.values(sourceButtons))button.disabled=false;
