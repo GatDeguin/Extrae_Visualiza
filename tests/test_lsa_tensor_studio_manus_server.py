@@ -4,6 +4,7 @@ import http.client
 import json
 import re
 import threading
+from contextlib import ExitStack
 from http.server import ThreadingHTTPServer
 from ipaddress import IPv4Network
 
@@ -11,6 +12,30 @@ import pytest
 
 from visualization_tools.lsa_tensor_studio import jobs
 from visualization_tools.lsa_tensor_studio import server as studio_server
+
+
+def test_local_viewer_accepts_parallel_module_requests_at_startup(tmp_path):
+    server, data = studio_server.create_server(jobs.JobRunner(tmp_path), port=0)
+    with server, ExitStack() as clients:
+        clients.callback(data.preview.close)
+        requests = []
+        for name in ("app.js", "studio-bridge.js", "viewer.js", "tensor-view.js", "library-view.js",
+                     "model3d.js", "face-anatomy.js", "pose-derivatives.js", "hand-reconstruction.js",
+                     "body-anatomy.js", "hand-kinematics.js", "anthropometry.js"):
+            connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=2)
+            clients.callback(connection.close)
+            connection.request("GET", "/" + name)
+            requests.append(connection)
+        thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02})
+        thread.start()
+        try:
+            for connection in requests:
+                with connection.getresponse() as response:
+                    assert response.status == 200
+                    assert response.read()
+        finally:
+            server.shutdown()
+            thread.join()
 
 
 @pytest.fixture(params=["escritorio", "wifi"])

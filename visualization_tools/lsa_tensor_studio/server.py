@@ -774,10 +774,15 @@ def make_handler(data: StudioData, wifi: WifiAccess | None = None):
     return Handler
 
 
+class StudioHTTPServer(ThreadingHTTPServer):
+    # The browser opens the avatar modules and assets in parallel.
+    request_queue_size = 64
+
+
 def create_server(runner: jobs.JobRunner, port: int = 8767, *, wifi: str | None = None):
     data = StudioData(runner)
     address, access = wifi_binding(wifi) if wifi else ("127.0.0.1", None)
-    server = ThreadingHTTPServer((address, port), make_handler(data, access))
+    server = StudioHTTPServer((address, port), make_handler(data, access))
     data.wifi_url = f"http://{address}:{server.server_port}/acceso?clave={access.key}" if access else None
     return server, data
 
