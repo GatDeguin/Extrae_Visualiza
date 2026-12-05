@@ -4,6 +4,58 @@ export function sameSample(left,right){
   return left.frameIndex===right.frameIndex && left.timestampUs===right.timestampUs;
 }
 
+function drawPanels(ctx, views, mode, character) {
+  const {width, height}=ctx.canvas;
+  ctx.fillStyle='#172024';
+  ctx.fillRect(0,0,width,height);
+  const totalAspect=views.reduce((sum,view)=>sum+view.width/view.height,0);
+  let x=0;
+  for(const view of views) {
+    const cell=width*(view.width/view.height)/totalAspect;
+    const zoom=Math.min(cell/view.width,height/view.height);
+    ctx.drawImage(view,x+(cell-view.width*zoom)/2,(height-view.height*zoom)/2,view.width*zoom,view.height*zoom);
+    let label='';
+    if (view===character && view.dataset.copy==='true') label='MANUS · copia editada';
+    else if (view===character && view.dataset.notice) label='MANUS · '+view.dataset.notice;
+    else if (mode==='comparar') label=view===character?'MANUS':'Reconstrucción';
+    if(label) {
+      ctx.font='600 '+Math.max(12,Math.round(height*.028))+'px system-ui';
+      ctx.fillStyle='#162022db';
+      ctx.fillRect(x+4,4,Math.min(cell-8,Math.ceil(ctx.measureText(label).width)+14),height*.055+4);
+      ctx.fillStyle='#fff';
+      ctx.textBaseline='middle';
+      ctx.fillText(label,x+11,6+height*.0275,Math.max(1,cell-22));
+    }
+    x+=cell;
+  }
+}
+
+function drawCaption(ctx,text) {
+  const {width,height}=ctx.canvas;
+  const font=Math.max(14,Math.round(height*.041)), lineHeight=font*1.25;
+  ctx.font='500 '+font+'px system-ui';
+  const lines=[];
+  for(const paragraph of text.split('\n')) {
+    let line='';
+    for(const word of paragraph.split(/\s+/)) {
+      const next=line?line+' '+word:word;
+      if(line && ctx.measureText(next).width>width*.94) {
+        lines.push(line);
+        line=word;
+      } else line=next;
+    }
+    if(line) lines.push(line);
+  }
+  const top=height-(lines.length+.4)*lineHeight;
+  ctx.fillStyle='#121a1fe8';
+  ctx.fillRect(0,top,width,height-top);
+  ctx.fillStyle='#fff';
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  lines.forEach((line,i)=>ctx.fillText(line,width/2,top+(.7+i)*lineHeight,width*.96));
+  ctx.textAlign='left';
+}
+
 export function setupAvatarRecording({getMode,getModel,studio,caption,captionNode,button,status}){
   let detach;
   function canvas(){
@@ -27,38 +79,8 @@ export function setupAvatarRecording({getMode,getModel,studio,caption,captionNod
       const revision=JSON.stringify([source?.dataset.revision,character?.dataset.revision,text]);
       if(revision===previous)return;
       previous=revision;
-      ctx.fillStyle='#172024';ctx.fillRect(0,0,out.width,out.height);
-      let x=0;
-      for(const view of views){
-        const cell=out.width*(view.width/view.height)/views.reduce((sum,v)=>sum+v.width/v.height,0);
-        const zoom=Math.min(cell/view.width,out.height/view.height);
-        ctx.drawImage(view,x+(cell-view.width*zoom)/2,(out.height-view.height*zoom)/2,view.width*zoom,view.height*zoom);
-        if(mode==='comparar' || (view===character && (copy || view.dataset.notice))){
-          const label=view===source?'Reconstrucción':copy?'MANUS · copia editada':
-            view.dataset.notice?'MANUS · '+view.dataset.notice:'MANUS';
-          ctx.font='600 '+Math.max(12,Math.round(out.height*.028))+'px system-ui';
-          ctx.fillStyle='#162022db';ctx.fillRect(x+4,4,Math.min(cell-8,Math.ceil(ctx.measureText(label).width)+14),out.height*.055+4);
-          ctx.fillStyle='#fff';ctx.textBaseline='middle';ctx.fillText(label,x+11,6+out.height*.0275,Math.max(1,cell-22));
-        }
-        x+=cell;
-      }
-      if(text){
-        const font=Math.max(14,Math.round(out.height*.041)),lineHeight=font*1.25,lines=[];
-        ctx.font='500 '+font+'px system-ui';
-        for(const paragraph of text.split('\n')){
-          let line='';
-          for(const word of paragraph.split(/\s+/)){
-            const next=line?line+' '+word:word;
-            if(line && ctx.measureText(next).width>out.width*.94){lines.push(line);line=word;}else line=next;
-          }
-          if(line)lines.push(line);
-        }
-        const top=out.height-(lines.length+.4)*lineHeight;
-        ctx.fillStyle='#121a1fe8';ctx.fillRect(0,top,out.width,out.height-top);
-        ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';
-        lines.forEach((line,i)=>ctx.fillText(line,out.width/2,top+(.7+i)*lineHeight,out.width*.96));
-        ctx.textAlign='left';
-      }
+      drawPanels(ctx,views,mode,character);
+      if(text) drawCaption(ctx,text);
       out.dataset.revision=revision;
       out.dispatchEvent(new Event('avatar-rendered'));
     }
@@ -92,11 +114,14 @@ export function setupRecorder(getCanvas, button, status, releaseCanvas) {
     if(canvas.dataset.revision)canvas.getContext('2d')?.drawImage(canvas,0,0);
     requestFrame();
   }
-  function finish(){
-    clearTimeout(stopTimer);stopping=false;
+  function releaseStream(){
     canvas?.removeEventListener('avatar-rendered',requestFrame);canvas=null;track=null;
     stream?.getTracks().forEach(t=>t.stop());stream=null;
     releaseCanvas();
+  }
+  function finish(){
+    clearTimeout(stopTimer);stopping=false;
+    releaseStream();
     const mime=recorder.mimeType || type || 'video/webm';
     const blob=new Blob(pieces,{type:mime});pieces=[];recorder=null;
     button.textContent='Grabar avatar';button.disabled=false;
@@ -120,12 +145,8 @@ export function setupRecorder(getCanvas, button, status, releaseCanvas) {
   }
   function settleStop(){
     clearTimeout(stopTimer);
-    if(encoderStarted){
-      repeatFrame();
-      stopTimer=setTimeout(()=>{if(recorder?.state==='recording')recorder.stop();},150);
-    }else{
-      stopTimer=setTimeout(()=>{if(recorder?.state==='recording')recorder.stop();},4000);
-    }
+    if(encoderStarted)repeatFrame();
+    stopTimer=setTimeout(()=>{if(recorder?.state==='recording')recorder.stop();},encoderStarted?150:4000);
   }
   button.onclick=()=>{
     if(recorder){stop();return;}
@@ -142,8 +163,11 @@ export function setupRecorder(getCanvas, button, status, releaseCanvas) {
       recorder.onstop=finish;
       recorder.onerror=()=>{discard=true;status.textContent='El navegador interrumpió la grabación.';};
       recorder.start(200);repeatFrame();button.textContent='Detener y descargar';status.textContent='Grabando el avatar en este dispositivo.';
-    }catch(error){canvas?.removeEventListener('avatar-rendered',requestFrame);canvas=null;track=null;
-      stream?.getTracks().forEach(t=>t.stop());stream=null;recorder=null;releaseCanvas();status.textContent=error.message;}
+    }catch(error){
+      releaseStream();
+      recorder=null;
+      status.textContent=error.message;
+    }
   };
   return {stop};
 }
