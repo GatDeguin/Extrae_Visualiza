@@ -1,4 +1,5 @@
 import {MathUtils} from './vendor/three.core.min.js';
+import {facialJaw, projectedFaceDepth} from './face-projection.js';
 
 const unit = value => MathUtils.clamp(value, 0, 1);
 const finite = Number.isFinite;
@@ -22,6 +23,50 @@ for (const {name} of sides) {
 export function validFaceMotion(motion) {
   return motion != null && typeof motion === 'object' && !Array.isArray(motion)
     && Object.entries(motion).every(([key, v]) => names.has(key) && finite(v) && v >= 0 && v <= 1);
+}
+
+export function validEyelidAperture(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const keys=Object.keys(value);
+  return keys.length>0 && keys.every(key=>(key==='L' || key==='R') && finite(value[key]) && value[key]>=0 && value[key]<=1);
+}
+
+// Vertical distance between central lid margins in Avatar 3D's head frame,
+// divided by its interocular distance. Carry each measured side independently.
+export function measuredEyelidAperture(frame, face, depthScale) {
+  const noseBase=face[2] ? 2 : 152;
+  const anchors=[263,362,33,133,10,noseBase];
+  if (frame.interpolated || !anchors.every(i=>face[i])) return;
+  const depth=projectedFaceDepth(frame,depthScale);
+  const spatial=depth(263)!==null;
+  const sameDimensions=i=>(depth(i)!==null)===spatial;
+  if (!anchors.every(sameDimensions)) return;
+  const point=i=>face[i] ? face[i].clone().setZ(depth(i) ?? 0) : null;
+  const f={};
+  for (const i of [263,362,33,133,10,2,152,454,234,13,14]) f[i]=point(i);
+  const x=offset(f[263],f[33]);
+  const up=offset(f[10],f[noseBase]);
+  if (!useful(x) || !useful(up)) return;
+  x.normalize();
+  const z=x.clone().cross(up);
+  if (!useful(z)) return;
+  z.normalize();
+  const y=z.clone().cross(x).normalize();
+  const width=f[454] && f[234] ? f[454].distanceTo(f[234]) : 0;
+  if (width>1e-5 && f[2] && f[152]) {
+    const {advance}=facialJaw(f,{x,y,z},width,frame.face_expression);
+    for (const i of [263,362,33,133]) f[i].addScaledVector(z,width*advance(f[i]));
+  }
+  const span=midpoint(f[263],f[362]).distanceTo(midpoint(f[33],f[133]));
+  if (!(span>1e-6)) return;
+  const result={};
+  for (const {name,top,bottom} of sides) {
+    if (!face[top] || !face[bottom] || !sameDimensions(top) || !sameDimensions(bottom)) continue;
+    // Tissue corrections to either lid are along z and have zero projection on y.
+    const gap=point(top).sub(point(bottom)).dot(y)/span;
+    if (finite(gap) && gap<=1) result[name[0]]=Math.max(0,gap);
+  }
+  if (Object.keys(result).length) return result;
 }
 
 function mean(values) {

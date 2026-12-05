@@ -63,17 +63,17 @@ function displayCopy(c){
 
 export function createCapturePlayback(){
   let prev,streamId,lastObserved,lastFace,hands=[],result;
-  const lastFaceChannels=new Map();
-  function faceAtTime(observed,t){
+  const lastFaceChannels=new Map(),lastLids=new Map();
+  function missingAtTime(history,observed,t){
     const missing={};
-    for(const [key,prior] of lastFaceChannels){
-      if(t-prior.time>HOLD_US)lastFaceChannels.delete(key);
+    for(const [key,prior] of history){
+      if(t-prior.time>HOLD_US)history.delete(key);
       else if(!Object.hasOwn(observed,key))missing[key]=prior.value;
     }
-    for(const [key,value] of Object.entries(observed))lastFaceChannels.set(key,{value,time:t});
+    for(const [key,value] of Object.entries(observed))history.set(key,{value,time:t});
     return missing;
   }
-  function reset(){prev=null;lastObserved=null;lastFace=null;hands=[];result=null;streamId=null;lastFaceChannels.clear();}
+  function reset(){prev=null;lastObserved=null;lastFace=null;hands=[];result=null;streamId=null;lastFaceChannels.clear();lastLids.clear();}
   function update(raw,playing,stream){
     if(!raw){reset();return {capture:null,notice:''};}
     const t=raw.timestamp_us;
@@ -85,7 +85,14 @@ export function createCapturePlayback(){
       && raw.index>prev.index && t>prev.timestamp_us && t-prev.timestamp_us<=HOLD_US);
     if(!continuous)reset();
     const sameSegment=continuous && prev.segment_id===raw.segment_id;
-    if(!sameSegment){hands=[];lastFace=null;lastFaceChannels.clear();}
+    if(!sameSegment){hands=[];lastFace=null;lastFaceChannels.clear();lastLids.clear();}
+    const lids=raw.support[1]?raw.eyelidAperture??{}:{};
+    for(const [key,suffix] of [['L','Left'],['R','Right']]){
+      // Fresh detector evidence supersedes a previous contour on that eye.
+      if(!Object.hasOwn(lids,key) && raw.support[1] &&
+        ['eyeBlink','eyeSquint','eyeWide'].some(k=>Number.isFinite(raw.blendshapes?.[k+suffix])))lastLids.delete(key);
+    }
+    const heldLids=missingAtTime(lastLids,lids,t),hasHeldLids=Object.keys(heldLids).length>0;
     let capture=raw,notice='';
     if(raw.support.some(Boolean)){
       if(sameSegment){
@@ -106,11 +113,14 @@ export function createCapturePlayback(){
           lastFaceChannels.delete('browInnerUpLeft');
           lastFaceChannels.delete('browInnerUpRight');
         }
-        const missing=faceAtTime(observed,t);
-        if(Object.keys(missing).length){
+        const missing=missingAtTime(lastFaceChannels,observed,t),hasMissing=Object.keys(missing).length>0;
+        if(hasMissing||hasHeldLids){
           capture=displayCopy(capture);
-          capture.faceMotion={...missing,...observed};
-          capture.face=facialControlsFromMotion(capture.faceMotion);
+          if(hasMissing){
+            capture.faceMotion={...missing,...observed};
+            capture.face=facialControlsFromMotion(capture.faceMotion);
+          }
+          if(hasHeldLids)capture.eyelidAperture={...heldLids,...lids};
           held.push('regiones del rostro');
         }
         lastFace=raw;
@@ -120,10 +130,11 @@ export function createCapturePlayback(){
         capture.face=lastFace.face;
         capture.blendshapes=lastFace.blendshapes;
         if(lastFace.faceMotion){
-          capture.faceMotion=faceAtTime({},t);
+          capture.faceMotion=missingAtTime(lastFaceChannels,{},t);
           capture.face=facialControlsFromMotion(capture.faceMotion);
         }
         capture.support[1]=lastFace.support[1];
+        if(hasHeldLids)capture.eyelidAperture=heldLids;
         // If pose landmarks still locate the head, use that current rotation.
         if(!capture.rotations.head && lastFace.rotations.head)capture.rotations.head=lastFace.rotations.head;
         held.push('rostro');
@@ -139,11 +150,14 @@ export function createCapturePlayback(){
       if(held.length)notice='Pose anterior de '+held.join(' y ')+' · sin observación';
     }else if(continuous && lastObserved && t-lastObserved.timestamp_us<=HOLD_US){
       capture=lastObserved;
-      if(sameSegment && lastFace?.faceMotion){
+      if(sameSegment && (lastFace?.faceMotion||hasHeldLids)){
         capture=displayCopy(lastObserved);
-        capture.faceMotion=faceAtTime({},t);
-        capture.face=facialControlsFromMotion(capture.faceMotion);
-        capture.support[1]=Object.keys(capture.faceMotion).length?lastFace.support[1]:0;
+        if(lastFace?.faceMotion){
+          capture.faceMotion=missingAtTime(lastFaceChannels,{},t);
+          capture.face=facialControlsFromMotion(capture.faceMotion);
+        }
+        if(hasHeldLids)capture.eyelidAperture=heldLids;else delete capture.eyelidAperture;
+        capture.support[1]=hasHeldLids||Object.keys(capture.faceMotion??{}).length?lastFace.support[1]:0;
       }
       notice='Sin observación · se mantiene el cuadro '+lastObserved.frame_index;
     }

@@ -2,7 +2,7 @@ import {Vector3, Quaternion, Matrix4, MathUtils} from './vendor/three.core.min.j
 import * as Three from './vendor/three.core.min.js';
 import {createAvatarRig, JOINTS} from './avatar-rig.js';
 import {LANDMARK_COUNT, FACE_START, HAND_STARTS, nativeDepth, observedXY, sampleAspectRatio} from './h553-observations.js';
-import {facialControlsFromMotion, facialMotion, headAxes, validFaceMotion} from './face-motion.js';
+import {facialControlsFromMotion, facialMotion, headAxes, measuredEyelidAperture, validEyelidAperture, validFaceMotion} from './face-motion.js';
 
 const digits = ['thumb','index','middle','ring','pinky'];
 const jointIds = new Set(JOINTS.map(j => j.id));
@@ -44,7 +44,7 @@ function region(frame,start,count,metric,pairs) {
     if (scale>0 && finite3(metric?.[i])) p.z=(metric[metricOrigin][2]-metric[i][2])*scale;
     else if (Number.isFinite(z(i))) p.z=(z(nativeOrigin)-z(i))*depthScale;
   });
-  return {points,metricScale:scale};
+  return {points,metricScale:scale,depthScale};
 }
 
 function basis(a,b) {
@@ -145,7 +145,7 @@ export function capturePose(frame,source='',caption='') {
   if (!frame || frame.xy?.length!==LANDMARK_COUNT || frame.usable?.length!==LANDMARK_COUNT ||
       !(frame.width>0 && frame.height>0 && Number.isFinite(frame.width/frame.height))) return null;
   const body=region(frame,0,33,frame.world?.pose,[[11,12],[11,13],[12,14],[23,24]]);
-  const pose=body.points,face=region(frame,FACE_START,478,null,[]).points;
+  const pose=body.points,{points:face,depthScale}=region(frame,FACE_START,478,null,[]);
   const hasFaceDepth=i=>Number.isFinite(nativeDepth(frame,FACE_START+i));
   const hands=HAND_STARTS.map((s,i)=>region(frame,s,21,frame.world?.hands?.[i],[[0,5],[0,9],[0,17],[5,17]]).points);
   const rig=reference??=createAvatarRig(Three);
@@ -248,12 +248,14 @@ export function capturePose(frame,source='',caption='') {
     .filter(([k,v])=>/^(brow|cheek|eye|jaw|mouth|nose|tongue)[A-Za-z]{1,35}$/.test(k)&&Number.isFinite(v))
     .map(([k,v])=>[k,unit(v)]));
   const faceMotion=support[1]?facialMotion(face,blendshapes,hasFaceDepth):{};
+  const eyelidAperture=measuredEyelidAperture(frame,face,depthScale);
   return {
     source:String(source),caption:String(caption),index:frame.index??frame.frame_index??null,
     frame_index:frame.frame_index??frame.index??null,time_valid:frame.time_valid!==false,
     timestamp_us:frame.timestamp_us??null,segment_id:frame.segment_id??null,
     support,rotations,channels,hands:relative,face:support[1]?facialControlsFromMotion(faceMotion):{},blendshapes,
     ...(Object.keys(faceMotion).length?{faceMotion}:{}),
+    ...(eyelidAperture?{eyelidAperture}:{}),
   };
 }
 
@@ -286,5 +288,6 @@ export function validCapture(c) {
     Array.isArray(c.hands)&&c.hands.length===2&&c.hands.every(h=>Array.isArray(h)&&h.length===21&&h.every(p=>p===null||finite3(p))) &&
     c.face && Object.entries(c.face).every(([k,v])=>['blink','brow','smile','jaw','lookX','lookY'].includes(k)&&Number.isFinite(v)&&Math.abs(v)<=1) &&
     (c.faceMotion===undefined || validFaceMotion(c.faceMotion)) &&
+    (c.eyelidAperture===undefined || validEyelidAperture(c.eyelidAperture)) &&
     c.blendshapes && Object.entries(c.blendshapes).every(([k,v])=>/^(brow|cheek|eye|jaw|mouth|nose|tongue)[A-Za-z]{1,35}$/.test(k)&&Number.isFinite(v)&&v>=0&&v<=1);
 }

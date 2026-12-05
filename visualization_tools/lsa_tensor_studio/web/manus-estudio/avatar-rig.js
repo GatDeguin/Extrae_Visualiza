@@ -1,6 +1,7 @@
 import { BINDING, SOLE } from './avatar-binding.js';
 import {capturedSurfaceCues,applyCapturedRoll} from './capture-surface.js';
 import {nativeSurfaceWeights} from './native-surface.js';
+import {fitEyelids} from './eyelid-fit.js';
 import {createArmContact} from './arm-contact.js';
 import {bindJointTissue} from './joint-tissue.js';
 import { POSES, MOVEMENTS, evaluatePose } from './avatar-poses.js';
@@ -124,7 +125,7 @@ function captureFaceSides(face,capture,blends){
 }
 
 /** Bind source geometry at the origin in metres; parent the rig root alongside it. */
-export function createAvatarRig(THREE,{rest=BINDING}={}){
+export function createAvatarRig(THREE,{rest=BINDING,eyelidVariant=null}={}){
   const root=new THREE.Group();root.name='AvatarRig';
   const names=rest.map(j=>j.name),bones={},points={},ends={},parents={},restLocal={};
   const byName=new Map(rest.map(j=>[j.name,j]));
@@ -194,14 +195,33 @@ export function createAvatarRig(THREE,{rest=BINDING}={}){
     const id=d+'3.'+s;
     return bones[id]?{bone:bones[id],axis:ends[id].clone().sub(points[id]).normalize()}:null;
   }));
+  let lashValues=null;
   const api={root,bones,names,skeleton,parents,faceValues:{},muscleValues:{},channels:{},apply,bindScene,unbindScene,getJointWorld,getHandAttachment,pickJoint,
+    faceValuesFor:mesh=>mesh.name==='Pestañas'&&lashValues?lashValues:api.faceValues,
+    get eyelidVariant(){return faceSurfaceMeshes.size?boundVariant:eyelidVariant;},
     hasFaceSurface:mesh=>faceSurfaceMeshes.has(mesh),
     getJointControls, getJointInfo:(id)=>infoById[canonicalJoint(id)],getSkinMatrix,rest:byName};
   let solveContact,boundVariant='male';
   function apply(state={}){
     for(const tissue of jointTissue.values())tissue.restore();
     const result=evaluatePose(state);const channels=result.channels;
+    const followLids=state.capture?.support?.[1] && state.face?.followExpression!==false &&
+      Math.abs(result.face.blink-(state.capture.face?.blink??0))<1e-6;
     captureFaceSides(result.face,state.capture,result.faceMotion);
+    lashValues=null;
+    if(followLids && state.capture.eyelidAperture && api.eyelidVariant && state.faceSurface!==false){
+      // Start from the actual left and right morph weights. The eye that
+      // lacks a contour keeps its expression, including a unilateral wink.
+      const base=result.face.blink,side=result.face['blink.asymmetry'];
+      const fitted=fitEyelids(api.eyelidVariant,state.capture.eyelidAperture,{
+        ...result.faceMotion,eyeBlinkLeft:base+side,eyeBlinkRight:base-side
+      });
+      result.face.blink=(fitted.eyeBlinkLeft+fitted.eyeBlinkRight)/2;
+      result.face['blink.asymmetry']=(fitted.eyeBlinkLeft-fitted.eyeBlinkRight)/2;
+      result.faceMotion=fitted;
+      const left=fitted.eyelashBlinkLeft??fitted.eyeBlinkLeft,right=fitted.eyelashBlinkRight??fitted.eyeBlinkRight;
+      lashValues={...result.face,blink:(left+right)/2,'blink.asymmetry':(left-right)/2};
+    }
     for(const s of ['L','R']){
       const upper=channels['upperArm.'+s]||{};
       const lift=Math.max(0,(upper.side||0)-16)*.18+Math.max(0,(upper.flex||0)-66)*.13;
@@ -286,17 +306,19 @@ export function createAvatarRig(THREE,{rest=BINDING}={}){
       muscles['quadriceps.'+side]=clamp(knee/93,0,1)*loaded;
     }
     const regionalBrow=state.faceSurface!==false&&hasRegionalBrow(fm);
+    api.faceValues=result.face;
     for(const [mesh,targets] of morphs){
+      const face=api.faceValuesFor(mesh);
       for(const [key,index] of targets){
         const sculptedBrow=regionalBrow&&faceSurfaceMeshes.has(mesh)&&key.startsWith('brow');
-        mesh.morphTargetInfluences[index]=sculptedBrow?0:result.face[key]??muscles[key]??0;
+        mesh.morphTargetInfluences[index]=sculptedBrow?0:face[key]??muscles[key]??0;
       }
     }
     for(const tissue of jointTissue.values())tissue.apply(state.avoidIntersections===true&&!!state.capture);
     result.muscles=muscles;api.muscleValues=muscles;
     // Cached bounds from a different pose can otherwise discard valid ray hits.
     for(const mesh of boundMeshes){mesh.boundingSphere=null;mesh.boundingBox=null;}
-    api.faceValues=result.face;api.faceMotion=fm;api.channels=channels;api.floorOffset=offset;
+    api.faceMotion=fm;api.channels=channels;api.floorOffset=offset;
     return {...result,floorOffset:offset};
   }
   function getJointWorld(name,target=new THREE.Vector3()){

@@ -18,6 +18,39 @@ const deg=(a,b)=>a.angleTo(b)*180/Math.PI;
 const rotation=c=>new Quaternion().fromArray(c.rotations['hand.L']);
 const blank={support:[0,0,0,0]};
 
+test('la apertura de cada ojo sigue su propio reloj: microcambio, cierre, pérdida y reaparición',()=>{
+  const p=createCapturePlayback(),a=frame(0),b=frame(1),c=frame(2),d=frame(3),e=frame(4);
+  a.eyelidAperture={L:.13,R:.14};
+  b.eyelidAperture={R:.1401};
+  c.eyelidAperture={R:0};
+  e.eyelidAperture={R:.149};
+  p.update(a,false,'a');
+  assert.deepEqual(p.update(b,true,'a').capture.eyelidAperture,{L:.13,R:.1401});
+  assert.deepEqual(p.update(c,true,'a').capture.eyelidAperture,{L:.13,R:0});
+  assert.deepEqual(p.update(d,true,'a').capture.eyelidAperture,{L:.13,R:0});
+  assert.deepEqual(p.update(e,true,'a').capture.eyelidAperture,{R:.149});
+  assert.deepEqual(b.eyelidAperture,{R:.1401});assert.equal(d.eyelidAperture,undefined);
+});
+
+test('un coeficiente recién observado, una búsqueda o un cambio de segmento cancelan el contorno previo',()=>{
+  for(const change of ['coeficiente','búsqueda','segmento','fuente']){
+    const p=createCapturePlayback(),a=frame(0),b=frame(1,{segment:change==='segmento'?2:1});
+    a.eyelidAperture={L:.13,R:.14};
+    if(change==='coeficiente')b.blendshapes={eyeBlinkLeft:0,eyeSquintRight:.2};
+    p.update(a,false,'a');
+    assert.equal(p.update(b,change!=='búsqueda',change==='fuente'?'b':'a').capture.eyelidAperture,undefined);
+  }
+});
+
+test('una pérdida facial o corporal no prolonga un contorno ocular ya vencido',()=>{
+  for(const support of [[33,0,0,0],[0,0,0,0]]){
+    const p=createCapturePlayback(),a=frame(0),b=frame(1,{t:90000}),c=frame(2,{support,t:130000});
+    a.eyelidAperture={L:.08,R:.16};b.eyelidAperture={R:.155};b.faceMotion={eyeBlinkRight:.1};
+    p.update(a,true,'a');p.update(b,true,'a');
+    assert.deepEqual(p.update(c,true,'a').capture.eyelidAperture,{R:.155});
+  }
+});
+
 test('una ceja ocluida vence desde su propia observación incluso durante un hueco facial o corporal',()=>{
   for(const support of [[33,0,0,0],[0,0,0,0]]){
     const play=createCapturePlayback();

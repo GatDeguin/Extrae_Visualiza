@@ -53,6 +53,8 @@
     "h553-observations.js",
     "capture-playback.js",
     "face-motion.js",
+    "face-projection.js",
+    "eyelid-fit.js",
     "capture-surface.js",
     "arm-contact.js",
     "joint-tissue.js",

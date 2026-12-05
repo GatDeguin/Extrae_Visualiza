@@ -42,6 +42,23 @@ Se compararon 324 cuadros con rostro de una toma de LSA-T y 50 de LSA64, en los 
 
 ![Tres cuadros de LSA-T que muestran las cejas elevadas, los párpados casi cerrados y los labios abiertos en Avatar 3D y en las dos versiones de MANUS](verificacion/rostro-manus.jpg)
 
+### Aperturas y cierres leves de los párpados
+
+MANUS mide la distancia vertical entre el borde superior e inferior de cada ojo en el sistema de coordenadas de la cabeza de Avatar 3D. La divide por la distancia entre los centros de ambos ojos. Cada cuerpo MANUS tiene su propia apertura en reposo y su propio recorrido. La adaptación compensa lo que ya movieron las cejas y el gesto de entornar los ojos. Cuando los bordes observados se tocan o cruzan, el objetivo es el contacto. Si falta un borde, el visor aprovecha el coeficiente disponible para ese ojo. El ajuste se puede ver al reproducir y al reabrir **Piel con ajuste visual**.
+
+En el cierre completo, las raíces de las pestañas siguen el borde de la piel incluso con las cejas elevadas. En una prueba frontal de la malla, el centro se cerró en ambos cuerpos. En el extremo del ojo quedó visible una franja de globo ocular de hasta 0,75 mm en el femenino con la ceja baja y 1 mm en el masculino con la ceja alta.
+
+Se reservaron doce tomas para la comparación, con nueve de LSA64 y tres de LSA-T. En los 741 cuadros con rostro se midió el cambio de apertura entre muestras consecutivas y se contó por separado cada ojo. Se consideró leve un cambio de al menos 0,1 % y menor que 2 % de la distancia interocular. La tabla muestra cuántas veces el **MANUS femenino** siguió el sentido de ese movimiento con la entrada original.
+
+| Corpus | Aperturas leves, antes → ahora | Cierres leves, antes → ahora |
+| --- | --- | --- |
+| LSA64 | 312 → 354 de 354 | 249 → 278 de 278 |
+| LSA-T | 220 → 234 de 246 | 194 → 218 de 227 |
+
+En LSA-T, los 21 cambios restantes incluyen un cuadro donde los bordes de Avatar 3D se cruzan. En las 433 transiciones leves de ese corpus con ambos cuadros en posición anatómica, MANUS siguió el sentido de las 433. Los dos cuerpos también reprodujeron el cierre y la reapertura de los 34 episodios amplios evaluados por ojo. La comparación mide el seguimiento entre dos representaciones de los mismos puntos. La exactitud respecto del ojo de la persona requeriría una referencia independiente. [Resultados por cuerpo, corpus y tipo de entrada](verificacion/parpados-manus.json)
+
+![Apertura del párpado izquierdo durante dos señas y error de las dos versiones de MANUS respecto de Avatar 3D](verificacion/parpados-manus.png)
+
 ## Brazos delante del cuerpo y contacto entre las manos
 
 Al reproducir una captura, el frente del señante sigue la orientación de su pecho. Si la estimación de profundidad deja un brazo activo detrás de la espalda, MANUS lleva la muñeca al espacio anterior y elige una posición de codo compatible con la longitud de ambos huesos. Girar la cámara permite ver la corrección de perfil. Un brazo que pasa lateralmente junto a las costillas puede seguir allí. Las manos pueden tocarse y cruzarse en la imagen conservando una delante de la otra.

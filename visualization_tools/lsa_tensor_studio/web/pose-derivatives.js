@@ -1,5 +1,6 @@
 import {MathUtils, Vector3} from './vendor/three/three.module.min.js';
 import {LANDMARK_COUNT, FACE_START, HAND_STARTS, nativeDepth, observedXY} from './manus-estudio/h553-observations.js';
+import {projectedFaceDepth} from './manus-estudio/face-projection.js';
 import {createAnthropometry} from './anthropometry.js';
 import {createHandReconstructor} from './hand-reconstruction.js';
 
@@ -52,7 +53,7 @@ export function projectFrame(frame, mode) {
     return valid.length ? valid.reduce((sum, value) => sum + value, 0) / valid.length : otherwise;
   };
   const bodyDepth = anchorZ([11, 12]);
-  const faceDepth = anchorZ([FACE_START + 234, FACE_START + 454], anchorZ([FACE_START + 1]));
+  const faceDepth = projectedFaceDepth(frame, depthScale);
   const handDepth = HAND_STARTS.map(start => anchorZ([start]));
   const hasBodyPoint = index => observedXY(frame,index);
   const poseScale = metricScale(world.pose, frame, 0, [[11, 12], [11, 13], [12, 14]], aspect);
@@ -90,10 +91,7 @@ export function projectFrame(frame, mode) {
     let z;
     if (index < FACE_START) z = bodyOffset(index);
     else if (index >= HAND_STARTS[0]) z = handOffset(index);
-    else {
-      const native = rawZ(index);
-      z = faceOffset + (Number.isFinite(native) ? MathUtils.clamp((faceDepth-native)*depthScale*.8, -.19, .19) : 0);
-    }
+    else z = faceOffset + (faceDepth(index-FACE_START) ?? 0);
     positions[index] = new Vector3((xy[0] - 0.5) * aspect, 0.5 - xy[1], z);
   }
   return {positions, local: false};

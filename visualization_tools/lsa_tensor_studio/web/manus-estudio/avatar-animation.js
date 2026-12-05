@@ -26,7 +26,7 @@ export function bakeAvatarClip(THREE,rig,modelRoot,state={},options={}){
   const segments=Math.max(2,Math.min(1000,Math.ceil(duration*fps)));
   const start=Number.isFinite(options.startTime)?options.startTime:0;
   const times=Float32Array.from({length:segments+1},(_,i)=>duration*i/segments);
-  const source=createAvatarRig(THREE,{rest:Array.from(rig.rest.values())}), nodeMap=options.nodeMap;
+  const source=createAvatarRig(THREE,{rest:Array.from(rig.rest.values()),eyelidVariant:rig.eyelidVariant}), nodeMap=options.nodeMap;
   const descriptors=[];
   function track(node,property,writer,size,kind){
     const target=destination(node,nodeMap);if(!target) return;
@@ -46,7 +46,8 @@ export function bakeAvatarClip(THREE,rig,modelRoot,state={},options={}){
     track(mesh,'morphTargetInfluences',(buffer,offset)=>{
       buffer.set(base,offset);
       const sculpted=state.faceSurface!==false&&rig.hasFaceSurface(mesh)&&hasRegionalBrow(source.faceMotion);
-      for(const [channel,index] of channels) buffer[offset+index]=sculpted&&channel.startsWith('brow')?0:source.faceValues[channel]??source.muscleValues[channel]??0;
+      const face=source.faceValuesFor(mesh);
+      for(const [channel,index] of channels) buffer[offset+index]=sculpted&&channel.startsWith('brow')?0:face[channel]??source.muscleValues[channel]??0;
     },base.length,'Number');
   });
   for(let i=0;i<times.length;i++){

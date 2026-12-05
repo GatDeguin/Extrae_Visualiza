@@ -6,6 +6,7 @@ import {register} from 'node:module';
 import * as THREE from '../visualization_tools/lsa_tensor_studio/web/manus-estudio/vendor/three.core.min.js';
 import {bindCharacterSurface,bindNativeSurface,nativeSurfaceWeights} from '../visualization_tools/lsa_tensor_studio/web/manus-estudio/native-surface.js';
 import {createAvatarRig} from '../visualization_tools/lsa_tensor_studio/web/manus-estudio/avatar-rig.js';
+import {bakeAvatarClip} from '../visualization_tools/lsa_tensor_studio/web/manus-estudio/avatar-animation.js';
 
 const studio=new URL('../visualization_tools/lsa_tensor_studio/web/manus-estudio/',import.meta.url);
 const three=new URL('vendor/three.module.min.js',studio).href;
@@ -137,10 +138,21 @@ for(const name of ['avatar','avatar-female'])test('gestos MANUS sobre piel, pest
   world.add(scene,rig.root);rig.bindScene(scene);
   const state={pose:'neutral',autoBlink:false,ground:false,capture:{
     rotations:{head:new THREE.Quaternion().setFromAxisAngle(up,angle).toArray()},
-    channels:{head:{}},support:[0,478,0,0],face:{},blendshapes:{},faceMotion:{mouthLeft:1,browDownLeft:.8,eyeWideRight:.65}
+    channels:{head:{}},support:[0,478,0,0],face:{},blendshapes:{},faceMotion:{mouthLeft:1,browDownLeft:.8,eyeWideRight:.65},
+    eyelidAperture:{L:.045,R:.14}
   }};
   rig.apply(state);world.updateMatrixWorld(true);
   assert.ok(peak(skin,rest,0,1)>6.5);
+  const blink=mesh=>mesh.morphTargetInfluences[mesh.morphTargetDictionary.blink];
+  assert.ok(Math.abs(blink(skin)-blink(lashes))>.005);
+  const clip=bakeAvatarClip(THREE,rig,scene,{...state,movement:'breathe'},{fps:8});
+  for(const mesh of [skin,lashes]){
+    const track=clip.tracks.find(t=>t.name===mesh.uuid+'.morphTargetInfluences');
+    for(const key of ['blink','blink.asymmetry']){
+      const i=mesh.morphTargetDictionary[key];
+      assert.ok(Math.abs(track.values[i]-mesh.morphTargetInfluences[i])<1e-6);
+    }
+  }
   const shown=[skin,brows,lashes],samples=[474,25,40];
   const at=shown.map((mesh,i)=>mesh.getVertexPosition(samples[i],new THREE.Vector3()));
   for(const mesh of shown)mesh.material=new THREE.MeshStandardMaterial();

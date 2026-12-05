@@ -139,6 +139,25 @@ test('MANUS conserva la mirada por ojo, el desplazamiento de mandíbula y la edi
   assert.deepEqual(rig.bones.jaw.position.toArray(),neutral.toArray());
 });
 
+test('el ajuste de párpados corresponde a la piel activa y respeta el JSON original y la edición manual',()=>{
+  const rig=createAvatarRig(T),scene=new T.Group(),mesh=new T.Mesh(new T.BufferGeometry());
+  scene.userData.variant='female';scene.hasFaceSurface=true;scene.add(mesh);
+  const {frame,add}=fixture();add(33,v(.02,.04,0));
+  frame.face_expression={eyeBlinkLeft:.2,eyeBlinkRight:.4,eyeSquintRight:.2};
+  const capture=capturePose(frame);capture.eyelidAperture={L:.055};
+  const before=structuredClone(capture),state={capture,autoBlink:false};
+  const left=()=>rig.faceValues.blink+rig.faceValues['blink.asymmetry'];
+  const right=()=>rig.faceValues.blink-rig.faceValues['blink.asymmetry'];
+  rig.apply(state);assert.ok(Math.abs(left()-.2)<1e-10);
+  rig.bindScene(scene);rig.apply(state);
+  assert.ok(left()>.3);assert.ok(Math.abs(right()-.4)<1e-10);
+  rig.apply({...state,face:{blink:.7}});assert.equal(left(),.7);assert.equal(right(),.7);
+  rig.apply({...state,faceSurface:false});assert.ok(Math.abs(left()-.2)<1e-10);
+  rig.apply({...state,face:{followExpression:false}});assert.equal(left(),0);
+  rig.unbindScene(scene);rig.apply(state);assert.ok(Math.abs(left()-.2)<1e-10);
+  assert.deepEqual(capture,before);
+});
+
 test('la expresión por lado conserva centro, edición manual, falta de observación y pesos de animación',()=>{
   const rig=createAvatarRig(T),g=new T.BufferGeometry(),scene=new T.Group();
   g.setAttribute('position',new T.Float32BufferAttribute([-.03,0,0,0,0,0,.03,0,0],3));

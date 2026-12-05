@@ -1,4 +1,5 @@
 import {MathUtils, Vector3} from './vendor/three/three.module.min.js';
+import {facialJaw} from './manus-estudio/face-projection.js';
 
 const {clamp, lerp, smoothstep}=MathUtils;
 const sides = [
@@ -45,23 +46,11 @@ export function facialTissue(observed, frame, width, expression=null) {
   const vertical=(a,b)=>a && b ? a.clone().sub(b).dot(frame.y)/width : 0;
   const depth=(a,b)=>a && b ? a.clone().sub(b).dot(frame.z)/width : 0;
   const signal=(name,estimate)=>Number.isFinite(expression?.[name]) ? clamp(expression[name],0,1) : estimate;
-  const separation=vertical(nose,chin);
-  const lipGap=vertical(face[13],face[14]);
-  const jaw=signal('jawOpen',.58*smoothstep(separation,.49,.68)+.42*smoothstep(lipGap,.016,.17));
-  const hinge=face[454] && face[234] && face[454].clone().lerp(face[234],.5).addScaledVector(frame.z,-.12*width);
+  const {jaw,hinge,advance}=facialJaw(observed,frame,width,expression);
   // The captured chin supplies translation in the image plane. The condylar
   // hinge supplies a small bounded depth correction to the inferior mandible.
   if (hinge && chin) {
-    const angle=-.024*jaw, protraction=signal('jawForward',jaw*.30);
-    for (let i=0;i<468;i++) {
-      if (!observed[i] || !nose) continue;
-      const below=vertical(nose,observed[i]);
-      if (below<=.17) continue;
-      const w=smoothstep(below,.17,.50);
-      const v=observed[i].clone().sub(hinge);
-      const advance=clamp(v.clone().applyAxisAngle(frame.x,angle).sub(v).dot(frame.z)/width + .014*protraction,-.020,.024)*w;
-      move(i,frame.z,advance);
-    }
+    for (let i=0;i<468;i++) move(i,frame.z,advance(observed[i]));
   }
   const lipWidth=face[61] && face[291] ? face[61].distanceTo(face[291])/width : .37;
   const pucker=signal('mouthPucker',clamp((.37-lipWidth)*2.8 + 1.6*depth(face[0],face[61]),0,1));
