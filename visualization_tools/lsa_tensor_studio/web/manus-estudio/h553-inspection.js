@@ -1,4 +1,5 @@
 import {Vector3} from './vendor/three.core.min.js';
+import {observedXY, sampleAspectRatio} from './h553-observations.js';
 
 // These are correspondences to joint centres and authored fingertip ends.
 // Face mesh vertices describe a surface; none is counted as a skeletal joint.
@@ -49,10 +50,7 @@ function handAnchors(side){
     [start,start+offset,'hand'+s,bone+s,'muñeca y nudillo']);
 }
 function observed(frame,i){
-  const p=frame.xy?.[i];
-  const mask=frame.native_valid;
-  return frame.usable?.[i] && (!mask||mask[i]?.[0]&&mask[i]?.[1]) &&
-    Number.isFinite(p?.[0]) && Number.isFinite(p?.[1]);
+  return frame.usable && observedXY(frame,i);
 }
 function registration(frame,anchors,point,aspect,detailSide){
   for(const [a,b,boneA,boneB,label] of anchors){
@@ -72,7 +70,7 @@ const formatted=new Intl.NumberFormat('es-AR',{maximumFractionDigits:1,minimumFr
 export function inspectH553(frame,capture,point,{region='all',slot=null,detailSide=null}={}){
   const result={markers:[],pairs:0,meanPx:null,readout:'',registration:null};
   if(!frame||!capture||!(frame.width>0&&frame.height>0))return result;
-  const aspect=frame.sample_aspect_num>0&&frame.sample_aspect_den>0?frame.sample_aspect_num/frame.sample_aspect_den:1;
+  const aspect=sampleAspectRatio(frame);
   const fit=registration(frame,detailSide?handAnchors(detailSide):bodyAnchors,point,aspect,detailSide);
   const chosen=regions.find(r=>slot>=r.start&&slot<r.end);
   const active=regions.filter(r=>(region==='all'||region===r.id)&&(!detailSide||r.id===detailSide));

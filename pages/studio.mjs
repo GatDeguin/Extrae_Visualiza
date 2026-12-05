@@ -1,4 +1,3 @@
-import {createModel3D, projectFrame} from '../visualization_tools/lsa_tensor_studio/web/model3d.js';
 import {createPoseDerivatives} from '../visualization_tools/lsa_tensor_studio/web/pose-derivatives.js';
 import {createOpticalSampler} from '../visualization_tools/lsa_tensor_studio/web/hand-optics.js';
 import {avatarModeFromRoute,createAvatarWorkspace,createStudioBridge} from '../visualization_tools/lsa_tensor_studio/web/studio-bridge.js';
@@ -37,27 +36,37 @@ let videoCallback=null, captureDelay=[], skippedSource=0, priorPresented=null;
 let topology, canonical, poseLibrary, frame, mode, epoch=0, url, stream, tracker, factory, ready=false;
 let frameIndex=0, demoTime=0, playing=false, previousWall=0, lastVideoTime=-1, animation=0, cues=[];
 
-function setAvatarView(view, syncUrl = false) {
+async function setAvatarView(view, syncUrl = false) {
   if (view === activeView) return;
   recorder.stop();
   activeView = view;
   showAvatarMode(view);
   studio.setVisible(view!=='puntos');
   const url = new URL(location.href);
-  if (view!=='personaje') {
-    if (!model) {
-      model = createModel3D(byId('model'));
-      model.setView?.(url.searchParams.get('vista'), url.searchParams.get('angulo'));
-      studio.syncModel();
-    }
-    model.update(frame, topology);
-    model.resize();
-  }
   if (syncUrl) {
     url.searchParams.set('view','avatar');
     url.searchParams.set('modo',view);
     history.replaceState(null, '', url);
   }
+  if (view==='personaje') return;
+  if (!model) {
+    const mount=byId('model');
+    mount.textContent='Cargando la reconstrucción 3D…';
+    try {
+      const {createModel3D}=await import('../visualization_tools/lsa_tensor_studio/web/model3d.js');
+      if (activeView!==view) return;
+      if (!model) {
+        model=createModel3D(mount);
+        model.setView?.(url.searchParams.get('vista'),url.searchParams.get('angulo'));
+        studio.syncModel();
+      }
+    } catch {
+      mount.textContent='No se pudo cargar la reconstrucción 3D.';
+      return;
+    }
+  }
+  model.update(frame,topology);
+  model.resize();
 }
 
 function stamp(s) {
@@ -97,14 +106,11 @@ function showMeasurements(f) {
   const distance=a&&b?Math.hypot((a[0]-b[0])*f.width/f.height,a[1]-b[1]):null;
   byId('measurement').textContent=ref && distance?'Distancia proyectada índice–meñique ('+(hand===511?'izq.':'der.')+') · '+(distance*ref.mm_per_image_height).toFixed(1)+' mm.':'';
 }
-function display(f,continuous=playing) {
+function display(input,continuous=playing) {
+  const observation={...input, segment_id:mode==='sequence'?input.segment_id:epoch,
+    playbackOnly:playing, relations:relationsFor(input,topology.relationships)};
+  const f=solver.prepare(observation, epoch, personalProfile ? measures=>applyProfile(personalProfile,measures) : null);
   frame=f;
-  if (mode!=='sequence') f.segment_id=epoch;
-  f.playbackOnly=playing;
-  f.relations=relationsFor(f,topology.relationships);
-  if (!f.avatar_derivative) f.avatar_derivative=solver.update(f,projectFrame(f,'avatar').positions,
-    personalProfile ? measures=>applyProfile(personalProfile,measures) : null);
-  f.anthropometry=f.avatar_derivative.anthropometry;
   if (activeView !== 'personaje') model?.update(f,topology);
   plot(f); matrix(); showMeasurements(f);
   const t=f.timestamp_us/1e6;

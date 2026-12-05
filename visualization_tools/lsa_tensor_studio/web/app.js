@@ -45,9 +45,6 @@ const showsModel=()=>state.view==='model' && avatarMode!=='personaje';
 const showsStudio=()=>state.view==='model' && avatarMode!=='puntos';
 let avatarAnalysis;
 let analysisLoading;
-let analyzedSource;
-let analyzedInput;
-let analyzedFrame;
 const recorder=setupAvatarRecording({getMode:()=>avatarMode,getModel:()=>state.model,studio,
   caption:()=>({frameIndex:String(state.frame?.frame_index??''),timestampUs:String(state.frame?.timestamp_us??''),text:byId('caption-text').textContent}),
   captionNode:byId('caption-text'),button:byId('record-avatar'),status:byId('record-status')});
@@ -111,31 +108,16 @@ function updateRoute() {
   if (url.href !== window.location.href) window.history.replaceState(null, '', url);
 }
 
-// Both scenes consume the same solved observation. Keep it outside the raw
-// frame used by the image, the tensor inspector and dataset exports.
 function currentAvatarFrame() {
-  const input = state.frame;
-  if (!avatarAnalysis) return input;
   const source = state.package?.id ?? (state.follow ? state.job?.current_name ?? state.job?.id : null);
-  if (!input || analyzedSource !== source) {
-    avatarAnalysis.solver.reset();
-    analyzedInput = null;
-    analyzedFrame = null;
-    analyzedSource = source;
-  }
-  if (input && analyzedInput !== input) {
-    const derivative = input.avatar_derivative ?? avatarAnalysis.solver.update(input, avatarAnalysis.projectFrame(input, 'avatar').positions);
-    analyzedFrame = {...input, avatar_derivative: derivative, anthropometry: derivative.anthropometry};
-    analyzedInput = input;
-  }
-  return analyzedFrame;
+  return avatarAnalysis ? avatarAnalysis.prepare(state.frame, source) : state.frame;
 }
 
 function loadAvatarAnalysis() {
   if (analysisLoading) return;
-  analysisLoading = Promise.all([import('./pose-derivatives.js'), import('./model3d.js')])
-    .then(([{createPoseDerivatives}, {projectFrame}]) => {
-      avatarAnalysis = {solver: createPoseDerivatives(), projectFrame};
+  analysisLoading = import('./pose-derivatives.js')
+    .then(({createPoseDerivatives}) => {
+      avatarAnalysis = createPoseDerivatives();
       if (avatarView()) {
         renderModel();
         renderCaptions();

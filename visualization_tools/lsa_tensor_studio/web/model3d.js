@@ -1,16 +1,15 @@
 import * as THREE from './vendor/three/three.module.min.js';
 import {avatarMaterial, eyeMaterial, installStudioLighting, updateSmoothNormals, applyAvatarSkinTone} from './avatar-materials.js';
 import {applyHandMotion} from './hand-kinematics.js';
-import {createPoseDerivatives} from './pose-derivatives.js';
+import {createPoseDerivatives, projectFrame} from './pose-derivatives.js';
+import {LANDMARK_COUNT as COUNT, FACE_START as FACE, HAND_STARTS as HAND_OFFSETS} from './manus-estudio/h553-observations.js';
 import {digitTissue, palmPoseFeatures} from './hand-tissue.js';
 import {armSection, bodyFrame, bodyProportions, carpalDirection, cervicalCurve, elbowKinematics, footSkin, handClosure,
   legRelief, plantedFoot, shoeCollar, shoulderGirdle, spineSection, trouserYoke, wristSection} from './body-anatomy.js';
 import {dentalArc, eyeSample, facialTissue, globeDepth, headEnvelope} from './face-anatomy.js';
 import {createManusLOD} from './manus-lod.js';
 
-const COUNT = 553;
-const FACE = 33;
-const HAND_OFFSETS = [511, 532];
+export {projectFrame};
 const ANATOMY = {
   body: 0xc6cfdd, garment: 0x648fa1, trousers: 0x486776, skin: 0xd4a28c,
   darkSkin: 0xb28373, brow: 0x66483f, nail: 0xe3b3a4,
@@ -162,102 +161,6 @@ function midpoint(a, b) {
 function mean(points) {
   if (!points.length || points.some(point => !point)) return null;
   return points.reduce((sum, point) => sum.add(point), new THREE.Vector3()).divideScalar(points.length);
-}
-
-function vector3(value) {
-  return Array.isArray(value) && value.length >= 3 && value.slice(0, 3).every(Number.isFinite)
-    ? new THREE.Vector3(value[0], -value[1], -value[2]) : null;
-}
-
-function observedXY(frame,index){
-  const xy=frame.xy?.[index];
-  return (!frame.usable || Boolean(frame.usable[index])) &&
-    (!frame.native_valid || (frame.native_valid[index]?.[0] && frame.native_valid[index]?.[1])) &&
-    Number.isFinite(xy?.[0]) && Number.isFinite(xy?.[1]);
-}
-
-function metricScale(world, frame, offset, pairs, aspect) {
-  const ratios = [];
-  for (const [i, j] of pairs) {
-    if (!observedXY(frame,offset+i) || !observedXY(frame,offset+j)) continue;
-    const a = world?.[i], b = world?.[j], u = frame.xy[offset + i], v = frame.xy[offset + j];
-    if (!a?.every(Number.isFinite) || !b?.every(Number.isFinite) || !u?.every(Number.isFinite) || !v?.every(Number.isFinite)) continue;
-    const projected = Math.hypot(a[0] - b[0], a[1] - b[1]);
-    if (projected < 0.25 * Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) || projected < .0001) continue;
-    ratios.push(Math.hypot((u[0] - v[0]) * aspect, u[1] - v[1]) / projected);
-  }
-  ratios.sort((a, b) => a - b);
-  return ratios.length ? ratios[Math.floor(ratios.length / 2)] : 0;
-}
-
-export function projectFrame(frame, mode) {
-  const positions = Array(COUNT).fill(null);
-  if (!frame || !frame.xy) return {positions, local: false};
-  const world = frame.world || {};
-  if (mode !== 'avatar' && mode !== 'face') {
-    const hand = mode === 'left' ? 0 : 1;
-    const values = mode === 'pose' ? world.pose : world.hands?.[hand];
-    const offset = mode === 'pose' ? 0 : HAND_OFFSETS[hand];
-    for (let i = 0; i < (values?.length || 0); i++) {
-      if (observedXY(frame,offset+i)) positions[offset + i] = vector3(values[i]);
-    }
-    if(mode==='pose' && !positions.some(Boolean)){
-      const projected=projectFrame(frame,'avatar').positions;
-      return {positions:projected.map((p,i)=>i<FACE?p:null),local:false};
-    }
-    return {positions, local: true};
-  }
-  const width = frame.width || 1;
-  const height = frame.height || 1;
-  const sar = Number.isFinite(frame.sample_aspect_num) && frame.sample_aspect_den > 0
-    ? frame.sample_aspect_num / frame.sample_aspect_den : 1;
-  const aspect = (width * sar) / height;
-  const roi = frame.roi;
-  const depthScale = Array.isArray(roi) && roi[2] > roi[0] ? ((roi[2] - roi[0]) * sar) / height : aspect;
-  const rawZ = index => !frame.native_valid || frame.native_valid[index]?.[2] ? frame.native_xyz?.[index]?.[2] ?? frame.z?.[index] : null;
-  const anchorZ = (indices, otherwise = 0) => {
-    const valid = indices.filter(index => observedXY(frame,index)).map(rawZ).filter(Number.isFinite);
-    return valid.length ? valid.reduce((sum, value) => sum + value, 0) / valid.length : otherwise;
-  };
-  const bodyDepth = anchorZ([11, 12]);
-  const faceDepth = anchorZ([FACE + 234, FACE + 454], anchorZ([FACE + 1]));
-  const handDepth = [anchorZ([511]), anchorZ([532])];
-  const hasBodyPoint = index => observedXY(frame,index);
-  const poseScale = metricScale(world.pose, frame, 0, [[11, 12], [11, 13], [12, 14]], aspect);
-  const shoulderZ = [11, 12].filter(hasBodyPoint).map(i => world.pose?.[i]?.[2]).filter(Number.isFinite);
-  const metricOrigin = shoulderZ.reduce((a, b) => a + b, 0) / shoulderZ.length;
-  const bodyOffset = index => {
-    const depth = world.pose?.[index]?.[2];
-    if (poseScale > 0 && Number.isFinite(depth) && Number.isFinite(metricOrigin)) return (metricOrigin - depth) * poseScale;
-    return Number.isFinite(rawZ(index)) ? (bodyDepth - rawZ(index)) * depthScale * .42 : 0;
-  };
-  const handOffsets = [15, 16].map(index => hasBodyPoint(index) ? bodyOffset(index) : 0.04);
-  const handScales = HAND_OFFSETS.map((start, side) => metricScale(world.hands?.[side], frame, start,
-    [[0, 5], [0, 9], [0, 17], [5, 17]], aspect));
-  const earDepths = [7, 8].filter(hasBodyPoint).map(bodyOffset);
-  const breadth = hasBodyPoint(11) && hasBodyPoint(12) ? Math.hypot(
-    (frame.xy[11][0] - frame.xy[12][0]) * aspect, frame.xy[11][1] - frame.xy[12][1], bodyOffset(11) - bodyOffset(12)) : 0;
-  const faceOffset = breadth ? THREE.MathUtils.clamp(earDepths.length ? earDepths.reduce((a,b)=>a+b,0)/earDepths.length : 0,
-    -breadth * .22, breadth * .19) : 0;
-  for (let index = 0; index < COUNT; index++) {
-    if (mode === 'face' && (index < FACE || index >= HAND_OFFSETS[0])) continue;
-    const xy = frame.xy[index];
-    if (!observedXY(frame,index)) continue;
-    let z = bodyOffset(index);
-    if (index >= FACE && index < HAND_OFFSETS[0]) {
-      z = faceOffset + (Number.isFinite(rawZ(index))
-        ? THREE.MathUtils.clamp((faceDepth - rawZ(index)) * depthScale * 0.8, -0.19, 0.19) : 0);
-    } else if (index >= HAND_OFFSETS[0]) {
-      const side = Number(index >= HAND_OFFSETS[1]);
-      const local = world.hands?.[side];
-      const handZ = local?.[index - HAND_OFFSETS[side]]?.[2];
-      const wristZ = local?.[0]?.[2];
-      z = handOffsets[side] + (handScales[side] && Number.isFinite(handZ) && Number.isFinite(wristZ)
-        ? (wristZ - handZ) * handScales[side] : Number.isFinite(rawZ(index)) ? (handDepth[side] - rawZ(index)) * depthScale : 0);
-    }
-    positions[index] = new THREE.Vector3((xy[0] - 0.5) * aspect, 0.5 - xy[1], z);
-  }
-  return {positions, local: false};
 }
 
 function solid(color, roughness = 0.73, surface = 'skin') {
@@ -2040,14 +1943,9 @@ export function createModel3D(container) {
       sampleRun.lastIndex=slot;
       if (sampleRun.wall>=120000) finishMeasurement();
     } else if (sampleRun) sampleRun.lastIndex=null;
-    frame = newFrame;
+    frame = derivatives.prepare(newFrame);
     controls.root.dataset.frameIndex=String(frame?.frame_index ?? frame?.index ?? '');
     controls.root.dataset.timestampUs=String(frame?.timestamp_us ?? '');
-    if (!frame) derivatives.reset();
-    else if (!frame.avatar_derivative) {
-      const result = derivatives.update(frame, projectFrame(frame, 'avatar').positions);
-      frame = {...frame, anthropometry:result.anthropometry, avatar_derivative:result};
-    }
     if (newTopology && newTopology !== topology) {
       topology = newTopology;
       setFacePalette(rig.faceSurface.geometry, topology);

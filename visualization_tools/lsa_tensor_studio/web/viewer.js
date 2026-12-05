@@ -1,3 +1,5 @@
+import {observedXY as xyAt} from './manus-estudio/h553-observations.js';
+
 export const byId = id => document.getElementById(id);
 export const number = (value, digits = 3) => Number.isFinite(value)
   ? value.toLocaleString('es-AR', { maximumFractionDigits: digits })
@@ -82,13 +84,6 @@ export function presentationBounds(points, fallback = [0, 0, 1, 1]) {
   const right = Math.min(1, xMid + w / 2);
   const bottom = Math.min(1, yMid + h / 2);
   return right > left && bottom > top ? [left, top, right, bottom] : fallback;
-}
-
-function xyAt(frame, slot) {
-  const value = frame.xy?.[slot];
-  const valid = frame.native_valid;
-  if (frame.usable && !frame.usable[slot] || valid && !(valid[slot]?.[0] && valid[slot]?.[1])) return null;
-  return Number.isFinite(value?.[0]) && Number.isFinite(value?.[1]) ? value : null;
 }
 
 function canvasContext(canvas) {

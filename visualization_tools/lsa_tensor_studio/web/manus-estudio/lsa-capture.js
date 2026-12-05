@@ -1,6 +1,7 @@
 import {Vector3, Quaternion, Matrix4, MathUtils} from './vendor/three.core.min.js';
 import * as Three from './vendor/three.core.min.js';
 import {createAvatarRig, JOINTS} from './avatar-rig.js';
+import {LANDMARK_COUNT, HAND_STARTS, nativeDepth, observedXY, sampleAspectRatio} from './h553-observations.js';
 
 const digits = ['thumb','index','middle','ring','pinky'];
 const jointIds = new Set(JOINTS.map(j => j.id));
@@ -10,23 +11,18 @@ const midpoint = (a,b) => a && b ? a.clone().lerp(b,.5) : null;
 const usableDirection = v => v && v.lengthSq() > 1e-12;
 const unit = v => MathUtils.clamp(v,0,1);
 const finite3 = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite);
-const finiteXY = a => a && Number.isFinite(a[0]) && Number.isFinite(a[1]);
 const worldRotation = b => b.getWorldQuaternion(new Quaternion());
 const worldPoint = b => b.getWorldPosition(new Vector3());
-const nativeZ=(frame,id)=>(!frame.native_valid || frame.native_valid[id]?.[2])
-  ? frame.native_xyz?.[id]?.[2] ?? frame.z?.[id] : null;
 
 // The image fixes the projected direction. Metric Z is scaled into image-height
 // units using pairs in this region only. Each MediaPipe region has its own origin.
 function region(frame,start,count,metric,pairs) {
-  const aspect = frame.width / frame.height *
-    (frame.sample_aspect_num > 0 && frame.sample_aspect_den > 0 ? frame.sample_aspect_num/frame.sample_aspect_den : 1);
+  const aspect = frame.width / frame.height * sampleAspectRatio(frame);
   const roi = frame.roi;
   const depthScale = roi?.[2] > roi?.[0] ? aspect*(roi[2]-roi[0])/frame.width : aspect;
   const points = Array.from({length:count},(_,i) => {
-    const id=start+i, p=frame.xy[id],mask=frame.native_valid?.[id];
-    return frame.usable[id] && (!frame.native_valid || (mask?.[0] && mask?.[1])) && finiteXY(p)
-      ? new Vector3((p[0]-.5)*aspect,.5-p[1],0) : null;
+    const xy = observedXY(frame, start+i);
+    return xy ? new Vector3((xy[0]-.5)*aspect,.5-xy[1],0) : null;
   });
   const ratios=[];
   for (const [a,b] of pairs) {
@@ -37,7 +33,7 @@ function region(frame,start,count,metric,pairs) {
   }
   ratios.sort((a,b)=>a-b);
   const scale=ratios[Math.floor(ratios.length/2)];
-  const z=i=>nativeZ(frame,start+i);
+  const z=i=>nativeDepth(frame,start+i);
   // Establish a common zero for metric and native depth before filling holes.
   const origin=points.findIndex((p,i)=>p && finite3(metric?.[i]) && Number.isFinite(z(i)));
   const nativeOrigin=origin>=0?origin:points.findIndex((p,i)=>p && Number.isFinite(z(i)));
@@ -176,11 +172,11 @@ function faceFromPoints(f,blend) {
 
 let reference;
 export function capturePose(frame,source='',caption='') {
-  if (!frame || frame.xy?.length!==553 || frame.usable?.length!==553 ||
+  if (!frame || frame.xy?.length!==LANDMARK_COUNT || frame.usable?.length!==LANDMARK_COUNT ||
       !(frame.width>0 && frame.height>0 && Number.isFinite(frame.width/frame.height))) return null;
   const body=region(frame,0,33,frame.world?.pose,[[11,12],[11,13],[12,14],[23,24]]);
   const pose=body.points,face=region(frame,33,478,null,[]).points;
-  const hands=[511,532].map((s,i)=>region(frame,s,21,frame.world?.hands?.[i],[[0,5],[0,9],[0,17],[5,17]]).points);
+  const hands=HAND_STARTS.map((s,i)=>region(frame,s,21,frame.world?.hands?.[i],[[0,5],[0,9],[0,17],[5,17]]).points);
   const rig=reference??=createAvatarRig(Three);
   rig.apply({pose:'neutral',autoBlink:false});
   const {bones}=rig, rotations={}, channels={};
@@ -237,7 +233,7 @@ export function capturePose(frame,source='',caption='') {
     const calibrated=scale && body.metricScale>0 && [11,12,13+i].every(n=>finite3(frame.world?.pose?.[n]));
     const landmarks=[11+i,13+i,15+i];
     const depth=body.metricScale>0 && landmarks.every(n=>finite3(frame.world?.pose?.[n])) ||
-      landmarks.every(n=>Number.isFinite(nativeZ(frame,n)));
+      landmarks.every(n=>Number.isFinite(nativeDepth(frame,n)));
     if(pose[15+i] && usableDirection(arm) && usableDirection(fore) && depth){
       // Native morphs use flexion relative to the authored bent bind pose.
       // Measure the observed chain before adapting its lengths to the avatar.

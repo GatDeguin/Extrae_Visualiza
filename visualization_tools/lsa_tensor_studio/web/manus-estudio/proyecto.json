@@ -44,6 +44,7 @@
     "avatar-app.js",
     "avatar-binding.js",
     "h553-inspection.js",
+    "h553-observations.js",
     "capture-playback.js",
     "capture-surface.js",
     "avatar-export.js",
