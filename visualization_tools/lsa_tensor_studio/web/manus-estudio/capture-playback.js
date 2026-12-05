@@ -61,8 +61,42 @@ function displayCopy(c){
   return {...c,hands:c.hands.slice(),support:c.support.slice(),rotations:{...c.rotations},channels:{...c.channels}};
 }
 
+const localRotation=(rotations,key)=>rotations[key]?new Quaternion().fromArray(rotations[key]):new Quaternion();
+const chestRotation=rotations=>localRotation(rotations,'pelvis')
+  .multiply(localRotation(rotations,'spine')).multiply(localRotation(rotations,'chest'));
+
+// When the hips leave the crop, the two shoulders still locate their transverse
+// axis. Transport the last measured torso onto that axis. Only its unobserved
+// twist is borrowed. The captured arm and head rotations use the original
+// torso as their parent, so change their reference back to preserve the sign.
+function torsoFromShoulders(capture,prior){
+  const view=displayCopy(capture),r=view.rotations;
+  const before=chestRotation(r),last=chestRotation(prior.rotations);
+  const across=q=>new Vector3(1,0,0).applyQuaternion(q);
+  const corrected=new Quaternion().setFromUnitVectors(across(last),across(before)).multiply(last);
+  // A measured distal leg with no tracked thigh uses the rig's authored
+  // thigh pose. Keep its parent intact rather than displace that observation.
+  const distalLeg=sideIds.some(s=>!r['thigh.'+s] && (r['shin.'+s] || r['foot.'+s]));
+  const hip=distalLeg?new Quaternion():localRotation(prior.rotations,'pelvis');
+  if(!distalLeg)r.pelvis=hip.toArray();
+  r.chest=hip.clone().multiply(localRotation(r,'spine')).invert().multiply(corrected).normalize().toArray();
+  const rebase=corrected.invert().multiply(before);
+  function reparent(id,delta){
+    r[id]=delta.clone().multiply(localRotation(r,id)).normalize().toArray();
+  }
+  if(r.neck || r.head)reparent(r.neck?'neck':'head',rebase);
+  for(const side of sideIds){
+    // Leave the shoulders attached to the recovered chest; an observed upper
+    // arm starts there but continues in its current world-space direction.
+    if(r['upperArm.'+side])reparent('upperArm.'+side,rebase);
+    else if(r['forearm.'+side] || r['hand.'+side])reparent('clavicle.'+side,rebase);
+    if(r['thigh.'+side])reparent('thigh.'+side,hip.clone().invert());
+  }
+  return view;
+}
+
 export function createCapturePlayback(){
-  let prev,streamId,lastObserved,lastFace,hands=[],result;
+  let prev,streamId,lastObserved,lastFace,lastTorso,hands=[],result;
   const lastFaceChannels=new Map(),lastLids=new Map();
   function missingAtTime(history,observed,t){
     const missing={};
@@ -73,7 +107,7 @@ export function createCapturePlayback(){
     for(const [key,value] of Object.entries(observed))history.set(key,{value,time:t});
     return missing;
   }
-  function reset(){prev=null;lastObserved=null;lastFace=null;hands=[];result=null;streamId=null;lastFaceChannels.clear();lastLids.clear();}
+  function reset(){prev=null;lastObserved=null;lastFace=null;lastTorso=null;hands=[];result=null;streamId=null;lastFaceChannels.clear();lastLids.clear();}
   function update(raw,playing,stream){
     if(!raw){reset();return {capture:null,notice:''};}
     const t=raw.timestamp_us;
@@ -85,7 +119,7 @@ export function createCapturePlayback(){
       && raw.index>prev.index && t>prev.timestamp_us && t-prev.timestamp_us<=HOLD_US);
     if(!continuous)reset();
     const sameSegment=continuous && prev.segment_id===raw.segment_id;
-    if(!sameSegment){hands=[];lastFace=null;lastFaceChannels.clear();lastLids.clear();}
+    if(!sameSegment){hands=[];lastFace=null;lastTorso=null;lastFaceChannels.clear();lastLids.clear();}
     const lids=raw.support[1]?raw.eyelidAperture??{}:{};
     for(const [key,suffix] of [['L','Left'],['R','Right']]){
       // Fresh detector evidence supersedes a previous contour on that eye.
@@ -160,6 +194,12 @@ export function createCapturePlayback(){
         capture.support[1]=hasHeldLids||Object.keys(capture.faceMotion??{}).length?lastFace.support[1]:0;
       }
       notice='Sin observación · se mantiene el cuadro '+lastObserved.frame_index;
+    }
+    if(raw.rotations.pelvis && raw.rotations.chest)lastTorso=raw;
+    else if(sameSegment && lastTorso && t-lastTorso.timestamp_us<=HOLD_US &&
+      capture.rotations.chest && !capture.rotations.pelvis){
+      capture=torsoFromShoulders(capture,lastTorso);
+      notice=[notice,'Inclinación anterior del tronco · caderas sin observación'].filter(Boolean).join(' · ');
     }
     prev=raw;streamId=stream;
     result={capture,notice};

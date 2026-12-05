@@ -31,3 +31,22 @@ dialog.model-dialog{width:min(510px,calc(100vw - 32px));max-height:90svh;overflo
 #h553Legend span:before{content:'';display:inline-block;vertical-align:middle;margin-right:4px;width:7px;height:7px;border-radius:50%;background:#ffbd65}
 #h553Legend span:nth-child(2):before{background:#aed8ff}#h553Legend span:nth-child(3):before{background:#64efb5}#h553Legend span:nth-child(4):before{background:#ff99bb}
 #h553Legend span:last-child:before{background:transparent;border:1px solid white}#h553Readout{flex-basis:100%;color:#e1e5e0}
+
+/* A new subtitle or tracking report must not resize the drawing buffer. */
+@media (min-width:761px){
+  .lsa-linked.is-following #capturePanel{
+    display:grid;
+    grid-template-columns:max-content minmax(0,1fr);
+    align-content:start;
+    align-items:start;
+    gap:5px 16px;
+    block-size:clamp(9rem,21svh,11rem);
+    box-sizing:border-box;
+    overflow:auto;
+    scrollbar-gutter:stable;
+  }
+  .lsa-linked.is-following #capturePanel:has(#h553Inspection:checked){block-size:clamp(11rem,26svh,14rem)}
+  .lsa-linked.is-following #capturePanel[hidden]{display:none}
+  .lsa-linked.is-following .capture-description,.lsa-linked.is-following #h553Tools{grid-column:1/-1}
+  #capturePostureControl select{max-width:100%}
+}

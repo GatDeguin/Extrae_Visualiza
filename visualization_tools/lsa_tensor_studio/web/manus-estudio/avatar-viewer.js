@@ -77,7 +77,7 @@ export async function createAvatarViewer(host,feedback,initialAppearance={}){
   lights.forEach(l=>scene.add(l));for(const l of lights.slice(0,3)){l.target.position.set(0,.94,0);scene.add(l.target)}
   if(native){
     native.outputColorSpace=THREE.SRGBColorSpace;native.toneMapping=THREE.ACESFilmicToneMapping;native.setClearColor(0,0);
-    native.setPixelRatio(Math.min(1.7,devicePixelRatio));native.shadowMap.enabled=true;native.shadowMap.type=THREE.PCFSoftShadowMap;
+    native.shadowMap.enabled=true;native.shadowMap.type=THREE.PCFSoftShadowMap;
     lights[0].castShadow=true;lights[0].shadow.mapSize.set(1536,1536);Object.assign(lights[0].shadow.camera,{left:-1.4,right:1.4,top:1.4,bottom:-1.4,near:.3,far:9});lights[0].shadow.camera.updateProjectionMatrix();lights[0].shadow.normalBias=.002;lights[0].shadow.bias=-.00015;
     env=makeStudioEnvironment(native);scene.environment=env.texture;
     ground=new THREE.Mesh(new THREE.PlaneGeometry(30,30),new THREE.ShadowMaterial({opacity:.21}));ground.rotation.x=-Math.PI/2;ground.position.y=-.004;ground.receiveShadow=true;scene.add(ground);
@@ -88,12 +88,12 @@ export async function createAvatarViewer(host,feedback,initialAppearance={}){
   let mode='skin',light='studio',finish='natural',exposure=1,selected='upperArm.R',focus='body',layers={bones:true,muscles:true,tendons:true};
   let height=1,width=1,poseVersion=0,dirty=true,frameId=0,playing=false,lastTime=0,dragging=false,contextLost=false,disposed=false;
   let rawState={},state={},character=null,detail=null,detailSide=null,detailRequest=0,returnCamera=null;
-  let awake=true,recording=null;
+  let awake=true,recording=null,resizePending=true;
   let inspectionInput=null,inspection=null,inspectionVersion=-1,inspectionHits=[],inspectionReadout='';
   const characters=new Map(),retiredDetails=new Set();
   const studio={environment:1,detail:1,cloth:.75,shadows:true,background:null,quality:'high',pants:null};
   const materialDefaults=new WeakMap();
-  let timeline=null,focusOrigin=null,pressed=null,isolated=null;
+  let timeline=null,focusOrigin=null,pressed=null,isolated=null,framing={span:2.1,horizontal:.9};
   let actual={variant:'male',outfit:'base',color:null},desired={...actual,...initialAppearance};
   let desiredMode='skin',revision=0,inFlight=0,exporting=0,activeTask=null;
   const listeners=new AbortController();
@@ -357,11 +357,7 @@ export async function createAvatarViewer(host,feedback,initialAppearance={}){
   function setStudio(changes={}){
     Object.assign(studio,changes);
     if(changes.background!==undefined)host.style.background=studio.background||'';
-    if(native){
-      native.shadowMap.enabled=studio.shadows;
-      native.setPixelRatio(Math.min(studio.quality==='standard'?1:1.7,devicePixelRatio));
-      native.setSize(width,height,false);
-    }
+    if(native){native.shadowMap.enabled=studio.shadows;resizePending=true}
     if(ground)ground.visible=studio.shadows&&!detail;
     setLight(light);adjustMaterials();invalidate();
   }
@@ -406,7 +402,12 @@ export async function createAvatarViewer(host,feedback,initialAppearance={}){
     if(detail)detail.applyState(detailState(),handChannels());
     world.updateMatrixWorld(true);poseVersion++;
     if(focus!=='body'&&focusOrigin){
-      const now=anchor(focus),delta=now.clone().sub(focusOrigin);controls.target.add(delta);camera.position.add(delta);focusOrigin=now;
+      const now=anchor(focus);
+      // Keep the signing space framed as the head and shoulders move within it.
+      if(!(focus==='torso' && state.followingCapture && !detail)){
+        const delta=now.clone().sub(focusOrigin);controls.target.add(delta);camera.position.add(delta);
+      }
+      focusOrigin=now;
     }
     invalidate();
   }
@@ -472,10 +473,8 @@ export async function createAvatarViewer(host,feedback,initialAppearance={}){
     const box=new THREE.Box3();for(const bone of BINDING)box.expandByPoint(point(bone.name));box.min.y=Math.min(0,box.min.y);box.max.y+=.08;
     return box.getCenter(new THREE.Vector3());
   }
-  function frame(key=focus,reorient=true){
-    focus=key;const center=anchor(focus),aspect=Math.max(.25,width/height);
+  function viewExtent(){
     let span=focus==='body'?2.1:focus==='torso'?.94:focus==='face'?.355:.48;
-    const handView=key.startsWith('hand.');
     let horizontal=focus==='body'?.90:focus==='torso'?.72:focus==='face'?.26:.36;
     if(focus==='torso'&&feedback.signing){
       span=1.34;
@@ -485,15 +484,23 @@ export async function createAvatarViewer(host,feedback,initialAppearance={}){
       const l=point('hand.L'),r=point('hand.R');if(l&&r)horizontal=Math.max(horizontal,Math.abs(l.x-r.x)+.5);
     }
     if(detail){
-      span=key==='joint'?.105:detail.span()*1.24;horizontal=span*.9;
-    }else if(handView){span=.27;horizontal=.2}
+      span=focus==='joint'?.105:detail.span()*1.24;horizontal=span*.9;
+    }else if(focus.startsWith('hand.')){span=.27;horizontal=.2}
     else if(focus==='joint'){
       const entry=BINDING.find(b=>b.name===selected);
       span=entry?clamp(3.25*new THREE.Vector3().fromArray(entry.position).distanceTo(new THREE.Vector3().fromArray(entry.end)),.12,.78):.3;
       horizontal=span*.72;
     }else if(focus==='part'&&isolated){const size=selectionBox().getSize(new THREE.Vector3());span=Math.max(.085,size.length()*1.36);horizontal=size.x*1.4}
-    span=Math.max(span,horizontal/(aspect*.84));if(aspect<.88)span*=1.06;
-    const distance=span/(2*Math.tan(Math.PI*camera.fov/360));
+    return {span,horizontal};
+  }
+  function framingDistance(aspect){
+    const span=Math.max(framing.span,framing.horizontal/(Math.max(.25,aspect)*.84));
+    const padding=1+.06*clamp((.88-aspect)/.13,0,1);
+    return span*padding/(2*Math.tan(Math.PI*camera.fov/360));
+  }
+  function frame(key=focus,reorient=true){
+    focus=key;framing=viewExtent();
+    const center=anchor(focus),distance=framingDistance(width/height),handView=key.startsWith('hand.');
     let v=camera.position.clone().sub(controls.target).normalize();
     if(reorient){
       const yaw=detail?(detailSide==='right'?-.65:.65):handView?(key.endsWith('R')?-.8:.8):focus==='face'?.14:.20;
@@ -515,7 +522,10 @@ export async function createAvatarViewer(host,feedback,initialAppearance={}){
       retiredDetails.add(detail);detail.root.removeFromParent();detail=detailSide=null;
       syncVisibility();prune();poseVersion++;
       if(returnCamera){
-        focus=returnCamera.focus;focusOrigin=returnCamera.anchor;camera.position.copy(returnCamera.position);controls.target.copy(returnCamera.target);
+        focus=returnCamera.focus;focusOrigin=returnCamera.anchor;framing=returnCamera.framing;
+        const offset=returnCamera.position.sub(returnCamera.target);
+        const scale=framingDistance(camera.aspect)/framingDistance(returnCamera.aspect);
+        controls.target.copy(returnCamera.target);camera.position.copy(controls.target).addScaledVector(offset,scale);
         returnCamera=null;controls.update();applyState(rawState);
       }else frame('body');
       invalidate();return;
@@ -525,7 +535,7 @@ export async function createAvatarViewer(host,feedback,initialAppearance={}){
     const next=await createHandDetail({loader,renderer:native,side});
     if(ticket!==detailRequest||disposed){next.dispose();return}
     let mirror=null;
-    if(!detail)returnCamera={focus,anchor:focusOrigin?.clone(),position:camera.position.clone(),target:controls.target.clone()};
+    if(!detail)returnCamera={focus,framing,aspect:camera.aspect,anchor:focusOrigin?.clone(),position:camera.position.clone(),target:controls.target.clone()};
     else{
       const offset=camera.position.clone().sub(controls.target),pan=controls.target.clone().sub(anchor(focus));
       offset.x*=-1;pan.x*=-1;
@@ -552,10 +562,22 @@ export async function createAvatarViewer(host,feedback,initialAppearance={}){
     prune();
   }
   function resize(){
-    const w=Math.round(host.clientWidth),h=Math.round(host.clientHeight);if(!w||!h||w===width&&h===height)return;
-    const oldAspect=width/height;width=w;height=h;camera.aspect=w/h;camera.updateProjectionMatrix();
-    native?.setSize(w,h,false);software?.setSize(w,h);overlay.width=Math.round(w*Math.min(2,devicePixelRatio));overlay.height=Math.round(h*Math.min(2,devicePixelRatio));
-    if(!lastTime||Math.abs(oldAspect-camera.aspect)>.18)frame(focus,false);else invalidate();
+    resizePending=false;
+    const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;
+    const sizeChanged=w!==width||h!==height;
+    const ratio=Math.min(studio.quality==='standard'?1:1.7,devicePixelRatio);
+    if(native&&(sizeChanged||native.getPixelRatio()!==ratio))native.setDrawingBufferSize(w,h,ratio);
+    if(sizeChanged){
+      const aspect=w/h;
+      if(aspect!==camera.aspect){
+        const scale=framingDistance(aspect)/framingDistance(camera.aspect);
+        const offset=camera.position.clone().sub(controls.target),distance=offset.length();
+        if(distance>0)camera.position.copy(controls.target).add(offset.setLength(clamp(distance*scale,controls.minDistance,controls.maxDistance)));
+      }
+      width=w;height=h;camera.aspect=aspect;camera.updateProjectionMatrix();software?.setSize(w,h);
+    }
+    const overlayRatio=Math.min(2,devicePixelRatio),ow=Math.round(w*overlayRatio),oh=Math.round(h*overlayRatio);
+    if(overlay.width!==ow||overlay.height!==oh){overlay.width=ow;overlay.height=oh}
   }
   const humanJoint=id=>!/^eye|^jaw|forearmTwist/.test(id);
   function drawRig(){
@@ -579,8 +601,11 @@ export async function createAvatarViewer(host,feedback,initialAppearance={}){
     }
   }
   function renderNow(){
+    // Resizing a canvas clears its pixels. Commit dimensions and the new image
+    // together; a ResizeObserver callback runs after the current animation frame.
+    if(resizePending)resize();
     const n=state.capture?.support;
-    const region=detailSide?(detailSide==='left'?2:3):({'hand.L':2,'hand.R':3,face:1,torso:0,feet:0})[focus];
+    const region=detailSide?(detailSide==='left'?2:3):({'hand.L':2,'hand.R':3,face:1,torso:state.followingCapture?undefined:0,feet:0})[focus];
     world.visible=!state.waitingForCapture && (!n || (region==null?n.some(Boolean):n[region]>0));
     scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);
     if(native)native.render(scene,camera);
@@ -660,7 +685,7 @@ export async function createAvatarViewer(host,feedback,initialAppearance={}){
     canvas.addEventListener('webglcontextrestored',()=>{contextLost=false;invalidate()});
   }
   setLight(light);setExposure(1);rig.apply({pose:'neutral'});frame('body');resize();
-  const observer=new ResizeObserver(resize);observer.observe(host);
+  const observer=new ResizeObserver(()=>{resizePending=true;invalidate()});observer.observe(host);
   function dispose(){
     if(disposed)return;disposed=true;revision++;cancelAnimationFrame(frameId);controls.dispose();observer.disconnect();listeners.abort();
     detailRequest++;

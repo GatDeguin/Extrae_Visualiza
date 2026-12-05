@@ -11,6 +11,12 @@ Los dos cuerpos MANUS nativos incorporan 45 controles de superficie cada uno par
 3. Leé el error XY en píxeles de la imagen de origen. El cálculo alinea escala y posición con referencias del cuerpo o de la palma. Excluye las articulaciones usadas como anclas de la media. Una buena coincidencia local de dedos puede coexistir con un error de posición de la muñeca respecto al torso.
 4. En el escritorio, volvé a **Video y puntos** para contrastar con el RGB del paquete cuando esté disponible. Usá la pausa para revisar una oclusión. Durante la reproducción, el aviso de pose retenida identifica una breve pérdida de seguimiento.
 
+### Encuadre durante la reproducción
+
+En **Torso**, la cámara queda en el lugar que elegiste para ver la seña. La cabeza, los hombros y las manos se mueven dentro de ese encuadre. Podés seguir una región con **Rostro**, **Mano izq.** o **Mano der.**, y usar **Reencuadrar** para volver a centrarla. En escritorio, el panel inferior permite leer los subtítulos largos desplazando el texto dentro del panel.
+
+Cuando los hombros siguen visibles y se pierde brevemente la referencia de las caderas, MANUS usa la última inclinación disponible durante un máximo de 120 ms del tiempo de la captura. El eje que une los hombros sigue la muestra actual. Un aviso identifica esa corrección durante la reproducción. Pausá o buscá el cuadro para inspeccionar la observación original.
+
 ## Resultados de la adaptación
 
 Se cotejaron los bloques de puntos con los manifiestos de 36 secuencias locales. En LSA-T se midieron 294 cuadros de seis secuencias. En LSA64 se midieron 480 cuadros de 30 secuencias, con tres clases y diez participantes. La medición aplicó la pose a un segundo esqueleto MANUS nativo y comparó la proyección contra la observación. Las distancias se expresan como porcentajes del ancho de hombros de la persona visible. Las flechas van de la versión anterior a la integrada.

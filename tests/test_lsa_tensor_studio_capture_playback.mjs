@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Quaternion,Vector3} from '../visualization_tools/lsa_tensor_studio/web/manus-estudio/vendor/three.core.min.js';
+import * as Three from '../visualization_tools/lsa_tensor_studio/web/manus-estudio/vendor/three.core.min.js';
+import {createAvatarRig} from '../visualization_tools/lsa_tensor_studio/web/manus-estudio/avatar-rig.js';
 import {palmOrientation} from '../visualization_tools/lsa_tensor_studio/web/manus-estudio/lsa-capture.js';
 import {createCapturePlayback} from '../visualization_tools/lsa_tensor_studio/web/manus-estudio/capture-playback.js';
+const {Quaternion,Vector3}=Three;
 
 function frame(index,{degrees=0,support=[33,478,21,0],segment=1,t=index*33333}={}){
   const q=new Quaternion().setFromAxisAngle(new Vector3(0,0,1),degrees*Math.PI/180);
@@ -17,6 +19,68 @@ function frame(index,{degrees=0,support=[33,478,21,0],segment=1,t=index*33333}={
 const deg=(a,b)=>a.angleTo(b)*180/Math.PI;
 const rotation=c=>new Quaternion().fromArray(c.rotations['hand.L']);
 const blank={support:[0,0,0,0]};
+
+const turn=(x,y,z,angle)=>new Quaternion().setFromAxisAngle(new Vector3(x,y,z),angle*Math.PI/180);
+function upperBody(index,options={}){
+  const capture=frame(index,{support:[22,478,0,0],...options});
+  capture.rotations={chest:turn(0,0,1,65).toArray(),head:turn(0,1,0,-30).toArray(),
+    'upperArm.L':turn(0,1,0,-45).toArray(),'forearm.R':turn(0,0,1,72).toArray(),
+    'thigh.L':turn(0,0,1,-25).toArray()};
+  return capture;
+}
+
+test('sin caderas conserva la inclinación, un giro rápido medido de hombros y los ejes actuales de cabeza y miembros',()=>{
+  const p=createCapturePlayback(),first=upperBody(0);
+  first.rotations.pelvis=turn(1,0,0,18).toArray();
+  first.rotations.chest=turn(1,0,0,12).toArray();
+  p.update(first,false,'a');
+  const current=upperBody(1),original=structuredClone(current);
+  const rawRig=createAvatarRig(Three),viewRig=createAvatarRig(Three);
+  rawRig.apply({capture:current});
+  const view=p.update(current,true,'a');
+  viewRig.apply({capture:view.capture});
+  const q=(rig,id)=>rig.bones[id].getWorldQuaternion(new Quaternion());
+  const chest=turn(0,0,1,65).multiply(turn(1,0,0,30));
+  assert.ok(deg(q(viewRig,'chest'),chest)<.00001);
+  assert.ok(deg(q(viewRig,'pelvis'),turn(1,0,0,18))<.00001);
+  for(const id of ['head','upperArm.L','forearm.R','thigh.L'])
+    assert.ok(deg(q(viewRig,id),q(rawRig,id))<.00001,id);
+  assert.match(view.notice,/caderas sin observación/);
+  assert.deepEqual(current,original);
+  assert.equal(p.update(current,false,'a').capture,current);
+  const recovered=upperBody(2);
+  recovered.rotations.pelvis=turn(1,0,0,-70).toArray();
+  assert.deepEqual(p.update(recovered,true,'a').capture.rotations,recovered.rotations);
+});
+
+test('una retención de caderas vence con su propia muestra y se descarta en pausas, búsquedas, segmentos y fuentes',()=>{
+  const first=upperBody(0);
+  first.rotations.pelvis=turn(1,0,0,15).toArray();
+  for(const [options,playing,stream] of [
+    [{t:120001},true,'a'],[{t:66666},false,'a'],[{t:10000},true,'a'],
+    [{t:66666,segment:2},true,'a'],[{t:66666},true,'b']
+  ]){
+    const p=createCapturePlayback();
+    p.update(first,false,'a');
+    assert.ok(p.update(upperBody(1),true,'a').capture.rotations.pelvis);
+    const next=upperBody(2,options);
+    assert.equal(p.update(next,playing,stream).capture.rotations.pelvis,undefined);
+  }
+  const p=createCapturePlayback();
+  p.update(first,false,'a');
+  assert.ok(p.update(upperBody(1,{t:120000}),true,'a').capture.rotations.pelvis);
+});
+
+test('una pierna distal visible conserva su referencia si falta el muslo correspondiente',()=>{
+  const p=createCapturePlayback(),first=upperBody(0),next=upperBody(1);
+  first.rotations.pelvis=turn(1,0,0,15).toArray();
+  next.rotations['shin.R']=turn(0,0,1,30).toArray();
+  p.update(first,false,'a');
+  const view=p.update(next,true,'a').capture;
+  assert.equal(view.rotations.pelvis,undefined);
+  assert.deepEqual(view.rotations['shin.R'],next.rotations['shin.R']);
+  assert.notDeepEqual(view.rotations.chest,next.rotations.chest);
+});
 
 test('la apertura de cada ojo sigue su propio reloj: microcambio, cierre, pérdida y reaparición',()=>{
   const p=createCapturePlayback(),a=frame(0),b=frame(1),c=frame(2),d=frame(3),e=frame(4);
