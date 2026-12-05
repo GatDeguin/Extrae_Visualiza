@@ -27,8 +27,8 @@
       <h2 id="signer-title">Del español al avatar</h2>
       <p>Dictá o escribí en español. El avatar reproduce una frase documentada de LSA-T si coincide el texto completo. Para las demás entradas, busca señas aisladas de LSA64 en el orden del texto. Las palabras sin coincidencia quedan marcadas.</p>
       <div class="signer-actions">
-        <button id="signer-mic" type="button">Dictar con micrófono</button>
-        <label>O elegir un audio <input id="signer-audio" type="file" accept="audio/*,.mp3,.wav,.m4a,.webm,.ogg"></label>
+        <button id="signer-mic" type="button" disabled>Dictar con micrófono</button>
+        <label>O elegir un audio <input id="signer-audio" type="file" accept="audio/*,.mp3,.wav,.m4a,.webm,.ogg" disabled></label>
       </div>
       <p id="signer-asr-note">La transcripción corre en este dispositivo. El primer uso de voz carga unos 55 MB. Podés dictar hasta 30 segundos por vez.</p>
       <label for="signer-text">Texto en español</label>
@@ -41,11 +41,11 @@
       <p id="signer-status" role="status"></p>
       <ol id="signer-matches" aria-label="Cobertura de la transcripción"></ol>
       <div id="signer-suggestion" hidden><p id="signer-suggested-text"></p>
-        <button id="signer-accept" type="button" aria-describedby="signer-suggested-text">Reproducir esta sugerencia</button>
+        <button id="signer-accept" type="button" aria-describedby="signer-suggested-text" disabled>Reproducir esta sugerencia</button>
       </div>
       <details><summary>Repertorio y secuencias locales</summary>
         <p id="signer-sources"></p>
-        <label>Agregar secuencias H553 de Train <input id="signer-files" type="file" accept=".json,application/json" multiple></label>
+        <label>Agregar secuencias H553 de Train <input id="signer-files" type="file" accept=".json,application/json" multiple disabled></label>
       </details>
     </section>
     <details id="corpus-panel" class="library">

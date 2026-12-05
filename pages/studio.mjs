@@ -419,7 +419,11 @@ document.addEventListener('visibilitychange',()=>{
   playing=false;runClock();
 });
 window.addEventListener('pagehide',()=>{signer?.leave();++epoch;ready=false;recorder.stop(true);stopMedia();});
-window.addEventListener('pageshow',e=>{if(e.persisted && canonical)showDemo();});
+window.addEventListener('pageshow',e=>{
+  if (!e.persisted || !canonical) return;
+  if (signer && new URLSearchParams(location.search).get('entrada')==='voz') openSigner();
+  else showDemo();
+});
 async function json(name) {
   const response=await fetch(new URL(name,import.meta.url));
   if(!response.ok)throw Error('No se pudo cargar '+name);
@@ -447,8 +451,19 @@ async function prepareCharacter(signal) {
     characterStarted.addEventListener('ready',done);
     signal.addEventListener('abort',abort,{once:true});
   });
-  const follow=byId('pane-manus').querySelector('iframe')?.contentDocument?.getElementById('followCapture');
+  const iframe=byId('pane-manus').querySelector('iframe');
+  const follow=iframe?.contentDocument?.getElementById('followCapture');
   if (follow?.getAttribute('aria-pressed')==='false') follow.click();
+  const canvas=iframe?.contentDocument?.getElementById('avCanvas');
+  if (canvas && matchMedia('(max-width:820px)').matches) {
+    const box=canvas.getBoundingClientRect();
+    const top=iframe.getBoundingClientRect().top+iframe.clientTop+box.top;
+    const viewport=window.visualViewport;
+    const height=viewport?.height || innerHeight, offset=viewport?.offsetTop || 0;
+    const visible=Math.max(0,Math.min(top+box.height,offset+height)-Math.max(top,offset));
+    if (visible<Math.min(box.height,height)*.8)
+      window.scrollBy({top:top-offset-Math.max(0,(height-box.height)/2),behavior:'instant'});
+  }
 }
 function openSigner() {
   const label='Voz a señas · español a MANUS';

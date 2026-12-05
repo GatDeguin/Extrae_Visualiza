@@ -4,7 +4,7 @@ export function setupSigner({catalog,resetPlayer,prepareCharacter,playClip}) {
   const el=id=>document.getElementById('signer-'+id);
   const panel=el('panel'), text=el('text'), status=el('status'), matches=el('matches'), examples=el('example');
   const source=document.getElementById('source-signer');
-  const repertoire=createRepertoire(catalog,location.pathname==='/explorar/');
+  const repertoire=createRepertoire(catalog,['/explorar/','/explorar/index.html'].includes(location.pathname));
   let session, action, asr, mic, index, fitRetrieval, retrieval, suggestion, spans=[], queue=[], position=0, phase='', recent=new Map();
   const controls=()=>{
     const busy=['requesting','recording','transcribing','opening','playing','importing'].includes(phase);
@@ -59,7 +59,7 @@ export function setupSigner({catalog,resetPlayer,prepareCharacter,playClip}) {
       for (const label of sorted) group.append(new Option(label,label));
       examples.append(group);
     }
-    el('sources').textContent=index.labels.size+' etiquetas de LSA64 y '+index.phrases.size+' frases de LSA-T. '+
+    el('sources').textContent=index.labels.size+' etiquetas de LSA64 y '+index.phraseCount+' frases de LSA-T. '+
       'Las poses originales se descargan al reproducir. Las secuencias H553 locales tienen prioridad. '+
       'En LSA-T se usan referencias de ajuste con el subtítulo del fragmento completo. '+repertoire.warning;
     preview();

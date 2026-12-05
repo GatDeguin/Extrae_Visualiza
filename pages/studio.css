@@ -69,6 +69,7 @@ h2{font-size:1.03rem;font-weight:650;letter-spacing:-.025em;margin:0 0 .9rem}.vi
 .signer-panel label {font-size:.88rem;font-weight:600}
 .signer-panel textarea {width:100%;max-width:54rem;display:block;margin:.35rem 0 .65rem;resize:vertical;font:inherit;color:var(--ink);line-height:1.5;border:1px solid #91a599;border-radius:.4rem;padding:.55rem .7rem}
 .signer-actions {display:flex;align-items:center;gap:.5rem .85rem;flex-wrap:wrap}
+.signer-actions label {min-width:0;max-width:100%}
 .signer-panel button,.signer-panel select {max-width:100%;padding:.5rem .75rem;border:1px solid #91a599;border-radius:.4rem;background:white;color:var(--ink)}
 .signer-panel label input,.signer-panel label select {max-width:100%;font-weight:400}
 #signer-play {background:#185c45;color:white;border-color:#185c45}

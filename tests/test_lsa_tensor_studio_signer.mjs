@@ -2,11 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {prepareCatalog} from '../pages/corpus.mjs';
-import {buildSignIndex,matchSigns,createRepertoire} from '../pages/signer-repertoire.mjs';
+import {buildSignIndex,matchSigns,createRepertoire,phraseDigest} from '../pages/signer-repertoire.mjs';
 
 const rows=prepareCatalog(JSON.parse(readFileSync(new URL('../pages/datasets/lsa64.json',import.meta.url))),'lsa64');
 const native=Array.from(rows.values(),row=>({row}));
 const phrase=(text,local_role='ajuste')=>({row:{dataset:'lsat',split:'train',local_role,text}});
+
+test('Pages recupera la frase completa de ajuste por su huella y respeta las lecturas interrogativas',()=>{
+  const table=JSON.parse(readFileSync(new URL('../pages/datasets/signer-lsat.json',import.meta.url)));
+  const index=buildSignIndex(native);index.published=new Map(table.references);
+  const catalog=prepareCatalog(JSON.parse(readFileSync(new URL('../pages/datasets/lsat.json',import.meta.url))),'lsat');
+  assert.match(table.fit_index_sha256,/^[0-9a-f]{64}$/);
+  for(const [hash,id] of index.published){
+    assert.match(hash,/^[0-9a-f]{64}$/);assert.equal(catalog.get(id)?.split,'train');assert.ok(catalog.get(id).pose_url);
+  }
+  const result=matchSigns('¡Muchas gracias!',index)[0];
+  assert.equal(result.type,'phrase');assert.equal(result.entry.byDigest,true);
+  assert.equal(result.entry.row.id,index.published.get(phraseDigest('¡muchas gracias!')));
+  assert.equal(matchSigns('¿Muchas gracias?',index).some(s=>s.type==='phrase'),false);
+});
 
 test('repertorio oficial, prioridad H553 y separación por participante y rol local',()=>{
   const verified=native.find(entry=>entry.row.text==='Agua' && entry.row.split==='train');

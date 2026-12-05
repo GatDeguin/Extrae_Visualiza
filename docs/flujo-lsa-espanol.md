@@ -37,6 +37,8 @@ En **Voz a señas**, elegí **Dictar con micrófono**, grabá una intervención 
 
 El texto reconocido queda a la vista y se puede corregir. Si coincide con el texto de una frase completa de LSA-T disponible para ajuste, MANUS reproduce la secuencia con su movimiento, ritmo y expresión capturados. Para una etiqueta de LSA64, reproduce una toma de esa seña aislada. Los paquetes H553 incorporados al repertorio tienen prioridad. La versión web también puede abrir las poses del catálogo y permite importar una secuencia H553 con su referencia. El detalle visible depende de los puntos presentes en la fuente.
 
+Pages incluye 64 etiquetas de LSA64 y un índice de coincidencia exacta para 72 frases de ajuste de LSA-T. Para probar una referencia completa, elegí **¡Muchas gracias!** o escribí **Ya terminamos.** El navegador coteja una huella del texto normalizado y descarga la pose original cuando la reproducís. El índice publicado contiene identificadores y huellas. El H553 de una toma importada tiene prioridad sobre su pose de catálogo.
+
 Cuando faltan señas, el panel señala las palabras sin cobertura. La reproducción de varias etiquetas aisladas sigue el orden de selección en español. Para sugerir una referencia cercana, el modelo de recuperación aprende el peso de los rasgos textuales sobre el repertorio disponible para ajuste. La sugerencia muestra el texto de la referencia y requiere confirmación. Podés corregir la transcripción, ensayar esa referencia o reproducir las coincidencias. Este modo permite comunicar las expresiones documentadas en el repertorio. La traducción productiva de oraciones nuevas y la comprensión del resultado por usuarios de LSA requieren otra evaluación.
 
 ### Captura y entrenamiento de LSA a español

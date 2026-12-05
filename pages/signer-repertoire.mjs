@@ -1,6 +1,8 @@
 import {provenance} from './corpus.mjs';
 import {openNativePose} from './corpus-native.mjs';
 import {readSequence} from './corpus-sequence.mjs';
+import {localDigest} from './local-digest.mjs';
+import {catalogCommit,revisions} from './repos-train.mjs';
 
 // Accents, question/exclamation marks and quantitative notation can change
 // the intended utterance. Keep them when comparing whole published phrases.
@@ -11,6 +13,8 @@ function words(text) {
   }));
 }
 const key = text=>words(text).map(word=>word.key).join(' ');
+const encoder=new TextEncoder();
+export const phraseDigest=text=>localDigest(encoder.encode(key(text)),'SHA-256');
 const fitRole = role=>['train','ajuste'].includes(role);
 
 export function eligibleSign(row) {
@@ -34,7 +38,7 @@ export function buildSignIndex(entries) {
 
 export function matchSigns(text,index) {
   const tokens=words(text), full=tokens.map(t=>t.key).join(' ');
-  const phrase=index.phrases.get(full);
+  const phrase=index.phrases.get(full) || publishedPhrase(text,index.published);
   if (phrase) return [{type:'phrase',text,entry:phrase}];
   const spans=[];
   for (let i=0;i<tokens.length;) {
@@ -56,12 +60,31 @@ export function matchSigns(text,index) {
   return spans;
 }
 
+function publishedPhrase(text,entries) {
+  if (!text.trim() || !entries?.size) return null;
+  const id=entries.get(phraseDigest(text));
+  return id ? {byDigest:true,row:{id,text,dataset:'lsat',local_role:'ajuste',split:'train'}} : null;
+}
+
 export function createRepertoire(catalog, localStudio) {
-  const imported=new Map(), local=[];
+  const imported=new Map(), local=[], published=new Map();
   let warning='';
   async function load(signal) {
     await catalog.bank('lsa64');
     signal.throwIfAborted();
+    if (!localStudio && !published.size) {
+      try {
+        const response=await fetch(new URL('./datasets/signer-lsat.json',import.meta.url),{signal});
+        if (!response.ok) throw Error();
+        const table=await response.json();
+        if (table.schema!=='lsa-signer-references/1' || table.revision!==revisions.lsat ||
+            table.catalog_commit!==catalogCommit || !Array.isArray(table.references)) throw Error();
+        for (const [hash,id] of table.references) published.set(hash,id);
+      } catch(error) {
+        if (signal.aborted) throw error;
+        warning='No se pudo cargar el índice de frases completas.';
+      }
+    }
     if (localStudio) {
       try {
         const response=await fetch('/api/library',{signal});
@@ -91,9 +114,16 @@ export function createRepertoire(catalog, localStudio) {
     for (const dataset of ['lsa64','lsat']) {
       for (const row of catalog.loaded(dataset)?.values() || []) {
         if (row.pose_url && eligibleSign(row)) native.push({row});
+        else if (dataset==='lsat' && row.text && published.get(phraseDigest(row.text))===row.id)
+          native.push({row:{...row,local_role:'ajuste'}});
       }
     }
-    return buildSignIndex([...imported.values(),...local,...native]);
+    // A common greeting is directly selectable before attaching the corpus annotations.
+    const example=publishedPhrase('¡Muchas gracias!',published);
+    const result=buildSignIndex([...imported.values(),...local,...native,...(example?[example]:[])]);
+    result.published=published;
+    result.phraseCount=new Set([...published.keys(),...Array.from(result.phrases.keys(),phraseDigest)]).size;
+    return result;
   }
   async function addFile(file,signal) {
     const raw=JSON.parse(await file.text());
@@ -101,8 +131,12 @@ export function createRepertoire(catalog, localStudio) {
       throw Error('Elegí una secuencia H553 exportada de LSA64 o LSA-T con su referencia.');
     const row=(await catalog.bank(raw.dataset)).get(raw.id);
     const data=readSequence(raw,row);
+    for (const [hash,id] of published) {
+      if (id===row.id && hash!==phraseDigest(data.text)) throw Error('El texto difiere de la referencia de ajuste verificada.');
+    }
     const reference={...row,text:data.text,local_role:data.local_role};
-    if (row.local_role && raw.local_role && row.local_role!==raw.local_role)
+    if (row.local_role && raw.local_role && row.local_role!==raw.local_role &&
+        !(fitRole(row.local_role) && fitRole(raw.local_role)))
       throw Error('La partición local difiere del índice.');
     if (!eligibleSign(reference)) throw Error('Se requiere una referencia de Train. En LSA-T también debe pertenecer al ajuste local.');
     signal.throwIfAborted();
@@ -110,7 +144,15 @@ export function createRepertoire(catalog, localStudio) {
     return data.text;
   }
   async function open(entry,signal) {
-    const {row,packageId}=entry;
+    const {packageId}=entry;
+    let row=entry.row;
+    if (entry.byDigest) {
+      const source=(await catalog.bank('lsat')).get(row.id);
+      signal.throwIfAborted();
+      if (!source?.pose_url || source.split!=='train' || published.get(phraseDigest(row.text))!==source.id)
+        throw Error('La referencia no coincide con el catálogo de ajuste.');
+      row={...source,text:row.text,local_role:'ajuste'};
+    }
     let data=entry.data;
     if (packageId) {
       const response=await fetch('/api/web-sequence?id='+encodeURIComponent(packageId),{signal});
@@ -122,7 +164,12 @@ export function createRepertoire(catalog, localStudio) {
     }
     if (data) return {data,source:{...provenance(row),local_role:row.local_role ?? null,package_id:data.package_id,
       points_sha256:data.points_sha256,source_video_sha256:data.source_video_sha256,native_points:553,source_format:'lsa-pages-sequence/1'}};
-    data=await openNativePose(row,signal);
+    try {data=await openNativePose(row,signal);}
+    catch(error) {
+      if (error instanceof TypeError && !signal.aborted)
+        throw Error('Para cargar la pose de origen, conectate a Internet o agregá un H553 local de la referencia.');
+      throw error;
+    }
     return {data,source:{...provenance(row),source_video_sha256:null,source_pose_url:row.pose_url,
       pose_git_sha1:row.pose_git_sha1 ?? null,source_format:row.dataset==='lsa64'?'npy':'pose-format/0.2',
       native_points:row.dataset==='lsa64'?75:543,clock:'nominal_fps'}};
