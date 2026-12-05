@@ -146,7 +146,34 @@ export function createSkinContactGate(bones,rest){
   const profiles={},joint=vector(),point=vector(),ab=vector(),na=vector(),nb=vector(),line=vector();
   const da=new Float64Array(3),db=new Float64Array(3),ca={point:vector()},cb={point:vector()};
   const bary=vector(),restA=vector(),restB=vector();
-  let limitSq=0,restGapSq=0,generation=0;
+  let limitSq=0,restGapSq=0,generation=0,clearance=0;
+  const triangle=new Triangle(),closestPoint=vector(),directionA=vector(),directionB=vector(),offset=vector();
+  function nearbyBoxes(a,b){
+    if(!clearance)return a.intersectsBox(b);
+    return a.min.x<=b.max.x+clearance && b.min.x<=a.max.x+clearance &&
+      a.min.y<=b.max.y+clearance && b.min.y<=a.max.y+clearance &&
+      a.min.z<=b.max.z+clearance && b.min.z<=a.max.z+clearance;
+  }
+  function nearSurface(p,r){
+    const gapSq=clearance*clearance;
+    triangle.set(...p);
+    if(r.some(v=>triangle.closestPointToPoint(v,closestPoint).distanceToSquared(v)<gapSq))return true;
+    triangle.set(...r);
+    if(p.some(v=>triangle.closestPointToPoint(v,closestPoint).distanceToSquared(v)<gapSq))return true;
+    // The remaining minimum can lie in the interiors of two skew edges.
+    // Parallel or endpoint minima were covered by the vertex/face tests.
+    for(let i=0;i<3;i++){
+      const u=directionA.subVectors(p[(i+1)%3],p[i]),uu=u.lengthSq();
+      for(let j=0;j<3;j++){
+        const v=directionB.subVectors(r[(j+1)%3],r[j]),w=offset.subVectors(p[i],r[j]);
+        const vv=v.lengthSq(),uv=u.dot(v),uw=u.dot(w),vw=v.dot(w),den=uu*vv-uv*uv;
+        if(den<=1e-12*uu*vv)continue;
+        const s=(uv*vw-vv*uw)/den,t=(uu*vw-uv*uw)/den;
+        if(s>0&&s<1&&t>0&&t<1 && w.addScaledVector(u,s).addScaledVector(v,-t).lengthSq()<gapSq)return true;
+      }
+    }
+    return false;
+  }
   function bounds(face){
     if(face.generation!==generation){
       face.box.min.copy(face.p[0]).min(face.p[1]).min(face.p[2]);
@@ -160,8 +187,9 @@ export function createSkinContactGate(bones,rest){
     return out.copy(face.r[0]).multiplyScalar(bary.x).addScaledVector(face.r[1],bary.y).addScaledVector(face.r[2],bary.z);
   }
   function crosses(a,b){
-    if(!bounds(a).intersectsBox(bounds(b)))return false;
+    if(!nearbyBoxes(bounds(a),bounds(b)))return false;
     const p=a.p,r=b.p;
+    if(clearance&&nearSurface(p,r))return true;
     nb.crossVectors(ab.subVectors(r[1],r[0]),line.subVectors(r[2],r[0]));
     if(!signedDistances(p,r[0],nb,da))return false;
     na.crossVectors(ab.subVectors(p[1],p[0]),line.subVectors(p[2],p[0]));
@@ -184,7 +212,7 @@ export function createSkinContactGate(bones,rest){
     return unpose(a,restA).distanceToSquared(unpose(b,restB))>gapSq;
   }
   function visit(a,b){
-    if(!a.box.intersectsBox(b.box))return false;
+    if(!nearbyBoxes(a.box,b.box))return false;
     if(a.faces&&b.faces){
       for(const x of a.faces)for(const y of b.faces)if(crosses(x,y))return true;
       return false;
@@ -248,7 +276,8 @@ export function createSkinContactGate(bones,rest){
     if(!(id in profiles))profiles[id]=prepare(skinData[id],bones,rest);
     return profiles[id];
   }
-  function crossed(pair){
+  function crossed(pair,padding=0){
+    clearance=padding;
     limitSq=pair.limitSq;restGapSq=pair.restGapSq;
     if(pair.joint)joint.setFromMatrixPosition(pair.joint.matrixWorld);
     return visit(pair.a,pair.b);
@@ -257,13 +286,13 @@ export function createSkinContactGate(bones,rest){
     const surface=profile(variant),pair=surface?.pairs.find(p=>p.name===name);
     if(!pair?.joint)return false;
     generation++;surface.update(pair);return crossed(pair);
-  },measure(variant,containedPairs,handledByTissue){
+  },measure(variant,containedPairs,handledByTissue,handRecovery=0){
     containedPairs?.clear();
     const surface=profile(variant),pairs=new Set();
     if(!surface)return pairs;
     generation++;surface.update();
     for(const pair of surface.pairs){
-      if(!handledByTissue?.has(pair.name)&&crossed(pair))pairs.add(pair.name);
+      if(!handledByTissue?.has(pair.name)&&crossed(pair,pair.name==='hand.L/hand.R'?handRecovery:0))pairs.add(pair.name);
     }
     for(const side of ['L','R']){
       const name='hand.'+side+'/torso';

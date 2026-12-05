@@ -34,7 +34,7 @@
       <label for="signer-text">Texto en español</label>
       <textarea id="signer-text" rows="2" placeholder="Por ejemplo, agua" aria-describedby="signer-asr-note"></textarea>
       <div class="signer-actions">
-        <button id="signer-play" type="button" disabled>Reproducir en MANUS</button>
+        <button id="signer-play" type="button" disabled>Reproducir señas</button>
         <button id="signer-stop" type="button" disabled>Detener</button>
         <label>Probar una referencia <select id="signer-example" disabled><option value="">Elegí una seña o frase</option></select></label>
       </div>
@@ -87,11 +87,11 @@
         <div class="transport"><button id="play" disabled>Reproducir</button><input id="seek" type="range" aria-label="Tiempo de reproducción" min="0" max="6" step=".01" value="0" disabled><output id="clock">0:00</output></div></div>
         <div id="avatar-workspace" class="avatar-workspace">
           <div class="avatar-surfaces">
-            <section data-avatar-surface="puntos" id="avatar-source" aria-label="Reconstrucción desde los puntos" hidden>
-              <h3 class="surface-title">Reconstrucción desde los puntos</h3><div id="model"></div>
+            <section data-avatar-surface="puntos" id="avatar-source" aria-label="Avatar 3D">
+              <h3 class="surface-title">Avatar 3D</h3><div id="model"></div>
             </section>
-            <section data-avatar-surface="personaje" id="avatar-character" aria-label="Personaje articulado">
-              <h3 class="surface-title">Personaje articulado</h3>
+            <section data-avatar-surface="personaje" id="avatar-character" aria-label="Personaje MANUS" hidden>
+              <h3 class="surface-title">Personaje MANUS</h3>
               <div id="pane-manus" class="manus-pane"><p role="status">Cargando el estudio MANUS…</p></div>
             </section>
           </div>

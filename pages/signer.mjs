@@ -1,6 +1,6 @@
 import {createRepertoire,matchSigns} from './signer-repertoire.mjs';
 
-export function setupSigner({catalog,resetPlayer,prepareCharacter,playClip}) {
+export function setupSigner({catalog,resetPlayer,prepareAvatar,playClip}) {
   const el=id=>document.getElementById('signer-'+id);
   const panel=el('panel'), text=el('text'), status=el('status'), matches=el('matches'), examples=el('example');
   const source=document.getElementById('source-signer');
@@ -13,7 +13,7 @@ export function setupSigner({catalog,resetPlayer,prepareCharacter,playClip}) {
     el('mic').textContent=phase==='recording'?'Terminar dictado':'Dictar con micrófono';
     el('audio').disabled=!index || busy;
     el('play').disabled=busy || !spans.some(span=>span.entry);
-    el('play').textContent=spans.some(span=>span.type==='missing')?'Reproducir coincidencias':'Reproducir en MANUS';
+    el('play').textContent=spans.some(span=>span.type==='missing')?'Reproducir coincidencias':'Reproducir señas';
     el('files').disabled=!index || busy;
     el('accept').disabled=!suggestion || busy;
     examples.disabled=!index || busy;
@@ -27,6 +27,7 @@ export function setupSigner({catalog,resetPlayer,prepareCharacter,playClip}) {
     phase='';
   }
   function stop() { cancel(); resetPlayer(); show('Detenido. Podés editar el texto o volver a reproducir.'); }
+  function playbackFailed(error) { cancel(); resetPlayer(); show('No se pudo continuar la seña. '+error.message); }
   function begin(nextPhase) {
     cancel(); resetPlayer(); action=new AbortController(); phase=nextPhase;
     controls();
@@ -104,7 +105,7 @@ export function setupSigner({catalog,resetPlayer,prepareCharacter,playClip}) {
     try {
       const clip=recent.get(span.entry) || await repertoire.open(span.entry,signal);
       signal.throwIfAborted();
-      if (position===0) await prepareCharacter(signal);
+      await prepareAvatar(signal,position===0);
       signal.throwIfAborted();
       if (!recent.has(span.entry)) {
         if (recent.size>=2) recent.delete(recent.keys().next().value);
@@ -203,5 +204,5 @@ export function setupSigner({catalog,resetPlayer,prepareCharacter,playClip}) {
   el('play').onclick=()=>play();
   el('accept').onclick=()=>play(true);
   el('stop').onclick=stop;
-  return {enter,leave,suspend,ended,refresh,get active(){return Boolean(session);}};
+  return {enter,leave,suspend,ended,refresh,playbackFailed,get active(){return Boolean(session);}};
 }

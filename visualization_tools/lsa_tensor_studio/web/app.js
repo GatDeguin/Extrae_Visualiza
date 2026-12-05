@@ -58,6 +58,7 @@ function selectAvatarMode(mode){
   if(resume)setPlaying(false,0,false);
   avatarMode=mode;
   showAvatarMode(mode);
+  syncSignerLink();
   studio.setVisible(showsStudio());
   renderModel({resize:true});
   renderCaptions();
@@ -103,11 +104,16 @@ function updateRoute() {
   const url = new URL(window.location.href);
   if (state.package) url.searchParams.set('package', state.package.id);
   else url.searchParams.delete('package');
-  if (state.view === 'video') url.searchParams.delete('view');
-  else url.searchParams.set('view', publicViews[state.view]);
+  url.searchParams.set('view', publicViews[state.view]);
   if(state.view==='model')url.searchParams.set('modo',avatarMode);
   else url.searchParams.delete('modo');
   if (url.href !== window.location.href) window.history.replaceState(null, '', url);
+}
+
+function syncSignerLink() {
+  const url=new URL('/explorar/?entrada=voz',location.origin);
+  url.searchParams.set('modo',avatarMode);
+  byId('open-signer').href=url.href;
 }
 
 function currentAvatarFrame() {
@@ -146,6 +152,7 @@ function renderModel({ resize = false } = {}) {
     return createModel3D(byId('model3d-mount'));
   }).then(model => {
     state.model = model;
+    model.setView?.(initialRoute.get('vista'),initialRoute.get('angulo'));
     studio.syncModel();
     renderModel({ resize: true });
   }).catch(() => {
@@ -904,7 +911,8 @@ async function initialize() {
   setMode('video');
   const routeView = initialRoute.get('view')==='manus' ? 'model'
     : Object.keys(publicViews).find(key => publicViews[key] === initialRoute.get('view'));
-  setView(routeView ?? 'video', { syncUrl: false });
+  syncSignerLink();
+  setView(routeView ?? 'model', { syncUrl: false });
   try {
     const topology = await request('topology');
     state.topology = topology;

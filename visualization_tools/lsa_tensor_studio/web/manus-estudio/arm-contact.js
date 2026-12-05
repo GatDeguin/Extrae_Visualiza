@@ -190,7 +190,7 @@ export function createArmContact(bones,rest){
   const hit={depth:0,normal:v(),a:null,b:null,side:0,other:0,t:0,u:0};
   const key=(a,b)=>a<b?a+'/'+b:b+'/'+a;
   const bodyList=[],pairs=[];
-  let active,margin=0;
+  let active,margin=0,handRecovery=0;
   for(const [side,arm] of arms.entries()){
     for(const p of arm.segments)bodyList.push({p,side,key:key('torso',p.region),headKey:key('head',p.region)});
     for(const p of arm.segments.slice(0,3))for(const b of arm.segments.slice(6))
@@ -487,7 +487,7 @@ export function createArmContact(bones,rest){
       reach.subVectors(pos(bones['middle1'+suffix],sample),wrist);
       if(reach.angleTo(distal)<1.38)tissuePairs.add('forearm'+suffix+'/hand'+suffix);
     }
-    const contacts=contactGate.measure(profileId,null,tissuePairs);
+    const contacts=contactGate.measure(profileId,null,tissuePairs,handRecovery);
     for(let s=0;s<2;s++)if(posterior(s))contacts.add(frontKeys[s]);
     return contacts;
   }
@@ -577,6 +577,7 @@ export function createArmContact(bones,rest){
     previousTissue=tissueBound;previousSupport=support;
     previousTime=time;previousStream=state.contactStream;previousSegment=state.capture.segment_id;previousVariant=profileId;
     const profile=CONTACT_PROFILES[profileId]||CONTACT_PROFILES.male;
+    handRecovery=0;
     torso.update(profile);active=measure(profileId);
     if(!active.size && !(continuous&&hadCorrection)){
       for(const h of history)h.offset.setScalar(0);
@@ -591,6 +592,10 @@ export function createArmContact(bones,rest){
     requiredDepth=Math.min(.065,Math.abs(depth));
     if(handOrder)handSeparation.copy(torso.forward).multiplyScalar(handOrder);
     else handSeparation.addScaledVector(torso.forward,Math.abs(depth)>.008?depth*2:.018).normalize();
+    // The native finger surface carries small deformations absent from the
+    // simplified collision patches. Reserve their envelope only while
+    // recovering a measured crossing, including the playback interpolation.
+    if(active.has('hand.L/hand.R'))handRecovery=.0015;
     const startScore=score(active);
     active=freeShoulders(profileId,active);
     let bestScore=score(active);snapshot(best);

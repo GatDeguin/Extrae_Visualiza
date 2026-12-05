@@ -28,7 +28,7 @@
           <button id="reload" type="button" class="icon-button" aria-label="Actualizar paquetes" title="Actualizar paquetes">↻</button>
         </div>
         <div class="library-links" aria-label="Catálogos completos">
-          <a href="/explorar/?entrada=voz">Dictar en español y reproducir señas en MANUS</a>
+          <a id="open-signer" href="/explorar/?entrada=voz">Dictar en español y reproducir señas en el avatar</a>
           <a href="/explorar/?dataset=lsat">Catálogo completo LSA-T</a>
           <a href="/explorar/?dataset=lsa64">Catálogo completo LSA64</a>
         </div>
@@ -160,11 +160,11 @@
 
       <section class="panel player" aria-label="Visor sincronizado">
         <div class="view-tabs" role="tablist" aria-label="Vistas del cuadro">
-          <button id="tab-video" data-view="video" role="tab" type="button" aria-selected="true" aria-controls="pane-video">Video y puntos</button>
-          <button id="tab-model" data-view="model" role="tab" type="button" aria-selected="false" aria-controls="pane-model" tabindex="-1">Avatar 3D · MANUS</button>
+          <button id="tab-video" data-view="video" role="tab" type="button" aria-selected="false" aria-controls="pane-video" tabindex="-1">Video y puntos</button>
+          <button id="tab-model" data-view="model" role="tab" type="button" aria-selected="true" aria-controls="pane-model">Avatar 3D · MANUS</button>
           <button id="tab-tensor" data-view="tensor" role="tab" type="button" aria-selected="false" aria-controls="pane-tensor" tabindex="-1">Tensores</button>
         </div>
-        <div id="pane-video" role="tabpanel" aria-labelledby="tab-video">
+        <div id="pane-video" role="tabpanel" aria-labelledby="tab-video" hidden>
           <div id="stage" class="stage">
             <canvas id="picture" tabindex="0" aria-label="Imagen y puntos. Usá las flechas para cambiar el cuadro o seleccioná un punto con el puntero." hidden></canvas>
             <div id="stage-message" class="stage-message">
@@ -173,16 +173,16 @@
             </div>
           </div>
         </div>
-        <div id="pane-model" role="tabpanel" aria-labelledby="tab-model" hidden>
+        <div id="pane-model" role="tabpanel" aria-labelledby="tab-model">
           <div id="avatar-workspace" class="avatar-workspace">
             <div class="avatar-surfaces">
-              <section data-avatar-surface="puntos" id="avatar-source" aria-label="Reconstrucción desde los puntos" hidden>
-                <h3 class="surface-title">Reconstrucción desde los puntos</h3>
+              <section data-avatar-surface="puntos" id="avatar-source" aria-label="Avatar 3D">
+                <h3 class="surface-title">Avatar 3D</h3>
                 <div id="model3d-mount"></div>
                 <p id="model3d-message" class="view-message" role="status">Abrí un paquete o iniciá una captura para animar el avatar.</p>
               </section>
-              <section data-avatar-surface="personaje" id="avatar-character" aria-label="Personaje articulado">
-                <h3 class="surface-title">Personaje articulado</h3>
+              <section data-avatar-surface="personaje" id="avatar-character" aria-label="Personaje MANUS" hidden>
+                <h3 class="surface-title">Personaje MANUS</h3>
                 <div id="pane-manus" class="manus-pane"><p role="status">Cargando el estudio MANUS…</p></div>
               </section>
             </div>

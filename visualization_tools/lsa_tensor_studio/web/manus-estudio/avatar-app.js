@@ -18,7 +18,7 @@ const linked=route.get('lsa')==='1' && window.parent!==window;
 let following=linked,latest=null,displayed=null,activeSurface=true;
 let selectedH553=null;
 const capturePlayback=createCapturePlayback();
-let presentation=null,exportingPose=false;
+let presentation=null,measuredCapture=null,exportingPose=false;
 const firstId=actors.some(a=>a.id===route.get('actor'))?route.get('actor'):'female';
 let state=initialState(),appearance={variant:firstId,outfit:native(firstId)?'studio':'original',color:null};
 let info={},viewer,handPanel,importFile=null,activeTab='pose',activeFocus='body',activeMode='skin',activeSide=route.get('side')==='left'?'left':'right';
@@ -54,10 +54,16 @@ function slider(node,id,row,value,format,change){
   const update=()=>{fill(input);out.value=format(+input.value);};
   input.oninput=()=>{update();change(+input.value);};update();return input;
 }
+// The linked character normally needs only the reconstructed pose. Resolve
+// the original landmark pose on demand for inspection, editing and export.
+function observation(){
+  if(!following || !state.capture || !displayed?.frame?.avatar_derivative)return state.capture;
+  return measuredCapture??=capturePose(displayed.frame,displayed.source,displayed.caption);
+}
 function runtimeState(useDisplay=true){
   const capture=useDisplay && following && state.capture
     ? captureForPosture(presentation?.capture ?? state.capture,$('capturePosture').value)
-    : state.capture;
+    : useDisplay ? state.capture : observation();
   return {...state,capture,face:capture && capture.face!==state.capture?.face?{...state.face,...capture.face}:state.face,
     sampleIndex:state.capture?.frame_index,sampleTime:state.capture?.timestamp_us,followingCapture:following,
     sampleNotice:useDisplay && following ? presentation?.notice ?? '' : '',
@@ -76,7 +82,7 @@ function syncInspection(){
   $('h553Tools').hidden=!available;
   for(const id of ['h553Options','h553Legend','h553Readout'])$(id).hidden=!enabled;
   if(!enabled)$('h553Readout').textContent='';
-  viewer?.setInspection(enabled?{frame:displayed.frame,capture:state.capture,region:$('h553Region').value,slot:selectedH553}:null);
+  viewer?.setInspection(enabled?{frame:displayed.frame,capture:observation(),region:$('h553Region').value,slot:selectedH553}:null);
 }
 function selectH553(slot){
   selectedH553=slot;
@@ -107,8 +113,8 @@ function captureStatus() {
 }
 function applyCapture(){
   if(!ready||!following||!activeSurface)return;
-  displayed=latest;
-  const capture=latest?capturePose(latest.frame,latest.source,latest.caption):null;
+  displayed=latest;measuredCapture=null;
+  const capture=latest?capturePose(latest.frame,latest.source,latest.caption,latest.frame?.avatar_derivative):null;
   presentation=capturePlayback.update(capture,latest?.playing??!!latest?.frame?.playbackOnly,latest?.stream??latest?.source);
   state=initialState();state.autoBlink=false;
   if(capture){state.capture=capture;state.face={...state.face,...capture.face};}
@@ -118,6 +124,7 @@ function applyCapture(){
 }
 function setFollowing(next,refreshInspector=true){
   if(!linked||following===next)return;
+  if(!next && state.capture)state.capture=observation();
   playback(false);following=next;capturePlayback.reset();presentation=null;
   document.body.classList.toggle('is-following',next);
   $('followCapture').setAttribute('aria-pressed',String(next));
@@ -452,7 +459,11 @@ async function save(kind){
   closeMenu();if(!viewer)return;playback(false);
   const base='manus-'+slug(actorName());
   if(following&&!state.capture?.support.some(Boolean)){tell('Esperá un cuadro con puntos observados para exportar.');return;}
-  if(kind==='pose'){download(new Blob([JSON.stringify(poseDocument(state,appearance.variant,state.capture?null:currentClip),null,2)],{type:'application/json'}),base+'-pose.json');return;}
+  if(kind==='pose'){
+    const pose=state.capture?{...state,capture:observation()}:state;
+    download(new Blob([JSON.stringify(poseDocument(pose,appearance.variant,state.capture?null:currentClip),null,2)],{type:'application/json'}),base+'-pose.json');
+    return;
+  }
   if(['anatomy','handAnatomy'].includes(kind)&&!isolated&&Object.values(layers).every(v=>!v)){tell('Activá una capa para exportarla.');return;}
   const visual=kind==='visual';
   const exportState=runtimeState(visual);

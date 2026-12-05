@@ -1,7 +1,7 @@
 import {Vector3, Quaternion, Matrix4, MathUtils} from './vendor/three.core.min.js';
 import * as Three from './vendor/three.core.min.js';
 import {createAvatarRig, JOINTS} from './avatar-rig.js';
-import {LANDMARK_COUNT, FACE_START, HAND_STARTS, nativeDepth, observedXY, sampleAspectRatio} from './h553-observations.js';
+import {LANDMARK_COUNT, FACE_START, HAND_STARTS, nativeDepth, observedXY, projectedBodyDepth, sampleAspectRatio} from './h553-observations.js';
 import {facialControlsFromMotion, facialMotion, headAxes, measuredEyelidAperture, validEyelidAperture, validFaceMotion} from './face-motion.js';
 
 const digits = ['thumb','index','middle','ring','pinky'];
@@ -117,6 +117,39 @@ function registeredArm(upper,lower,elbow,wrist) {
   return [first.applyAxisAngle(normal,turn),fore.applyAxisAngle(normal,turn)];
 }
 
+// In Avatar 3D the wrist registers the hand in signing space. Fit it first,
+// then balance the elbow position and projected forearm direction within
+// the shoulder's and wrist's reach circles.
+function projectedArm(upper,lower,elbow,wrist) {
+  const a=upper.length(),b=lower.length(),end=wrist.clone().setZ(0).clampLength(0,a+b);
+  const joint=elbow.clone().setZ(0),along=wrist.clone().sub(elbow).setZ(0);
+  const reach=along.length();
+  let aligned=null;
+  if(reach>1e-8){
+    along.divideScalar(reach);
+    const center=end.dot(along),disc=a*a-end.lengthSq()+center*center;
+    if(disc>=0){
+      const radius=Math.sqrt(disc),lo=Math.max(0,center-radius),hi=Math.min(b,center+radius);
+      if(lo<=hi)aligned=end.clone().addScaledVector(along,-MathUtils.clamp(reach,lo,hi));
+    }
+  }
+  joint.clampLength(0,a);
+  if(joint.distanceTo(end)>b){
+    joint.sub(end).setLength(b).add(end);
+    const d=end.length();
+    if(joint.length()>a && d>1e-8){
+      const x=(a*a-b*b+d*d)/(2*d);
+      const y=Math.sqrt(Math.max(0,a*a-x*x))*Math.sign(end.x*elbow.y-end.y*elbow.x||1);
+      joint.set((end.x*x-end.y*y)/d,(end.y*x+end.x*y)/d,0);
+    }
+  }
+  // The intersection of the reach disks is convex. Sharing the correction
+  // between elbow position and forearm direction keeps the wrist reachable.
+  if(aligned)joint.lerp(aligned,.5);
+  const fore=end.sub(joint);
+  joint.z=elbow.z;fore.z=wrist.z-elbow.z;
+  return [projectLink(joint,a),projectLink(fore,b)];
+}
 // Each metacarpal starts inside the palm, away from the tracked wrist. Turn
 // about the registered normal to match the observed knuckle spread while
 // retaining the calibrated middle axis, palm normal and finger lengths.
@@ -141,13 +174,31 @@ function knuckleSpread(bones,s,h,move) {
 }
 
 let reference;
-export function capturePose(frame,source='',caption='') {
+export function capturePose(frame,source='',caption='',avatarMotion=null) {
   if (!frame || frame.xy?.length!==LANDMARK_COUNT || frame.usable?.length!==LANDMARK_COUNT ||
       !(frame.width>0 && frame.height>0 && Number.isFinite(frame.width/frame.height))) return null;
   const body=region(frame,0,33,frame.world?.pose,[[11,12],[11,13],[12,14],[23,24]]);
   const pose=body.points,{points:face,depthScale}=region(frame,FACE_START,478,null,[]);
+  if(avatarMotion){
+    const depth=projectedBodyDepth(frame,frame.width/frame.height*sampleAspectRatio(frame),body.depthScale);
+    pose.forEach((p,i)=>{if(p)p.z=depth(i);});
+  }
   const hasFaceDepth=i=>Number.isFinite(nativeDepth(frame,FACE_START+i));
-  const hands=HAND_STARTS.map((s,i)=>region(frame,s,21,frame.world?.hands?.[i],[[0,5],[0,9],[0,17],[5,17]]).points);
+  // Avatar 3D has already registered these hands to anatomical sides in the
+  // projected signing space. The observation/support mask remains separate.
+  const handSupport=[];
+  const hands=HAND_STARTS.map((start,side)=>{
+    const points=avatarMotion?.hands?.[side]?.points;
+    if(Array.isArray(points) && points.length===21){
+      let count=0;
+      for(let j=0;j<21;j++)if(observedXY(frame,start+j))count++;
+      handSupport.push(count);
+      return count?points.map(p=>finite3(p)?vector(p):null):Array(21).fill(null);
+    }
+    const raw=region(frame,start,21,frame.world?.hands?.[side],[[0,5],[0,9],[0,17],[5,17]]).points;
+    handSupport.push(raw.filter(Boolean).length);
+    return raw;
+  });
   const rig=reference??=createAvatarRig(Three);
   rig.apply({pose:'neutral',autoBlink:false});
   const {bones}=rig, rotations={}, channels={};
@@ -196,13 +247,16 @@ export function capturePose(frame,source='',caption='') {
     const h=hands[i];
     const id=n=>n+'.'+s,shoulder=pose[11+i],elbow=pose[13+i];
     const distal=pose[15+i]??pose[17+i]??pose[19+i]??pose[21+i];
-    const wrist=pose[15+i]?.clone()??(h[0] && distal ? distal.clone() : null);
+    const reconstructed=avatarMotion?.hands?.[i]?.points?.length===21;
+    const wrist=reconstructed && h[0] ? h[0].clone() : pose[15+i]?.clone()??(h[0] && distal ? distal.clone() : null);
     // Body and hand detectors have different Z origins. Take image XY from
     // the hand wrist where observed and keep body depth for arm positioning.
     if(wrist && h[0]){wrist.x=h[0].x;wrist.y=h[0].y;}
     let arm=difference(elbow,shoulder),fore=difference(wrist,elbow);
     const upper=between(id('upperArm'),id('forearm')),lower=between(id('forearm'),id('hand'));
-    const calibrated=scale && body.metricScale>0 && [11,12,13+i].every(n=>finite3(frame.world?.pose?.[n]));
+    const metricArm=body.metricScale>0 && [11,12,13+i].every(n=>finite3(frame.world?.pose?.[n]));
+    const nativeArm=avatarMotion && [11,12,13+i].every(n=>Number.isFinite(nativeDepth(frame,n)));
+    const calibrated=scale && (metricArm || nativeArm);
     const landmarks=[11+i,13+i,15+i];
     const depth=body.metricScale>0 && landmarks.every(n=>finite3(frame.world?.pose?.[n])) ||
       landmarks.every(n=>Number.isFinite(nativeDepth(frame,n)));
@@ -215,8 +269,11 @@ export function capturePose(frame,source='',caption='') {
     }
     if(calibrated && arm){
       const measuredElbow=arm.clone().multiplyScalar(scale);
-      if(wrist && finite3(frame.world.pose[15+i])){
-        [arm,fore]=registeredArm(upper,lower,measuredElbow,difference(wrist,shoulder).multiplyScalar(scale));
+      if(wrist && (finite3(frame.world?.pose?.[15+i]) || nativeArm && Number.isFinite(nativeDepth(frame,15+i)))){
+        const measuredWrist=difference(wrist,shoulder).multiplyScalar(scale);
+        [arm,fore]=avatarMotion
+          ? projectedArm(upper,lower,measuredElbow,measuredWrist)
+          : registeredArm(upper,lower,measuredElbow,measuredWrist);
       }else{
         arm=projectLink(measuredElbow,upper.length());
       }
@@ -243,7 +300,7 @@ export function capturePose(frame,source='',caption='') {
     const origin=h[0]??h.find(Boolean);
     return h.map(p=>p?p.clone().sub(origin).toArray():null);
   });
-  const support=[pose,face,...hands].map(points=>points.filter(Boolean).length);
+  const support=[pose.filter(Boolean).length,face.filter(Boolean).length,...handSupport];
   const blendshapes=Object.fromEntries(Object.entries(support[1]?frame.face_expression??{}:{})
     .filter(([k,v])=>/^(brow|cheek|eye|jaw|mouth|nose|tongue)[A-Za-z]{1,35}$/.test(k)&&Number.isFinite(v))
     .map(([k,v])=>[k,unit(v)]));

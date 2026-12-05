@@ -1,5 +1,5 @@
 import {MathUtils, Vector3} from './vendor/three/three.module.min.js';
-import {LANDMARK_COUNT, FACE_START, HAND_STARTS, nativeDepth, observedXY} from './manus-estudio/h553-observations.js';
+import {LANDMARK_COUNT, FACE_START, HAND_STARTS, nativeDepth, observedXY, metricScale, projectedBodyDepth} from './manus-estudio/h553-observations.js';
 import {projectedFaceDepth} from './manus-estudio/face-projection.js';
 import {createAnthropometry} from './anthropometry.js';
 import {createHandReconstructor} from './hand-reconstruction.js';
@@ -7,20 +7,6 @@ import {createHandReconstructor} from './hand-reconstruction.js';
 function localVector(value) {
   return Array.isArray(value) && value.length >= 3 && value.slice(0, 3).every(Number.isFinite)
     ? new Vector3(value[0], -value[1], -value[2]) : null;
-}
-
-function metricScale(world, frame, offset, pairs, aspect) {
-  const ratios = [];
-  for (const [i, j] of pairs) {
-    const a = world?.[i], b = world?.[j];
-    const u = observedXY(frame, offset+i), v = observedXY(frame, offset+j);
-    if (!a?.every(Number.isFinite) || !b?.every(Number.isFinite) || !u?.every(Number.isFinite) || !v?.every(Number.isFinite)) continue;
-    const projected = Math.hypot(a[0] - b[0], a[1] - b[1]);
-    if (projected < 0.25 * Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) || projected < .0001) continue;
-    ratios.push(Math.hypot((u[0] - v[0]) * aspect, u[1] - v[1]) / projected);
-  }
-  ratios.sort((a, b) => a - b);
-  return ratios.length ? ratios[Math.floor(ratios.length / 2)] : 0;
 }
 
 export function projectFrame(frame, mode) {
@@ -52,19 +38,10 @@ export function projectFrame(frame, mode) {
     const valid = indices.filter(index => observedXY(frame,index)).map(rawZ).filter(Number.isFinite);
     return valid.length ? valid.reduce((sum, value) => sum + value, 0) / valid.length : otherwise;
   };
-  const bodyDepth = anchorZ([11, 12]);
   const faceDepth = projectedFaceDepth(frame, depthScale);
   const handDepth = HAND_STARTS.map(start => anchorZ([start]));
   const hasBodyPoint = index => observedXY(frame,index);
-  const poseScale = metricScale(world.pose, frame, 0, [[11, 12], [11, 13], [12, 14]], aspect);
-  const shoulderZ = [11, 12].filter(hasBodyPoint).map(i => world.pose?.[i]?.[2]).filter(Number.isFinite);
-  const metricOrigin = shoulderZ.reduce((a, b) => a + b, 0) / shoulderZ.length;
-  const bodyOffset = index => {
-    const depth = world.pose?.[index]?.[2];
-    if (poseScale > 0 && Number.isFinite(depth) && Number.isFinite(metricOrigin)) return (metricOrigin - depth) * poseScale;
-    const native = rawZ(index);
-    return Number.isFinite(native) ? (bodyDepth - native) * depthScale * .42 : 0;
-  };
+  const bodyOffset = projectedBodyDepth(frame,aspect,depthScale);
   const handOffsets = [15, 16].map(index => hasBodyPoint(index) ? bodyOffset(index) : 0.04);
   const handScales = HAND_STARTS.map((start, side) => metricScale(world.hands?.[side], frame, start,
     [[0, 5], [0, 9], [0, 17], [5, 17]], aspect));

@@ -6,6 +6,7 @@ import {createAvatarRig} from '../visualization_tools/lsa_tensor_studio/web/manu
 import {capturePose,driveDetailHand,validCapture} from '../visualization_tools/lsa_tensor_studio/web/manus-estudio/lsa-capture.js';
 import {createRetarget} from '../visualization_tools/lsa_tensor_studio/web/manus-estudio/studio-retarget.js';
 import {initialState,poseDocument,parsePoseFile} from '../visualization_tools/lsa_tensor_studio/web/manus-estudio/studio-session.js';
+import {projectFrame} from '../visualization_tools/lsa_tensor_studio/web/pose-derivatives.js';
 
 const pos=b=>b.getWorldPosition(new T.Vector3());
 const direction=(a,b)=>pos(b).sub(pos(a)).normalize();
@@ -46,6 +47,51 @@ function skeleton(file){
 function captureState(c){
   return {...initialState(),capture:c,face:{...c.face},autoBlink:false};
 }
+test('MANUS sigue la dirección reconstruida de los dedos sin modificar la pose de observación',()=>{
+  const f=sample(),raw=capturePose(f),points=projectFrame(f,'avatar').positions.slice(511,532).map(p=>p?.toArray());
+  points[6]=[points[5][0]+.024,points[5][1],points[5][2]];
+  const motion={hands:[{points},null]},input=JSON.stringify([f,motion]);
+  const visual=capturePose(f,'','',motion),rig=createAvatarRig(T);
+  rig.apply(captureState(visual));
+  assert.ok(direction(rig.bones['index1.L'],rig.bones['index2.L']).angleTo(measured(points[5],points[6]))<1e-6);
+  assert.notDeepEqual(visual.rotations['index1.L'],raw.rotations['index1.L']);
+  assert.deepEqual(visual.faceMotion,raw.faceMotion);
+  assert.deepEqual(visual.support,raw.support);
+  assert.ok(validCapture(visual));
+  assert.deepEqual(capturePose(f),raw);
+  assert.equal(JSON.stringify([f,motion]),input);
+  // Partial support is reported as measured, even with estimated fingertips.
+  f.usable[519]=false;
+  const partial=capturePose(f,'','',motion);
+  assert.equal(partial.support[2],20);
+  assert.ok(partial.hands[0][8]);
+  f.usable.fill(false,511,532);
+  const absent=capturePose(f,'','',motion);
+  assert.equal(absent.support[2],0);
+  assert.ok(absent.hands[0].every(p=>p===null));
+  rig.skeleton.dispose();
+});
+
+test('alcanza una muñeca visible con profundidad nativa y conserva longitudes ante objetivos fuera de alcance',()=>{
+  const rig=createAvatarRig(T),f=sample(),motion={hands:[null,null]};
+  // Both links have an unambiguous forward depth and there is no metric pose.
+  f.native_xyz[13][2]=-.21;f.native_xyz[15][2]=-.43;
+  const initial=pos(rig.bones['upperArm.L']).distanceTo(pos(rig.bones['forearm.L']));
+  const foreLength=pos(rig.bones['forearm.L']).distanceTo(pos(rig.bones['hand.L']));
+  for(const x of [.70,2]){
+    f.xy[15][0]=x;f.xy[511][0]=x;
+    const c=capturePose(f,'','',motion);
+    assert.ok(validCapture(c));
+    rig.apply(captureState(c));
+    const a=pos(rig.bones['upperArm.L']),e=pos(rig.bones['forearm.L']),w=pos(rig.bones['hand.L']);
+    assert.ok(Math.abs(a.distanceTo(e)-initial)<1e-8);
+    assert.ok(Math.abs(e.distanceTo(w)-foreLength)<1e-8);
+    const span=a.x-pos(rig.bones['upperArm.R']).x,projected=(w.x-a.x)/span;
+    if(x<1)assert.ok(Math.abs(projected-(x-.64)/.28)<.01,String(projected));
+    else assert.ok(w.x>a.x);
+  }
+  rig.skeleton.dispose();
+});
 test('la pose conserva direcciones observadas, expresión y una copia editable que se puede reabrir',()=>{
   const f=sample(),raw=JSON.stringify(f),c=capturePose(f,'Prueba','Seña'),state=captureState(c);
   assert.ok(validCapture(c));assert.deepEqual(c.support,[8,6,21,21]);assert.equal(c.face.jaw,.61);

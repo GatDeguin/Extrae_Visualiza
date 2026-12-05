@@ -26,6 +26,8 @@ const regionNames = {hand_left:'Mano izquierda',hand_right:'Mano derecha',palm_l
 const components = ['pose','face','hand_left','hand_right'];
 const colors = ['#9acde8','#f0b595','#7fe4bd','#f5a6d3'];
 let model, signer, activeView, sourceLabel = '';
+let modelLoading, modelError, characterReady=false;
+const avatarState=new EventTarget();
 const studio = createStudioBridge(byId('pane-manus'),{mount:byId('model'),getModel:()=>model});
 const showAvatarMode=createAvatarWorkspace(byId('avatar-workspace'),view=>setAvatarView(view,true));
 const recorder=setupAvatarRecording({getMode:()=>activeView,getModel:()=>model,studio,
@@ -38,8 +40,9 @@ let sequence=null, sequenceTime=0;
 let videoCallback=null, captureDelay=[], skippedSource=0, priorPresented=null;
 let topology, canonical, poseLibrary, frame, mode, epoch=0, url, stream, tracker, factory, ready=false;
 let frameIndex=0, demoTime=0, playing=false, previousWall=0, lastVideoTime=-1, animation=0, cues=[];
+let clockWait;
 
-async function setAvatarView(view, syncUrl = false) {
+function setAvatarView(view, syncUrl = false) {
   if (view === activeView) return;
   recorder.stop();
   activeView = view;
@@ -51,27 +54,42 @@ async function setAvatarView(view, syncUrl = false) {
     url.searchParams.set('modo',view);
     history.replaceState(null, '', url);
   }
-  if (view==='personaje') return;
-  if (!model) {
-    const mount=byId('model');
-    mount.textContent='Cargando la reconstrucción 3D…';
-    try {
-      const {createModel3D}=await import('../visualization_tools/lsa_tensor_studio/web/model3d.js');
-      if (activeView!==view) return;
-      if (!model) {
-        model=createModel3D(mount);
-        model.setView?.(url.searchParams.get('vista'),url.searchParams.get('angulo'));
-        studio.syncModel();
-      }
-    } catch {
-      mount.textContent='No se pudo cargar la reconstrucción 3D.';
-      return;
-    }
-  }
-  model.update(frame,topology);
-  model.resize();
+  if (view!=='personaje') showSourceModel(url.searchParams);
+  avatarState.dispatchEvent(new Event('change'));
+  if (playing && mode==='sequence' && signer?.active) runClock();
 }
 
+function showSourceModel(params) {
+  if (model) {
+    model.update(frame,topology);
+    model.resize();
+    return;
+  }
+  if (modelLoading) return;
+  const mount=byId('model');
+  modelError=null;
+  mount.textContent='Cargando el avatar 3D…';
+  modelLoading=import('../visualization_tools/lsa_tensor_studio/web/model3d.js').then(async ({createModel3D})=>{
+    if (activeView==='personaje') return;
+    model=await createModel3D(mount);
+    if (!model.supported) {
+      modelError=Error('Avatar 3D requiere WebGL 2. Podés elegir Personaje MANUS.');
+      return;
+    }
+    model.setView?.(params.get('vista'),params.get('angulo'));
+    studio.syncModel();
+    if (activeView!=='personaje') {
+      model.update(frame,topology);
+      model.resize();
+    }
+  }).catch(()=>{
+    modelError=Error('No se pudo cargar el avatar 3D.');
+    mount.textContent=modelError.message;
+  }).finally(()=>{
+    modelLoading=null;
+    avatarState.dispatchEvent(new Event('change'));
+  });
+}
 function stamp(s) {
   return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 }
@@ -191,6 +209,8 @@ function eachVideoFrame(now, metadata){
   videoCallback=video.requestVideoFrameCallback(eachVideoFrame);
 }
 function stopMedia() {
+  clockWait?.abort();
+  clockWait=null;
   cancelAnimationFrame(animation);
   stopVideoClock();
   video.pause();
@@ -259,7 +279,7 @@ function showSequencePosition(t,force=false) {
   const offset=frameAt(sequence.frames,Math.round(t*1e6));
   if (force || frame?.index!==offset) display(sequenceFrame(sequence,offset),!force);
 }
-function showDemo(message='Ejemplo sintético · poses de MANUS') {
+function showDemo(message='Ejemplo sintético · '+byId('exercise').selectedOptions[0].textContent) {
   select('demo','Ejemplo · '+byId('exercise').selectedOptions[0].textContent);
   demoTime=0;ready=true;display(example(0));paintControls();status.textContent=message;
 }
@@ -290,9 +310,22 @@ function tick(now) {
   animation=requestAnimationFrame(tick);
 }
 function runClock() {
+  clockWait?.abort();
+  clockWait=null;
   cancelAnimationFrame(animation);stopVideoClock();previousWall=0;
   if(!playing && frame)studio.update(frame,sourceLabel,byId('caption').textContent,false,epoch);
   if(playing && (mode==='video' || mode==='camera') && video.requestVideoFrameCallback)videoCallback=video.requestVideoFrameCallback(eachVideoFrame);
+  else if(playing && mode==='sequence' && signer?.active) {
+    const wait=new AbortController();
+    clockWait=wait;
+    prepareAvatar(wait.signal,false).then(()=>{
+      if (wait.signal.aborted) return;
+      clockWait=null;
+      animation=requestAnimationFrame(tick);
+    },error=>{
+      if (!wait.signal.aborted) signer.playbackFailed(error);
+    });
+  }
   else if(playing)animation=requestAnimationFrame(tick);
   paintControls();
 }
@@ -429,35 +462,40 @@ async function json(name) {
   if(!response.ok)throw Error('No se pudo cargar '+name);
   return response.json();
 }
-let characterReady=false;
-const characterStarted=new EventTarget();
 window.addEventListener('message',event=>{
   if (event.origin!==location.origin || event.data?.type!=='lsa:ready' ||
       event.source!==byId('pane-manus').querySelector('iframe')?.contentWindow) return;
-  characterReady=true; characterStarted.dispatchEvent(new Event('ready'));
+  characterReady=true; avatarState.dispatchEvent(new Event('change'));
 });
-async function prepareCharacter(signal) {
-  await setAvatarView('personaje',true);
+async function prepareAvatar(signal, firstClip) {
   signal.throwIfAborted();
-  if (!characterReady) await new Promise((resolve,reject)=>{
+  await new Promise((resolve,reject)=>{
     const clean=()=>{
       clearTimeout(timer);
-      characterStarted.removeEventListener('ready',done);
+      avatarState.removeEventListener('change',check);
       signal.removeEventListener('abort',abort);
     };
-    const done=()=>{clean();resolve();};
+    const check=()=>{
+      if (activeView!=='personaje' && modelError) {clean();reject(modelError);return;}
+      if ((activeView!=='personaje' && !model?.supported) || (activeView!=='puntos' && !characterReady)) return;
+      clean();resolve();
+    };
     const abort=()=>{clean();reject(signal.reason);};
-    const timer=setTimeout(()=>{clean();reject(Error('El personaje MANUS sigue sin estar disponible. Volvé a intentar.'));},90000);
-    characterStarted.addEventListener('ready',done);
+    const timer=setTimeout(()=>{clean();reject(Error('El avatar sigue cargando. Volvé a intentar.'));},90000);
+    avatarState.addEventListener('change',check);
     signal.addEventListener('abort',abort,{once:true});
+    check();
   });
-  const iframe=byId('pane-manus').querySelector('iframe');
+  signal.throwIfAborted();
+  const iframe=activeView==='puntos' ? null : byId('pane-manus').querySelector('iframe');
   const follow=iframe?.contentDocument?.getElementById('followCapture');
   if (follow?.getAttribute('aria-pressed')==='false') follow.click();
-  const canvas=iframe?.contentDocument?.getElementById('avCanvas');
-  if (canvas && matchMedia('(max-width:820px)').matches) {
+  if (firstClip && matchMedia('(max-width:820px)').matches) {
+    const character=activeView==='personaje';
+    const canvas=character ? iframe?.contentDocument?.getElementById('avCanvas') : byId('model').querySelector('canvas');
+    if (!canvas) return;
     const box=canvas.getBoundingClientRect();
-    const top=iframe.getBoundingClientRect().top+iframe.clientTop+box.top;
+    const top=character ? iframe.getBoundingClientRect().top+iframe.clientTop+box.top : box.top;
     const viewport=window.visualViewport;
     const height=viewport?.height || innerHeight, offset=viewport?.offsetTop || 0;
     const visible=Math.max(0,Math.min(top+box.height,offset+height)-Math.max(top,offset));
@@ -466,10 +504,9 @@ async function prepareCharacter(signal) {
   }
 }
 function openSigner() {
-  const label='Voz a señas · español a MANUS';
+  const label='Voz a señas';
   select('signer',label,true); status.textContent=label;
   const target=new URL(location.href); target.searchParams.set('entrada','voz'); history.replaceState(null,'',target);
-  setAvatarView('personaje',true);
   signer.enter();
 }
 try {
@@ -482,16 +519,17 @@ try {
   if(Array.from(exercise.options).some(option=>option.value===query.get('ejercicio')))exercise.value=query.get('ejercicio');
   const catalog=setupCorpus({openVideo:(file,source)=>startMedia('video',file,source),openSequence,sourceVersion:()=>epoch,
     refreshReference:getRow=>{refreshCorpusReference(getRow);signer?.refresh();}});
-  signer=setupSigner({catalog,prepareCharacter,
+  signer=setupSigner({catalog,prepareAvatar,
     resetPlayer:()=>{if (mode==='sequence' && signer.active) {
-      select('signer','Voz a señas',true); status.textContent='Voz a señas · español a MANUS';
+      select('signer','Voz a señas',true); status.textContent='Voz a señas';
     }},
     playClip:({data,source})=>{openSequence(data,source,true);playing=true;runClock();}
   });
   byId('source-signer').disabled=false;
   byId('source-signer').onclick=()=>{if (signer.active) showDemo();else openSigner();};
+  setAvatarView(avatarModeFromRoute(query));
   if (query.get('entrada')==='voz') openSigner();
-  else {setAvatarView(avatarModeFromRoute(query));showDemo();}
+  else showDemo();
   const start=Number(query.get('t'));
   if(mode==='demo' && Number.isFinite(start) && start>0){
     demoTime=Math.min(start,demoDuration);display(example(demoTime));

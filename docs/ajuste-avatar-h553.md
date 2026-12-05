@@ -2,7 +2,9 @@
 
 Para revisar una seña, abrí **Avatar 3D · MANUS → Comparar**. La reconstrucción permite examinar lo que registró el detector, incluidas las ausencias de puntos. El personaje permite juzgar la forma de la mano, la postura, la silueta y la expresión en movimiento. Las dos superficies usan el mismo cuadro, tiempo y reconstrucción de las manos. Podés abrir el mismo paquete desde la biblioteca del escritorio o importar su secuencia H553 en Pages.
 
-La vista inicial del avatar usa el modelo MANUS. Con **De pie, pies fijos** la pelvis y los apoyos conservan la postura neutra mientras el torso, los brazos, las manos, el rostro y la mirada siguen la seña. Para inspeccionar un paso o un cambio de apoyo, elegí **Cuerpo completo capturado**. La exportación de pose conserva la captura original. Al exportar el GLB podés elegir la presentación visual que ves en pantalla.
+La vista inicial es **Avatar 3D**. Para ver esa seña sobre el cuerpo articulado elegí **Personaje MANUS**. En **Comparar**, seguí la posición de la muñeca respecto de la cara y la dirección del índice en ambas vistas. La muñeca y las falanges de MANUS toman como referencia la mano reconstruida por Avatar 3D. El brazo ajusta el alcance a la longitud de los huesos del personaje. La postura de los codos y la separación entre las puntas pueden variar con las proporciones del modelo y la corrección de colisiones.
+
+En MANUS, **De pie, pies fijos** mantiene la pelvis y los apoyos mientras el tren superior sigue la seña. Para inspeccionar un paso o un cambio de apoyo, elegí **Cuerpo completo capturado**. **Guardar pose** conserva la adaptación original de los puntos del detector. **Piel con ajuste visual (.glb)** guarda el personaje o la mano de detalle tal como aparecen en pantalla.
 
 Los dos cuerpos MANUS nativos incorporan 45 controles de superficie cada uno para la base del pulgar, la palma, los espacios interdigitales, los extensores, los nudillos, los pulpejos, los labios y las mejillas. Las manos HD conservan sus formas esculpidas e incorporan 11 controles adicionales por mano. La geometría se prepara una vez sobre cada malla. Durante la reproducción se actualizan sólo las regiones afectadas cuando cambian los valores. El apoyo de los pulpejos y el volumen muscular son estimaciones visuales. La aplicación conserva las máscaras y los puntos H553 medidos y mantiene disponibles la comparación, la edición manual y la vista de anatomía.
 
@@ -17,7 +19,20 @@ En **Torso**, la cámara queda en el lugar que elegiste para ver la seña. La ca
 
 Cuando los hombros siguen visibles y se pierde brevemente la referencia de las caderas, MANUS usa la última inclinación disponible durante un máximo de 120 ms del tiempo de la captura. El eje que une los hombros sigue la muestra actual. Un aviso identifica esa corrección durante la reproducción. Pausá o buscá el cuadro para inspeccionar la observación original.
 
-## Resultados de la adaptación
+### Qué tan cerca queda MANUS de Avatar 3D
+
+Se reprodujeron doce tomas adicionales con el cuerpo femenino nativo y la protección de colisiones activa. Se compararon las direcciones de los segmentos de los dedos en tres dimensiones y la posición frontal de la muñeca respecto del centro de los hombros. Para el recorrido se comparó también el desplazamiento de la muñeca entre muestras consecutivas. Las distancias están expresadas como porcentaje del ancho de hombros proyectado. Las flechas comparan la versión anterior con la que sigue el movimiento de Avatar 3D.
+
+| Diferencia media respecto de Avatar 3D | LSA64 · 9 tomas, 413 cuadros | LSA-T · 3 tomas, 328 cuadros |
+| --- | ---: | ---: |
+| Dirección de las falanges | 9,57° → 0,13° | 11,30° → 2,74° |
+| Posición de la muñeca | 10,24 % → 2,43 % | 9,62 % → 3,39 % |
+| Desplazamiento de la muñeca entre muestras | 1,44 % → 0,56 % | 3,42 % → 1,59 % |
+| Posición de las puntas de los dedos | 13,76 % → 8,02 % | 16,33 % → 13,83 % |
+
+La posición del codo en LSA64 pasó de 14,46 % a 16,33 % de diferencia y la separación frontal entre puntas del pulgar y del índice pasó de 7,16 % a 8,00 %. La dirección tridimensional del antebrazo también tuvo más diferencia en ambos corpus. Para revisar una seña que depende de ese ángulo o de un contacto preciso, podés contrastar las dos representaciones con el video. Estas medidas describen la geometría reproducida. La legibilidad lingüística requiere evaluación por señantes de LSA.
+
+## Resultados de la adaptación a los puntos del detector
 
 Se cotejaron los bloques de puntos con los manifiestos de 36 secuencias locales. En LSA-T se midieron 294 cuadros de seis secuencias. En LSA64 se midieron 480 cuadros de 30 secuencias, con tres clases y diez participantes. La medición aplicó la pose a un segundo esqueleto MANUS nativo y comparó la proyección contra la observación. Las distancias se expresan como porcentajes del ancho de hombros de la persona visible. Las flechas van de la versión anterior a la integrada.
 

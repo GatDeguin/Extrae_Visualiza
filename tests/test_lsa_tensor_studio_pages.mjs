@@ -5,11 +5,16 @@ import {demoFrame, detectedFrame, regionTensor, relationsFor} from '../pages/fra
 import {avatarModeFromRoute,createStudioBridge} from '../visualization_tools/lsa_tensor_studio/web/studio-bridge.js';
 import {sameSample} from '../pages/record-viewport.mjs';
 
-test('las rutas antiguas conservan representación y encuadre, y ambas vistas comparten la referencia al cuadro',()=>{
-  for(const [route,mode] of [['','personaje'],['view=avatar','personaje'],['view=manus','personaje'],['view=avatar&modo=puntos','puntos'],
-    ['ejercicio=pinch&vista=left','puntos'],['view=avatar&modo=comparar','comparar']]){
+test('Avatar 3D abre por defecto y las rutas explícitas de MANUS y comparación tienen prioridad',()=>{
+  for(const [route,mode] of [['','puntos'],['view=avatar','puntos'],['view=manus','personaje'],['modo=personaje','personaje'],
+    ['view=manus&modo=puntos','puntos'],['view=manus&vista=left','personaje'],['modo=invalido','puntos'],
+    ['ejercicio=pinch&vista=left','puntos'],['entrada=voz','puntos'],['entrada=voz&view=manus','personaje'],
+    ['entrada=voz&modo=comparar','comparar'],['view=avatar&modo=comparar','comparar']]){
     assert.equal(avatarModeFromRoute(new URLSearchParams(route)),mode);
   }
+});
+
+test('ambas vistas comparten la referencia al cuadro',()=>{
   const id={frameIndex:'14',timestampUs:'33367'};
   assert.ok(sameSample(id,{...id}));
   assert.ok(!sameSample(id,{...id,timestampUs:'33368'}));

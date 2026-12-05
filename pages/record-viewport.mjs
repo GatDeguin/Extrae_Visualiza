@@ -17,7 +17,7 @@ function drawPanels(ctx, views, mode, character) {
     let label='';
     if (view===character && view.dataset.copy==='true') label='MANUS · copia editada';
     else if (view===character && view.dataset.notice) label='MANUS · '+view.dataset.notice;
-    else if (mode==='comparar') label=view===character?'MANUS':'Reconstrucción';
+    else if (mode==='comparar') label=view===character?'MANUS':'Avatar 3D';
     if(label) {
       ctx.font='600 '+Math.max(12,Math.round(height*.028))+'px system-ui';
       ctx.fillStyle='#162022db';

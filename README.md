@@ -6,7 +6,7 @@ En Windows, `estudio.ps1` reúne captura, conversión, integración con repos_tr
 
 ## Probar en GitHub Pages
 
-Para que MANUS le señe a otra persona, abrí **Voz a señas**. Dictá en español, elegí un audio o escribí, por ejemplo, «Gracias». Vas a ver el texto reconocido, la referencia del repertorio y el avatar de pie reproduciendo la seña. Las palabras sin cobertura quedan visibles. [Abrir Voz a señas](https://gatdeguin.github.io/Extrae_Visualiza/?entrada=voz)
+Abrí **Voz a señas** y dictá en español, elegí un audio o escribí, por ejemplo, «Gracias». Vas a ver el texto reconocido, la referencia del repertorio y la seña en **Avatar 3D**. Si elegiste **Personaje MANUS** o **Comparar**, la seña se reproduce en esa vista. Las palabras sin cobertura quedan visibles. [Abrir Voz a señas](https://gatdeguin.github.io/Extrae_Visualiza/?entrada=voz)
 
 Abrí el [explorador de señas](https://gatdeguin.github.io/Extrae_Visualiza/) desde la computadora o el celular. Tocá **Reproducir** para ver una apertura y giro de manos sintéticos. Podés rotar el avatar, acercarte a una mano y activar las capas de puntos, malla y relaciones.
 
@@ -18,7 +18,7 @@ La aplicación de escritorio permite procesar lotes, guardar secuencias y export
 
 [Abrir la comparación en GitHub Pages](https://gatdeguin.github.io/Extrae_Visualiza/?view=avatar&modo=comparar)
 
-Elegí la fuente y abrí **Avatar 3D · MANUS**. En **Reconstrucción 3D** podés seguir los puntos extraídos y explorar la superficie facial, las manos y las relaciones. **Personaje MANUS** adapta la misma muestra a un cuerpo articulado. **Comparar** presenta las dos vistas con un solo control de reproducción, búsqueda y subtítulos. Podés encuadrar una mano o el rostro desde cualquiera de las dos vistas. En el celular los paneles aparecen uno debajo del otro. La biblioteca local y su visor por Wi-Fi también abren los paquetes de un lote.
+El escritorio y Pages abren **Avatar 3D**, que reconstruye el movimiento desde los puntos extraídos. Podés explorar la superficie facial, las manos y las relaciones. **Personaje MANUS** adapta la misma muestra a un cuerpo articulado y permite reproducirla por CPU en navegadores que carecen de WebGL 2. **Comparar** presenta las dos vistas con un solo control de reproducción, búsqueda y subtítulos. Podés encuadrar una mano o el rostro desde cualquiera de las dos vistas. En el celular los paneles aparecen uno debajo del otro. La biblioteca local y su visor por Wi-Fi también abren los paquetes de un lote.
 
 Para revisar la adaptación, activá **Inspeccionar puntos H553** en MANUS y seleccioná una articulación. El inspector identifica el punto original y, cuando hay una articulación correspondiente, la separación proyectada en píxeles del cuadro de origen. La escala de comparación usa referencias del cuerpo o de la palma según el encuadre. Los puntos de la superficie facial se pueden inspeccionar individualmente. **Grabar avatar** descarga la vista elegida con el subtítulo activo. En **Comparar** reúne las dos imágenes del mismo cuadro y distingue las copias editadas y las poses retenidas. [Guía de revisión y resultados con LSA-T y LSA64](docs/ajuste-avatar-h553.md)
 

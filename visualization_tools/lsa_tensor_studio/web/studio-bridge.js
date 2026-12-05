@@ -1,13 +1,12 @@
 // Both viewers keep ownership of the clock, source and current frame.
 const studioUrl = new URL('./manus-estudio/index.html?lsa=1', import.meta.url);
 
-const modes = {personaje:'MANUS · detalle Avatar 3D', puntos:'Reconstrucción 3D', comparar:'Comparar'};
+const modes = {puntos:'Avatar 3D', personaje:'Personaje MANUS', comparar:'Comparar'};
 
 export function avatarModeFromRoute(params) {
   const mode=params.get('modo');
   if (Object.hasOwn(modes,mode)) return mode;
-  return params.get('view')!=='manus' && ['vista','angulo','ejercicio'].some(k=>params.has(k))
-    ? 'puntos' : 'personaje';
+  return params.get('view')==='manus' ? 'personaje' : 'puntos';
 }
 
 // Both hosts use these same surfaces and transport modes. Each renderer is

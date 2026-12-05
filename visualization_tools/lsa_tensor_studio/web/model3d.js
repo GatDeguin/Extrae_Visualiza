@@ -1713,7 +1713,8 @@ export function createModel3D(container) {
   try {
     renderer = new THREE.WebGLRenderer({antialias: true, alpha: false, powerPreference: 'high-performance'});
   } catch {
-    controls.notice.textContent = 'WebGL 2 no está disponible. Podés seguir usando el visor de video y puntos.';
+    controls.notice.setAttribute('role','status');
+    controls.notice.textContent = 'Avatar 3D requiere WebGL 2. Elegí Personaje MANUS en el selector para ver el movimiento en este navegador.';
     controls.toolbar.hidden = true;
     return {update() {}, resize() {}, dispose() { controls.root.remove(); }, supported: false};
   }

@@ -20,7 +20,7 @@ test('las yemas distales de ambas variantes detectan el cruce y vuelven a separa
     const name='middle3.'+side,bind=rig.rest.get(name);
     return v().fromArray(bind.end).sub(v().fromArray(bind.position)).applyMatrix4(rig.bones[name].matrixWorld);
   }
-  for(const gap of [.025,-.006,.025]){
+  function placeTips(gap){
     rig.apply({pose:'tpose',autoBlink:false});
     // Translate the entire right arm as a rigid fixture. The palms are far
     // apart and only the terminal fingertips can cross around this position.
@@ -29,7 +29,29 @@ test('las yemas distales de ambas variantes detectan el cruce y vuelven a separa
     const target=rightArm.getWorldPosition(v()).add(left).sub(middleTip('R')).addScaledVector(along,gap);
     rightArm.position.copy(rightArm.parent.worldToLocal(target));rightArm.updateWorldMatrix(true,true);
     assert.ok(rig.bones['hand.L'].getWorldPosition(v()).distanceTo(rig.bones['hand.R'].getWorldPosition(v()))>.25);
-    for(const model of ['female','male'])assert.equal(gate.measure(model).has('hand.L/hand.R'),gap<0);
+  }
+  const pair='hand.L/hand.R';
+  for(const gap of [.025,-.006,.025]){
+    placeTips(gap);
+    for(const model of ['female','male'])assert.equal(gate.measure(model).has(pair),gap<0);
+  }
+  for(const model of ['female','male']){
+    let crossing=-.006,free=.025;
+    for(let i=0;i<12;i++){
+      const gap=(crossing+free)/2;placeTips(gap);
+      if(gate.measure(model).has(pair))crossing=gap;else free=gap;
+    }
+    assert.ok(free-crossing<.000008);
+    placeTips(crossing);assert.ok(gate.measure(model).has(pair));
+    placeTips(free);assert.ok(!gate.measure(model).has(pair));
+    // Submillimetre near-touch stays free on a newly observed pose and
+    // enters the small clearance envelope only when recovering a crossing.
+    placeTips(free+.0005);
+    assert.ok(!gate.measure(model).has(pair));
+    assert.ok(gate.measure(model,null,null,.0015).has(pair));
+    assert.ok(!gate.measure(model).has(pair));
+    placeTips(.025);
+    assert.ok(!gate.measure(model,null,null,.0015).has(pair));
   }
   rig.skeleton.dispose();
 });
