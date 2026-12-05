@@ -155,8 +155,9 @@ export function createRetarget(root,bones,bodyHeight){
       const e=pelvisInv.elements,x=p.x,y=p.y,z=p.z;
       pelvis.position.add(p.set(e[0]*x+e[4]*y+e[8]*z,e[1]*x+e[5]*y+e[9]*z,e[2]*x+e[6]*y+e[10]*z));
     }
+    const contacts=state.avoidIntersections===true?rig.contactRotations:null;
     if(state.capture)for(const {id,bone,a,b,c,d} of captureLinks){
-      if(!state.capture.rotations[id])continue;
+      if(!state.capture.rotations[id]&&!contacts?.[id])continue;
       aim(bone,delta(byId.get(a),byId.get(b)),delta(rig.bones[a],rig.bones[b]),
         c&&delta(byId.get(c),byId.get(d)),c&&delta(rig.bones[c],rig.bones[d]));
     }

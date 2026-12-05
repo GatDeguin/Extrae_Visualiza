@@ -61,6 +61,9 @@ function runtimeState(useDisplay=true){
   return {...state,capture,face:capture && capture.face!==state.capture?.face?{...state.face,...capture.face}:state.face,
     sampleIndex:state.capture?.frame_index,sampleTime:state.capture?.timestamp_us,followingCapture:following,
     sampleNotice:useDisplay && following ? presentation?.notice ?? '' : '',
+    avoidIntersections:!!(useDisplay&&following&&capture),contactVariant:appearance.variant,
+    contactPlaying:displayed?.playing??!!displayed?.frame?.playbackOnly,
+    contactStream:displayed?.stream??displayed?.source,
     handSurfaceFrame:useDisplay&&following&&state.capture?displayed?.frame:null,
     rawBones:state.rawByActor[appearance.variant]||{},waitingForCapture:following&&!capture};
 }

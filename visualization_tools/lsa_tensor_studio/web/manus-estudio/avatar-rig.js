@@ -1,6 +1,8 @@
 import { BINDING, SOLE } from './avatar-binding.js';
 import {capturedSurfaceCues,applyCapturedRoll} from './capture-surface.js';
 import {nativeSurfaceWeights} from './native-surface.js';
+import {createArmContact} from './arm-contact.js';
+import {bindJointTissue} from './joint-tissue.js';
 import { POSES, MOVEMENTS, evaluatePose } from './avatar-poses.js';
 export { POSES, MOVEMENTS };
 export const FACE_CONTROLS=Object.freeze([
@@ -130,6 +132,7 @@ export function createAvatarRig(THREE,{rest=BINDING}={}){
   root.updateMatrixWorld(true);
   const skeleton=new THREE.Skeleton(names.map(k=>bones[k]));
   const boundSkeletons=new Set([skeleton]),boundMeshes=new Set(),morphs=new Map(),surfaceDetails=new Set();
+  const jointTissue=new Map();
   const X=new THREE.Vector3(1,0,0),Y=new THREE.Vector3(0,1,0),Z=new THREE.Vector3(0,0,1);
   const longitudinal=(a,b)=>points[b].clone().sub(points[a]).normalize();
   const skinnedAxes={},handBasis={},elbowAngle={};
@@ -185,7 +188,9 @@ export function createAvatarRig(THREE,{rest=BINDING}={}){
   }));
   const api={root,bones,names,skeleton,parents,faceValues:{},muscleValues:{},channels:{},apply,bindScene,unbindScene,getJointWorld,getHandAttachment,pickJoint,
     getJointControls, getJointInfo:(id)=>infoById[canonicalJoint(id)],getSkinMatrix,rest:byName};
+  let solveContact,boundVariant='male';
   function apply(state={}){
+    for(const tissue of jointTissue.values())tissue.restore();
     const result=evaluatePose(state);const channels=result.channels;
     captureFaceSides(result.face,state.capture);
     for(const s of ['L','R']){
@@ -248,18 +253,26 @@ export function createAvatarRig(THREE,{rest=BINDING}={}){
       }
       if(Number.isFinite(low)){offset=-low;bones.pelvis.position.y+=offset;root.updateWorldMatrix(false,true);}
     }
+    api.contactRotations={};
+    for(const side of ['L','R'])bones['forearm.'+side].userData.bicepsWeight=clamp((channels['forearm.'+side]?.flex||0)/78,0,1);
+    if(state.avoidIntersections && state.capture){
+      solveContact??=createArmContact(bones,byName);
+      api.contactRotations=solveContact(state.contactVariant??state.variant??boundVariant,state,
+        !![...jointTissue.keys()].find(mesh=>mesh.name==='Piel'));
+    }
     for(const active of boundSkeletons) active.update();
     const muscles={};
     for(const side of ['L','R']){
-      const elbow=channels['forearm.'+side]?.flex||0,ankle=channels['foot.'+side]?.flex||0;
+      const ankle=channels['foot.'+side]?.flex||0;
       const knee=channels['shin.'+side]?.flex||0,hip=channels['thigh.'+side]?.flex||0;
       // Flexion displaces the biceps belly; only loaded knee flexion recruits the extensor volume.
-      muscles['biceps.'+side]=clamp(elbow/78,0,1);
+      muscles['biceps.'+side]=bones['forearm.'+side].userData.bicepsWeight;
       muscles['calf.'+side]=clamp(-ankle/29+Math.max(0,channels['toes.'+side]?.flex||0)/85,0,1);
       const loaded=clamp((hip+9)/56,0,1);
       muscles['quadriceps.'+side]=clamp(knee/93,0,1)*loaded;
     }
     for(const [mesh,targets] of morphs){for(const [key,index] of targets) mesh.morphTargetInfluences[index]=result.face[key]??muscles[key]??0;}
+    for(const tissue of jointTissue.values())tissue.apply(state.avoidIntersections===true&&!!state.capture);
     result.muscles=muscles;api.muscleValues=muscles;
     // Cached bounds from a different pose can otherwise discard valid ray hits.
     for(const mesh of boundMeshes){mesh.boundingSphere=null;mesh.boundingBox=null;}
@@ -281,6 +294,7 @@ export function createAvatarRig(THREE,{rest=BINDING}={}){
   const bindings=new WeakMap();
   function bindScene(scene){
     if(bindings.has(scene)) return bindings.get(scene).summary;
+    if(['female','male'].includes(scene.userData.variant))boundVariant=scene.userData.variant;
     if(scene.applySurfaceDetail)surfaceDetails.add(scene.applySurfaceDetail);
     const localMeshes=[],localSkeletons=new Map();let missing=0;
     scene.updateWorldMatrix(true,true);
@@ -309,6 +323,10 @@ export function createAvatarRig(THREE,{rest=BINDING}={}){
         const shared=new THREE.Skeleton(joints,original.boneInverses.map(m=>m.clone()));localSkeletons.set(original,shared);boundSkeletons.add(shared);
       }
       mesh.bind(localSkeletons.get(original),mesh.bindMatrix);mesh.frustumCulled=false;boundMeshes.add(mesh);
+      if(['male','female'].includes(scene.userData.variant)){
+        const tissue=bindJointTissue(THREE,mesh,bones,byName);
+        if(tissue)jointTissue.set(mesh,tissue);
+      }
     });
     const summary={meshes:localMeshes.filter(m=>m.isSkinnedMesh).length,missing};
     bindings.set(scene,{localMeshes,localSkeletons,summary});return summary;
@@ -316,7 +334,11 @@ export function createAvatarRig(THREE,{rest=BINDING}={}){
   function unbindScene(scene){
     const group=bindings.get(scene);if(!group)return;
     if(scene.applySurfaceDetail){scene.applySurfaceDetail({});surfaceDetails.delete(scene.applySurfaceDetail);}
-    for(const mesh of group.localMeshes){morphs.delete(mesh);boundMeshes.delete(mesh);}
+    for(const mesh of group.localMeshes){
+      const tissue=jointTissue.get(mesh);
+      if(tissue){tissue.restore();tissue.apply(false);jointTissue.delete(mesh);}
+      morphs.delete(mesh);boundMeshes.delete(mesh);
+    }
     for(const sk of group.localSkeletons.values()){boundSkeletons.delete(sk);sk.dispose();}
     bindings.delete(scene);
   }

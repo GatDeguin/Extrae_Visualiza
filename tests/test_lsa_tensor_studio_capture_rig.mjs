@@ -97,3 +97,37 @@ test('los cuatro rigs Rocketbox reciben el movimiento de hombros, muñecas y ded
     }
   }
 });
+
+test('los cuatro personajes siguen la pose visual de contacto con una rotación de antebrazo ausente',()=>{
+  const capture=capturePose(sample());
+  delete capture.rotations['forearm.L'];
+  const state=captureState(capture),sourceDocument=JSON.stringify(poseDocument(state,'female',null));
+  const rig=createAvatarRig(T),links=[['upperArm.L','forearm.L'],['forearm.L','hand.L'],['hand.L','middle1.L']];
+  for(const file of ['sophia_formal','daniel_formal','mia_smart','ethan_casual']){
+    const {root,bones}=skeleton('personajes/assets/'+file+'.glb');
+    const target=createRetarget(root,bones,1.75),rest=bones.map(b=>b.quaternion.clone());
+    function drive(corrected){
+      bones.forEach((bone,i)=>bone.quaternion.copy(rest[i]));
+      rig.apply({...state,avoidIntersections:false});
+      const contactRotations={};
+      if(corrected){
+        // Inject a known local correction after capture application to isolate
+        // retargeting from the collision detector and the actor's proportions.
+        for(const [i,[id]] of links.entries()){
+          rig.bones[id].rotateZ([.25,-.45,.15][i]);
+          contactRotations[id]=rig.bones[id].quaternion.toArray();
+        }
+      }
+      target.drive({...rig,contactRotations},{...state,avoidIntersections:corrected},false);
+      return links.map(([a,b])=>direction(target.byId.get(a),target.byId.get(b)));
+    }
+    const raw=drive(false),visual=drive(true);
+    for(const [i,[a,b]] of links.entries()){
+      assert.ok(visual[i].angleTo(direction(rig.bones[a],rig.bones[b]))<.001,file+' '+a);
+      assert.ok(raw[i].angleTo(visual[i])>.01,file+' debe cambiar '+a);
+    }
+    assert.deepEqual(drive(false),raw);
+  }
+  assert.equal(JSON.stringify(poseDocument(state,'female',null)),sourceDocument);
+  rig.skeleton.dispose();
+});

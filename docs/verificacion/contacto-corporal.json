@@ -1,0 +1,1132 @@
+{
+  "fecha": "2026-12-05",
+  "metodo": "Comparación sobre los triángulos posados de los dos cuerpos MANUS nativos. Se examinan por separado la pausa y la reproducción cronológica. Se cuentan cuadros con al menos un cruce transversal. La prueba de profundidad usa la normal anterior del pecho y el plano del hombro de cada lado. Cada variante reproduce los mismos cuadros.",
+  "modulos": {
+    "avatar-rig.js": "cce44e822c04b8861b7e9b8c810834262c43bf1b083cc51331b40ad46d827001",
+    "contact-profile.js": "8c032ce7a5686e1fbdc2e300808a8bf6f450e1c586f1399cd4eed15862185309",
+    "arm-contact.js": "128767411ff5133807849f97da282c07d675f5980e245f95d827286f500cb510",
+    "skin-contact.js": "f8ab675aea90c8a9d3399d76131a1ee31cbe6ead8b928739245771d4ef648d41",
+    "skin-contact-data.js": "05fa5f6c62e9ab96389bb18f550ef7f2cb36995bc3668b91b06db24f996b6848",
+    "joint-tissue.js": "f2818ff38739656abd1f2261eb5cf5085a2d7338ed682ced68365ca95ae258bb"
+  },
+  "tomas": [
+    {
+      "corpus": "lsa64",
+      "id": "001_007_003",
+      "cuadros_observados": 50,
+      "manifiesto": "d0797ca2f3a886f3d8956dfb137a3ff615bdaab8df013243b8715733f170386a",
+      "keypoints": "f6c71290e256d55fb727c952aa5ded10b37bd1558bb5b884802b00b1c972f26a",
+      "video": "dd9307ceeeb5e96e0b68ad1ff71d979f1c746608367f9047a65c35cf42d28d67"
+    },
+    {
+      "corpus": "lsat",
+      "id": "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal-31102021_65",
+      "cuadros_observados": 324,
+      "manifiesto": "4d638f25a72df3410c09ad11787a284c801d68a5b161d855b8699c465481c386",
+      "keypoints": "507fd25d99f98971e979cb691df8a72d0c306d75445e9b91ea92f03eb46a47c1",
+      "video": "6be10e6a8058d0891a9ed0e652413f4bca54e97e4d9d5ae8ed21139b24baf250"
+    }
+  ],
+  "cuerpos": {
+    "female": "ebd116627fd2996e636d637505be78b5fd4c6478b1a919e1ce0bbc0233dd6325",
+    "male": "197f3c6ad86cd3051e5e7ca571aa9678958050c2011bfc13f050cbec3b9301e4"
+  },
+  "pausa": {
+    "female": {
+      "manos_y_antebrazos": {
+        "antes": 155,
+        "despues": 0
+      },
+      "hombro_distante": {
+        "antes": 106,
+        "despues": 0
+      },
+      "codo_fuera_de_costura_10mm": {
+        "antes": 365,
+        "despues": 1
+      },
+      "muneca_fuera_de_costura_10mm": {
+        "antes": 39,
+        "despues": 3
+      },
+      "codo_fuera_de_costura_20mm": {
+        "antes": 362,
+        "despues": 0
+      },
+      "muneca_fuera_de_costura_20mm": {
+        "antes": 16,
+        "despues": 0
+      }
+    },
+    "male": {
+      "manos_y_antebrazos": {
+        "antes": 161,
+        "despues": 0
+      },
+      "hombro_distante": {
+        "antes": 125,
+        "despues": 1
+      },
+      "codo_fuera_de_costura_10mm": {
+        "antes": 374,
+        "despues": 0
+      },
+      "muneca_fuera_de_costura_10mm": {
+        "antes": 38,
+        "despues": 2
+      },
+      "codo_fuera_de_costura_20mm": {
+        "antes": 365,
+        "despues": 0
+      },
+      "muneca_fuera_de_costura_20mm": {
+        "antes": 16,
+        "despues": 0
+      }
+    }
+  },
+  "reproduccion": {
+    "female": {
+      "manos_y_antebrazos": {
+        "antes": 155,
+        "despues": 0
+      },
+      "hombro_distante": {
+        "antes": 106,
+        "despues": 0
+      },
+      "codo_20mm": {
+        "antes": 362,
+        "despues": 0
+      },
+      "muneca_20mm": {
+        "antes": 15,
+        "despues": 0
+      },
+      "rig_cpu_ms": {
+        "p50": 12.415,
+        "p95": 37.118,
+        "max": 141.198
+      }
+    },
+    "male": {
+      "manos_y_antebrazos": {
+        "antes": 160,
+        "despues": 0
+      },
+      "hombro_distante": {
+        "antes": 125,
+        "despues": 1
+      },
+      "codo_20mm": {
+        "antes": 365,
+        "despues": 0
+      },
+      "muneca_20mm": {
+        "antes": 15,
+        "despues": 0
+      },
+      "rig_cpu_ms": {
+        "p50": 12.371,
+        "p95": 45.06,
+        "max": 375.216
+      }
+    }
+  },
+  "profundidad": {
+    "female": {
+      "raw": {
+        "wrist": {
+          "posteriorAlHombro": 44,
+          "posteriorAlHombro2mm": 35,
+          "posteriorAlHombroEnSilueta": 12,
+          "detrasDeLaEspalda": 0,
+          "posturaMasPosteriorMm": [
+            -26.211,
+            "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal-31102021_65",
+            207,
+            "L"
+          ],
+          "peoresBrechasAtrasMm": []
+        },
+        "elbow": {
+          "posteriorAlHombro": 155,
+          "posteriorAlHombro2mm": 151,
+          "posteriorAlHombroEnSilueta": 0,
+          "detrasDeLaEspalda": 0,
+          "posturaMasPosteriorMm": [
+            -46.466,
+            "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal-31102021_65",
+            222,
+            "L"
+          ],
+          "peoresBrechasAtrasMm": []
+        },
+        "wholeHandSkeletonBehindBack": 0,
+        "wholeForearmAxisBehindBack": 0,
+        "handPointsBehindBack": 22,
+        "forearmPointsBehindBack": 0,
+        "minimoDedosAlHombroMm": [
+          -169.895,
+          "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal-31102021_65",
+          207,
+          "L"
+        ],
+        "piel": {
+          "hand": {
+            "verticesPorLado": 6812,
+            "alMenosUnVerticeDetras": 32,
+            "todosLosVerticesDetras": 0,
+            "peorHuecoMm": [
+              108.978,
+              "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal-31102021_65",
+              124,
+              "L",
+              143
+            ]
+          },
+          "forearm": {
+            "verticesPorLado": 740,
+            "alMenosUnVerticeDetras": 22,
+            "todosLosVerticesDetras": 0,
+            "peorHuecoMm": [
+              60.344,
+              "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal-31102021_65",
+              92,
+              "R",
+              10
+            ]
+          },
+          "upperArm": {
+            "verticesPorLado": 293,
+            "alMenosUnVerticeDetras": 57,
+            "todosLosVerticesDetras": 0,
+            "peorHuecoMm": [
+              83.856,
+              "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal-31102021_65",
+              123,
+              "R",
+              7
+            ],
+            "algunVerticePosteriorMasAllaDe25pctHumero": 24,
+            "maximaFraccionDesdeHombro": 0.7678800605946303
+          }
+        }
+      },
+      "visual": {
+        "wrist": {
+          "posteriorAlHombro": 0,
+          "posteriorAlHombro2mm": 0,
+          "posteriorAlHombroEnSilueta": 0,
+          "detrasDeLaEspalda": 0,
+          "posturaMasPosteriorMm": [
+            40.074,
+            "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal-31102021_65",
+            199,
+            "R"
+          ],
+          "peoresBrechasAtrasMm": []
+        },
+        "elbow": {
+          "posteriorAlHombro": 0,
+          "posteriorAlHombro2mm": 0,
+          "posteriorAlHombroEnSilueta": 0,
+          "detrasDeLaEspalda": 0,
+          "posturaMasPosteriorMm": [
+            0.534,
+            "001_007_003",
+            32,
+            "L"
+          ],
+          "peoresBrechasAtrasMm": []
+        },
+        "wholeHandSkeletonBehindBack": 0,
+        "wholeForearmAxisBehindBack": 0,
+        "handPointsBehindBack": 0,
+        "forearmPointsBehindBack": 0,
+        "minimoDedosAlHombroMm": [
+          3.329,
+          "001_007_003",
+          47,
+          "L"
+        ],
+        "piel": {
+          "hand": {
+            "verticesPorLado": 6812,
+            "alMenosUnVerticeDetras": 0,
+            "todosLosVerticesDetras": 0,
+            "peorHuecoMm": [
+              0,
+              "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal-31102021_65",
+              328,
+              "R",
+              0
+            ]
+          },
+          "forearm": {
+            "verticesPorLado": 740,
+            "alMenosUnVerticeDetras": 0,
+            "todosLosVerticesDetras": 0,
+            "peorHuecoMm": [
+              0,
+              "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal-31102021_65",
+              328,
+              "R",
+              0
+            ]
+          },
+          "upperArm": {
+            "verticesPorLado": 293,
+            "alMenosUnVerticeDetras": 33,
+            "todosLosVerticesDetras": 0,
+            "peorHuecoMm": [
+              64.972,
+              "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal-31102021_65",
+              124,
+              "L",
+              8
+            ],
+            "algunVerticePosteriorMasAllaDe25pctHumero": 2,
+            "maximaFraccionDesdeHombro": 0.2675716530955332
+          }
+        }
+      }
+    },
+    "male": {
+      "raw": {
+        "wrist": {
+          "posteriorAlHombro": 44,
+          "posteriorAlHombro2mm": 35,
+          "posteriorAlHombroEnSilueta": 12,
+          "detrasDeLaEspalda": 0,
+          "posturaMasPosteriorMm": [
+            -26.211,
+            "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal-31102021_65",
+            207,
+            "L"
+          ],
+          "peoresBrechasAtrasMm": []
+        },
+        "elbow": {
+          "posteriorAlHombro": 155,
+          "posteriorAlHombro2mm": 151,
+          "posteriorAlHombroEnSilueta": 0,
+          "detrasDeLaEspalda": 0,
+          "posturaMasPosteriorMm": [
+            -46.466,
+            "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal-31102021_65",
+            222,
+            "L"
+          ],
+          "peoresBrechasAtrasMm": []
+        },
+        "wholeHandSkeletonBehindBack": 0,
+        "wholeForearmAxisBehindBack": 0,
+        "handPointsBehindBack": 23,
+        "forearmPointsBehindBack": 0,
+        "minimoDedosAlHombroMm": [
+          -169.895,
+          "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal-31102021_65",
+          207,
+          "L"
+        ],
+        "piel": {
+          "hand": {
+            "verticesPorLado": 6812,
+            "alMenosUnVerticeDetras": 31,
+            "todosLosVerticesDetras": 0,
+            "peorHuecoMm": [
+              106.22,
+              "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal-31102021_65",
+              126,
+              "L",
+              195
+            ]
+          },
+          "forearm": {
+            "verticesPorLado": 740,
+            "alMenosUnVerticeDetras": 16,
+            "todosLosVerticesDetras": 0,
+            "peorHuecoMm": [
+              45.178,
+              "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal-31102021_65",
+              289,
+              "L",
+              8
+            ]
+          },
+          "upperArm": {
+            "verticesPorLado": 293,
+            "alMenosUnVerticeDetras": 103,
+            "todosLosVerticesDetras": 0,
+            "peorHuecoMm": [
+              114.88,
+              "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal-31102021_65",
+              224,
+              "L",
+              19
+            ],
+            "algunVerticePosteriorMasAllaDe25pctHumero": 64,
+            "maximaFraccionDesdeHombro": 0.9179964851224822
+          }
+        }
+      },
+      "visual": {
+        "wrist": {
+          "posteriorAlHombro": 0,
+          "posteriorAlHombro2mm": 0,
+          "posteriorAlHombroEnSilueta": 0,
+          "detrasDeLaEspalda": 0,
+          "posturaMasPosteriorMm": [
+            40.074,
+            "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal-31102021_65",
+            199,
+            "R"
+          ],
+          "peoresBrechasAtrasMm": []
+        },
+        "elbow": {
+          "posteriorAlHombro": 0,
+          "posteriorAlHombro2mm": 0,
+          "posteriorAlHombroEnSilueta": 0,
+          "detrasDeLaEspalda": 0,
+          "posturaMasPosteriorMm": [
+            0.534,
+            "001_007_003",
+            32,
+            "L"
+          ],
+          "peoresBrechasAtrasMm": []
+        },
+        "wholeHandSkeletonBehindBack": 0,
+        "wholeForearmAxisBehindBack": 0,
+        "handPointsBehindBack": 0,
+        "forearmPointsBehindBack": 0,
+        "minimoDedosAlHombroMm": [
+          0.229,
+          "001_007_003",
+          48,
+          "L"
+        ],
+        "piel": {
+          "hand": {
+            "verticesPorLado": 6812,
+            "alMenosUnVerticeDetras": 0,
+            "todosLosVerticesDetras": 0,
+            "peorHuecoMm": [
+              0,
+              "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal-31102021_65",
+              328,
+              "R",
+              0
+            ]
+          },
+          "forearm": {
+            "verticesPorLado": 740,
+            "alMenosUnVerticeDetras": 0,
+            "todosLosVerticesDetras": 0,
+            "peorHuecoMm": [
+              0,
+              "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal-31102021_65",
+              328,
+              "R",
+              0
+            ]
+          },
+          "upperArm": {
+            "verticesPorLado": 293,
+            "alMenosUnVerticeDetras": 90,
+            "todosLosVerticesDetras": 0,
+            "peorHuecoMm": [
+              65.861,
+              "lsa-noticias-en-lengua-de-senas-argentina-resumen-semanal-31102021_65",
+              217,
+              "R",
+              8
+            ],
+            "algunVerticePosteriorMasAllaDe25pctHumero": 35,
+            "maximaFraccionDesdeHombro": 0.375027244948905
+          }
+        }
+      }
+    }
+  },
+  "sintetico": {
+    "female": {
+      "0": {
+        "raw": {
+          "L": {
+            "elbow": {
+              "shoulderMm": -11.138,
+              "overTorso": false,
+              "behindBackMm": null
+            },
+            "wrist": {
+              "shoulderMm": 47.724,
+              "overTorso": false,
+              "behindBackMm": null
+            },
+            "minHandShoulderMm": 23.026,
+            "handPointsBehindBack": 0,
+            "forearmPointsBehindBack": 0,
+            "wholeHandSkeletonBehindBack": false,
+            "wholeForearmAxisBehindBack": false,
+            "skin": {
+              "hand": {
+                "vertices": 6812,
+                "over": 0,
+                "back": 0,
+                "deepestMm": 0
+              },
+              "forearm": {
+                "vertices": 740,
+                "over": 0,
+                "back": 0,
+                "deepestMm": 0
+              },
+              "upperArm": {
+                "vertices": 293,
+                "over": 7,
+                "back": 1,
+                "deepestMm": 4.691,
+                "distalBack": 1,
+                "furthestFromShoulder": 0.26987153846394274
+              }
+            }
+          },
+          "R": {
+            "elbow": {
+              "shoulderMm": -162.79,
+              "overTorso": true,
+              "behindBackMm": 90.692
+            },
+            "wrist": {
+              "shoulderMm": -420.74,
+              "overTorso": true,
+              "behindBackMm": 356.787
+            },
+            "minHandShoulderMm": -600.056,
+            "handPointsBehindBack": 21,
+            "forearmPointsBehindBack": 9,
+            "wholeHandSkeletonBehindBack": true,
+            "wholeForearmAxisBehindBack": true,
+            "skin": {
+              "hand": {
+                "vertices": 6812,
+                "over": 6812,
+                "back": 6812,
+                "deepestMm": 540.849
+              },
+              "forearm": {
+                "vertices": 740,
+                "over": 740,
+                "back": 740,
+                "deepestMm": 370.193
+              },
+              "upperArm": {
+                "vertices": 293,
+                "over": 197,
+                "back": 131,
+                "deepestMm": 98.187,
+                "distalBack": 130,
+                "furthestFromShoulder": 1.0152213584434058
+              }
+            }
+          }
+        },
+        "visual": {
+          "L": {
+            "elbow": {
+              "shoulderMm": 8.116,
+              "overTorso": false,
+              "behindBackMm": null
+            },
+            "wrist": {
+              "shoulderMm": 46.284,
+              "overTorso": false,
+              "behindBackMm": null
+            },
+            "minHandShoulderMm": 21.587,
+            "handPointsBehindBack": 0,
+            "forearmPointsBehindBack": 0,
+            "wholeHandSkeletonBehindBack": false,
+            "wholeForearmAxisBehindBack": false,
+            "skin": {
+              "hand": {
+                "vertices": 6812,
+                "over": 0,
+                "back": 0,
+                "deepestMm": 0
+              },
+              "forearm": {
+                "vertices": 740,
+                "over": 0,
+                "back": 0,
+                "deepestMm": 0
+              },
+              "upperArm": {
+                "vertices": 293,
+                "over": 4,
+                "back": 0,
+                "deepestMm": 0,
+                "distalBack": 0,
+                "furthestFromShoulder": 0
+              }
+            }
+          },
+          "R": {
+            "elbow": {
+              "shoulderMm": 195.838,
+              "overTorso": false,
+              "behindBackMm": null
+            },
+            "wrist": {
+              "shoulderMm": 323.95,
+              "overTorso": true,
+              "behindBackMm": -390.237
+            },
+            "minHandShoulderMm": 144.634,
+            "handPointsBehindBack": 0,
+            "forearmPointsBehindBack": 0,
+            "wholeHandSkeletonBehindBack": false,
+            "wholeForearmAxisBehindBack": false,
+            "skin": {
+              "hand": {
+                "vertices": 6812,
+                "over": 6812,
+                "back": 0,
+                "deepestMm": 0
+              },
+              "forearm": {
+                "vertices": 740,
+                "over": 463,
+                "back": 0,
+                "deepestMm": 0
+              },
+              "upperArm": {
+                "vertices": 293,
+                "over": 3,
+                "back": 0,
+                "deepestMm": 0,
+                "distalBack": 0,
+                "furthestFromShoulder": 0
+              }
+            }
+          }
+        }
+      },
+      "125": {
+        "raw": {
+          "L": {
+            "elbow": {
+              "shoulderMm": -11.138,
+              "overTorso": false,
+              "behindBackMm": null
+            },
+            "wrist": {
+              "shoulderMm": 47.724,
+              "overTorso": false,
+              "behindBackMm": null
+            },
+            "minHandShoulderMm": 23.026,
+            "handPointsBehindBack": 0,
+            "forearmPointsBehindBack": 0,
+            "wholeHandSkeletonBehindBack": false,
+            "wholeForearmAxisBehindBack": false,
+            "skin": {
+              "hand": {
+                "vertices": 6812,
+                "over": 0,
+                "back": 0,
+                "deepestMm": 0
+              },
+              "forearm": {
+                "vertices": 740,
+                "over": 0,
+                "back": 0,
+                "deepestMm": 0
+              },
+              "upperArm": {
+                "vertices": 293,
+                "over": 7,
+                "back": 1,
+                "deepestMm": 4.691,
+                "distalBack": 1,
+                "furthestFromShoulder": 0.26987153846394274
+              }
+            }
+          },
+          "R": {
+            "elbow": {
+              "shoulderMm": -162.79,
+              "overTorso": true,
+              "behindBackMm": 90.692
+            },
+            "wrist": {
+              "shoulderMm": -420.74,
+              "overTorso": true,
+              "behindBackMm": 356.787
+            },
+            "minHandShoulderMm": -600.056,
+            "handPointsBehindBack": 21,
+            "forearmPointsBehindBack": 9,
+            "wholeHandSkeletonBehindBack": true,
+            "wholeForearmAxisBehindBack": true,
+            "skin": {
+              "hand": {
+                "vertices": 6812,
+                "over": 6812,
+                "back": 6812,
+                "deepestMm": 540.849
+              },
+              "forearm": {
+                "vertices": 740,
+                "over": 740,
+                "back": 740,
+                "deepestMm": 370.193
+              },
+              "upperArm": {
+                "vertices": 293,
+                "over": 197,
+                "back": 131,
+                "deepestMm": 98.187,
+                "distalBack": 130,
+                "furthestFromShoulder": 1.0152213584434058
+              }
+            }
+          }
+        },
+        "visual": {
+          "L": {
+            "elbow": {
+              "shoulderMm": 8.116,
+              "overTorso": false,
+              "behindBackMm": null
+            },
+            "wrist": {
+              "shoulderMm": 46.284,
+              "overTorso": false,
+              "behindBackMm": null
+            },
+            "minHandShoulderMm": 21.587,
+            "handPointsBehindBack": 0,
+            "forearmPointsBehindBack": 0,
+            "wholeHandSkeletonBehindBack": false,
+            "wholeForearmAxisBehindBack": false,
+            "skin": {
+              "hand": {
+                "vertices": 6812,
+                "over": 0,
+                "back": 0,
+                "deepestMm": 0
+              },
+              "forearm": {
+                "vertices": 740,
+                "over": 0,
+                "back": 0,
+                "deepestMm": 0
+              },
+              "upperArm": {
+                "vertices": 293,
+                "over": 4,
+                "back": 0,
+                "deepestMm": 0,
+                "distalBack": 0,
+                "furthestFromShoulder": 0
+              }
+            }
+          },
+          "R": {
+            "elbow": {
+              "shoulderMm": 195.838,
+              "overTorso": false,
+              "behindBackMm": null
+            },
+            "wrist": {
+              "shoulderMm": 323.95,
+              "overTorso": true,
+              "behindBackMm": -390.237
+            },
+            "minHandShoulderMm": 144.634,
+            "handPointsBehindBack": 0,
+            "forearmPointsBehindBack": 0,
+            "wholeHandSkeletonBehindBack": false,
+            "wholeForearmAxisBehindBack": false,
+            "skin": {
+              "hand": {
+                "vertices": 6812,
+                "over": 6812,
+                "back": 0,
+                "deepestMm": 0
+              },
+              "forearm": {
+                "vertices": 740,
+                "over": 463,
+                "back": 0,
+                "deepestMm": 0
+              },
+              "upperArm": {
+                "vertices": 293,
+                "over": 3,
+                "back": 0,
+                "deepestMm": 0,
+                "distalBack": 0,
+                "furthestFromShoulder": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "male": {
+      "0": {
+        "raw": {
+          "L": {
+            "elbow": {
+              "shoulderMm": -11.138,
+              "overTorso": false,
+              "behindBackMm": null
+            },
+            "wrist": {
+              "shoulderMm": 47.724,
+              "overTorso": false,
+              "behindBackMm": null
+            },
+            "minHandShoulderMm": 23.026,
+            "handPointsBehindBack": 0,
+            "forearmPointsBehindBack": 0,
+            "wholeHandSkeletonBehindBack": false,
+            "wholeForearmAxisBehindBack": false,
+            "skin": {
+              "hand": {
+                "vertices": 6812,
+                "over": 0,
+                "back": 0,
+                "deepestMm": 0
+              },
+              "forearm": {
+                "vertices": 740,
+                "over": 0,
+                "back": 0,
+                "deepestMm": 0
+              },
+              "upperArm": {
+                "vertices": 293,
+                "over": 13,
+                "back": 5,
+                "deepestMm": 47.163,
+                "distalBack": 5,
+                "furthestFromShoulder": 0.375027244948905
+              }
+            }
+          },
+          "R": {
+            "elbow": {
+              "shoulderMm": -162.79,
+              "overTorso": true,
+              "behindBackMm": 69.816
+            },
+            "wrist": {
+              "shoulderMm": -420.74,
+              "overTorso": true,
+              "behindBackMm": 334.68
+            },
+            "minHandShoulderMm": -600.056,
+            "handPointsBehindBack": 21,
+            "forearmPointsBehindBack": 9,
+            "wholeHandSkeletonBehindBack": true,
+            "wholeForearmAxisBehindBack": true,
+            "skin": {
+              "hand": {
+                "vertices": 6812,
+                "over": 6812,
+                "back": 6812,
+                "deepestMm": 517.913
+              },
+              "forearm": {
+                "vertices": 740,
+                "over": 740,
+                "back": 740,
+                "deepestMm": 346.406
+              },
+              "upperArm": {
+                "vertices": 293,
+                "over": 194,
+                "back": 114,
+                "deepestMm": 102.323,
+                "distalBack": 113,
+                "furthestFromShoulder": 1.0127840787237232
+              }
+            }
+          }
+        },
+        "visual": {
+          "L": {
+            "elbow": {
+              "shoulderMm": 8.936,
+              "overTorso": false,
+              "behindBackMm": null
+            },
+            "wrist": {
+              "shoulderMm": 33.496,
+              "overTorso": false,
+              "behindBackMm": null
+            },
+            "minHandShoulderMm": 8.798,
+            "handPointsBehindBack": 0,
+            "forearmPointsBehindBack": 0,
+            "wholeHandSkeletonBehindBack": false,
+            "wholeForearmAxisBehindBack": false,
+            "skin": {
+              "hand": {
+                "vertices": 6812,
+                "over": 0,
+                "back": 0,
+                "deepestMm": 0
+              },
+              "forearm": {
+                "vertices": 740,
+                "over": 0,
+                "back": 0,
+                "deepestMm": 0
+              },
+              "upperArm": {
+                "vertices": 293,
+                "over": 4,
+                "back": 0,
+                "deepestMm": 0,
+                "distalBack": 0,
+                "furthestFromShoulder": 0
+              }
+            }
+          },
+          "R": {
+            "elbow": {
+              "shoulderMm": 180.949,
+              "overTorso": false,
+              "behindBackMm": null
+            },
+            "wrist": {
+              "shoulderMm": 324.461,
+              "overTorso": true,
+              "behindBackMm": -381.408
+            },
+            "minHandShoulderMm": 145.145,
+            "handPointsBehindBack": 0,
+            "forearmPointsBehindBack": 0,
+            "wholeHandSkeletonBehindBack": false,
+            "wholeForearmAxisBehindBack": false,
+            "skin": {
+              "hand": {
+                "vertices": 6812,
+                "over": 6812,
+                "back": 0,
+                "deepestMm": 0
+              },
+              "forearm": {
+                "vertices": 740,
+                "over": 255,
+                "back": 0,
+                "deepestMm": 0
+              },
+              "upperArm": {
+                "vertices": 293,
+                "over": 3,
+                "back": 0,
+                "deepestMm": 0,
+                "distalBack": 0,
+                "furthestFromShoulder": 0
+              }
+            }
+          }
+        }
+      },
+      "125": {
+        "raw": {
+          "L": {
+            "elbow": {
+              "shoulderMm": -11.138,
+              "overTorso": false,
+              "behindBackMm": null
+            },
+            "wrist": {
+              "shoulderMm": 47.724,
+              "overTorso": false,
+              "behindBackMm": null
+            },
+            "minHandShoulderMm": 23.026,
+            "handPointsBehindBack": 0,
+            "forearmPointsBehindBack": 0,
+            "wholeHandSkeletonBehindBack": false,
+            "wholeForearmAxisBehindBack": false,
+            "skin": {
+              "hand": {
+                "vertices": 6812,
+                "over": 0,
+                "back": 0,
+                "deepestMm": 0
+              },
+              "forearm": {
+                "vertices": 740,
+                "over": 0,
+                "back": 0,
+                "deepestMm": 0
+              },
+              "upperArm": {
+                "vertices": 293,
+                "over": 13,
+                "back": 5,
+                "deepestMm": 47.163,
+                "distalBack": 5,
+                "furthestFromShoulder": 0.375027244948905
+              }
+            }
+          },
+          "R": {
+            "elbow": {
+              "shoulderMm": -162.79,
+              "overTorso": true,
+              "behindBackMm": 69.816
+            },
+            "wrist": {
+              "shoulderMm": -420.74,
+              "overTorso": true,
+              "behindBackMm": 334.68
+            },
+            "minHandShoulderMm": -600.056,
+            "handPointsBehindBack": 21,
+            "forearmPointsBehindBack": 9,
+            "wholeHandSkeletonBehindBack": true,
+            "wholeForearmAxisBehindBack": true,
+            "skin": {
+              "hand": {
+                "vertices": 6812,
+                "over": 6812,
+                "back": 6812,
+                "deepestMm": 517.913
+              },
+              "forearm": {
+                "vertices": 740,
+                "over": 740,
+                "back": 740,
+                "deepestMm": 346.406
+              },
+              "upperArm": {
+                "vertices": 293,
+                "over": 194,
+                "back": 114,
+                "deepestMm": 102.323,
+                "distalBack": 113,
+                "furthestFromShoulder": 1.0127840787237232
+              }
+            }
+          }
+        },
+        "visual": {
+          "L": {
+            "elbow": {
+              "shoulderMm": 8.936,
+              "overTorso": false,
+              "behindBackMm": null
+            },
+            "wrist": {
+              "shoulderMm": 33.496,
+              "overTorso": false,
+              "behindBackMm": null
+            },
+            "minHandShoulderMm": 8.798,
+            "handPointsBehindBack": 0,
+            "forearmPointsBehindBack": 0,
+            "wholeHandSkeletonBehindBack": false,
+            "wholeForearmAxisBehindBack": false,
+            "skin": {
+              "hand": {
+                "vertices": 6812,
+                "over": 0,
+                "back": 0,
+                "deepestMm": 0
+              },
+              "forearm": {
+                "vertices": 740,
+                "over": 0,
+                "back": 0,
+                "deepestMm": 0
+              },
+              "upperArm": {
+                "vertices": 293,
+                "over": 4,
+                "back": 0,
+                "deepestMm": 0,
+                "distalBack": 0,
+                "furthestFromShoulder": 0
+              }
+            }
+          },
+          "R": {
+            "elbow": {
+              "shoulderMm": 180.949,
+              "overTorso": false,
+              "behindBackMm": null
+            },
+            "wrist": {
+              "shoulderMm": 324.461,
+              "overTorso": true,
+              "behindBackMm": -381.408
+            },
+            "minHandShoulderMm": 145.145,
+            "handPointsBehindBack": 0,
+            "forearmPointsBehindBack": 0,
+            "wholeHandSkeletonBehindBack": false,
+            "wholeForearmAxisBehindBack": false,
+            "skin": {
+              "hand": {
+                "vertices": 6812,
+                "over": 6812,
+                "back": 0,
+                "deepestMm": 0
+              },
+              "forearm": {
+                "vertices": 740,
+                "over": 255,
+                "back": 0,
+                "deepestMm": 0
+              },
+              "upperArm": {
+                "vertices": 293,
+                "over": 3,
+                "back": 0,
+                "deepestMm": 0,
+                "distalBack": 0,
+                "furthestFromShoulder": 0
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "limites": "Dos tomas, dos pieles corporales y una pose sintética de control. Las intersecciones de prendas o avatares importados, las trayectorias entre muestras y la inteligibilidad en LSA requieren ensayos propios.",
+  "recibos_locales": {
+    "antes-ampliada.json": "c52daf56b815222ceadbd8c406f7cf3966bbf44faa88ec2714666a3b210e271f",
+    "despues-ampliada.json": "6234e8f84f1e1e70259d4f08429b7d3165ce8f8676b725678b60e0ead0102968",
+    "antes-ampliada-reproduccion.json": "4b7fc1e7202b40a192974e7abe8e7fcb788d24a716bea641b588440920318c45",
+    "despues-ampliada-reproduccion.json": "beb032f446183cc65e28d9309521ff2e78c5c9ec7833947de9a7a073655801e3",
+    "profundidad-piel.json": "871d78ff12477e4b69c3064f3b5ede078d52d60cd92c970c149e32c7a383d1fb",
+    "profundidad-resumen.json": "a9c107eba88fb516bfa276d45c9636c6864f4a34186d09e386ed2b4aec847299"
+  },
+  "comparacion_de_perfil": {
+    "cuadro": 210,
+    "pose_original_sha256": "d6174112680187c9a1a59ebd5067b80114fd81cf23eee202dcf5615b4b401bb5",
+    "profundidad_munecas_respecto_al_esternon_mm": [
+      {
+        "hand.L": -67.43916839040295,
+        "hand.R": -117.599429758179
+      },
+      {
+        "hand.L": 171.52011306442083,
+        "hand.R": 117.41335113832807
+      }
+    ],
+    "imagen": "contacto-corporal-perfil.jpg"
+  }
+}

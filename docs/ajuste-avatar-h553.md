@@ -29,3 +29,17 @@ En los dos cuerpos nativos, la flexión de codo estimada de las observaciones mu
 El mismo giro distal alcanza las manos del cuerpo completo en ambos GLB nativos. En el cuadro 20 de una toma LSA-T desplazó la piel hasta 2,49 mm en el cuerpo femenino y 2,71 mm en el masculino, en unidades de la malla. Los 96 centros articulares conservaron su lugar y las diez puntas se mantuvieron dentro de la precisión numérica. **Piel con ajuste visual (.glb)** guarda esa superficie o la mano HD activa. **Personaje en pose** y **Mano de detalle** guardan el ajuste al cuadro original.
 
 Los puntos de rostro pueden examinarse en toda su extensión. MANUS anima los controles que contiene cada personaje. La equivalencia entre un punto facial particular y un vértice de la piel requiere una correspondencia específica para ese personaje. Los archivos de observaciones y los tensores para entrenamiento proceden del extractor. El archivo de pose o de personaje exportado en MANUS representa la animación.
+
+## Brazos delante del cuerpo y contacto entre las manos
+
+Al reproducir una captura, el frente del señante sigue la orientación de su pecho. Si la estimación de profundidad deja un brazo activo detrás de la espalda, MANUS lleva la muñeca al espacio anterior y elige una posición de codo compatible con la longitud de ambos huesos. Girar la cámara permite ver la corrección de perfil. Un brazo que pasa lateralmente junto a las costillas puede seguir allí. Las manos pueden tocarse y cruzarse en la imagen conservando una delante de la otra.
+
+Para distinguir un roce de una penetración, el visor comprueba superficies articuladas derivadas en Blender de las dos pieles MANUS. También comprueba si una mano quedó encerrada en el tronco. En el hombro prueba primero un giro del húmero que mantiene el codo y la muñeca en su lugar. En codos y muñecas flexionados ajusta el pliegue del tejido sobre la propia malla. Al reproducir una secuencia comprueba la transición entre correcciones. Los personajes alternativos reciben los cambios del esqueleto de referencia. La medición geométrica de cada piel corresponde a los dos cuerpos MANUS nativos.
+
+**Para compararlo**, pausá una seña en **Avatar 3D · MANUS**, encuadrá el torso y girá a perfil. **Piel con ajuste visual (.glb)** guarda el resultado que se muestra en pantalla. **Personaje en pose** y el JSON de pose permiten inspeccionar la adaptación original. El extractor sigue generando los puntos y tensores de la observación.
+
+En 374 cuadros observados de LSA-T y LSA64, 44 tenían alguna muñeca detrás del plano de su hombro y 155 tenían algún codo detrás. Al reproducir la secuencia corregida, ambas cuentas bajaron a cero en el cuerpo femenino y en el masculino. Se verificó también un brazo colocado deliberadamente detrás de la espalda, con la persona de frente y girada 125°. La profundidad de una toma monocular sigue siendo una estimación. [Mediciones por cuerpo y modo de reproducción](verificacion/contacto-corporal.json)
+
+En reproducción, los cruces de mano o antebrazo con torso, cabeza o miembro opuesto pasaron de 155 a cero cuadros en el cuerpo femenino y de 160 a cero en el masculino. Persisten solapamientos locales de piel en los pliegues. En el hombro derecho masculino se midió un cruce fuera del pliegue de 0,022 mm de longitud de contorno. Las correcciones grandes de profundidad todavía pueden verse como un salto entre dos cuadros.
+
+![El mismo cuadro de LSA-T visto de perfil, con la pose original y con las manos delante del pecho](verificacion/contacto-corporal-perfil.jpg)
