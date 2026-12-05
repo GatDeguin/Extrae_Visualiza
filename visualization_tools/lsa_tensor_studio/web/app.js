@@ -3,6 +3,7 @@ import { TensorView } from './tensor-view.js';
 import { decodeAvatarBlock, playAvatar } from './avatar-motion.js';
 import { avatarModeFromRoute, createAvatarWorkspace, createStudioBridge } from './studio-bridge.js';
 import { createLibrary, referenceSummary, referenceText } from './library-view.js';
+import { setupAvatarRecording } from '/explorar/pages/record-viewport.mjs';
 
 const modeLabels = {
   video: ['Extraer puntos', 'Extracción desde video'],
@@ -31,7 +32,9 @@ const state = {
 const picture = new Picture();
 const chart = new Chart(slot => navigate(slot));
 const tensor = new TensorView(request);
-const studio = createStudioBridge(byId('pane-manus'));
+const studio = createStudioBridge(byId('pane-manus'),{mount:byId('model3d-mount'),getModel:()=>state.model,
+  onPoint:slot=>{if(picture.selected!==slot)picture.selectPoint(slot);}});
+byId('picture').addEventListener('avatar-point',event=>studio.setPoint(event.detail));
 const renderLibrary = createLibrary(byId, openPackage, formatPackage);
 const views = ['video', 'model', 'tensor'];
 const publicViews = { video: 'video', model: 'avatar', tensor: 'tensors' };
@@ -40,9 +43,18 @@ let avatarMode=avatarModeFromRoute(initialRoute);
 const showAvatarMode=createAvatarWorkspace(byId('avatar-workspace'),selectAvatarMode);
 const showsModel=()=>state.view==='model' && avatarMode!=='personaje';
 const showsStudio=()=>state.view==='model' && avatarMode!=='puntos';
+let avatarAnalysis;
+let analysisLoading;
+let analyzedSource;
+let analyzedInput;
+let analyzedFrame;
+const recorder=setupAvatarRecording({getMode:()=>avatarMode,getModel:()=>state.model,studio,
+  caption:()=>({frameIndex:String(state.frame?.frame_index??''),timestampUs:String(state.frame?.timestamp_us??''),text:byId('caption-text').textContent}),
+  captionNode:byId('caption-text'),button:byId('record-avatar'),status:byId('record-status')});
 
 function selectAvatarMode(mode){
   if(avatarMode===mode)return;
+  recorder.stop();
   const resume=state.playing;
   if(resume)setPlaying(false,0,false);
   avatarMode=mode;
@@ -99,12 +111,47 @@ function updateRoute() {
   if (url.href !== window.location.href) window.history.replaceState(null, '', url);
 }
 
+// Both scenes consume the same solved observation. Keep it outside the raw
+// frame used by the image, the tensor inspector and dataset exports.
+function currentAvatarFrame() {
+  const input = state.frame;
+  if (!avatarAnalysis) return input;
+  const source = state.package?.id ?? (state.follow ? state.job?.current_name ?? state.job?.id : null);
+  if (!input || analyzedSource !== source) {
+    avatarAnalysis.solver.reset();
+    analyzedInput = null;
+    analyzedFrame = null;
+    analyzedSource = source;
+  }
+  if (input && analyzedInput !== input) {
+    const derivative = input.avatar_derivative ?? avatarAnalysis.solver.update(input, avatarAnalysis.projectFrame(input, 'avatar').positions);
+    analyzedFrame = {...input, avatar_derivative: derivative, anthropometry: derivative.anthropometry};
+    analyzedInput = input;
+  }
+  return analyzedFrame;
+}
+
+function loadAvatarAnalysis() {
+  if (analysisLoading) return;
+  analysisLoading = Promise.all([import('./pose-derivatives.js'), import('./model3d.js')])
+    .then(([{createPoseDerivatives}, {projectFrame}]) => {
+      avatarAnalysis = {solver: createPoseDerivatives(), projectFrame};
+      if (avatarView()) {
+        renderModel();
+        renderCaptions();
+      }
+    }).catch(() => {
+      analysisLoading = null;
+      status('No se pudo cargar el ajuste anatómico compartido.', 'error');
+    });
+}
+
 function renderModel({ resize = false } = {}) {
   if (!showsModel()) return;
   const message = byId('model3d-message');
   if (state.model) {
     message.hidden = true;
-    state.model.update(state.frame, state.topology);
+    state.model.update(currentAvatarFrame(), state.topology);
     if (resize) state.model.resize();
     return;
   }
@@ -115,6 +162,7 @@ function renderModel({ resize = false } = {}) {
     return createModel3D(byId('model3d-mount'));
   }).then(model => {
     state.model = model;
+    studio.syncModel();
     renderModel({ resize: true });
   }).catch(() => {
     state.modelUnavailable = true;
@@ -133,6 +181,7 @@ function setView(view, { focus = false, syncUrl = true } = {}) {
   const pendingSlot = picture.imageRequest && state.package && state.slot !== state.frame?.index
     ? state.slot : null;
   const resume = state.playing && state.view !== view;
+  if(state.view==='model')recorder.stop();
   if (resume) setPlaying(false, 0, false);
   state.view = view;
   for (const name of views) {
@@ -150,7 +199,10 @@ function setView(view, { focus = false, syncUrl = true } = {}) {
   else picture.setFrame(state.frame);
   showAvatarMode(avatarMode);
   studio.setVisible(showsStudio());
-  if (view === 'model') renderModel({ resize: true });
+  if (view === 'model') {
+    loadAvatarAnalysis();
+    renderModel({ resize: true });
+  }
   ensureCurves();
   renderCaptions();
   if (resume) setPlaying(true);
@@ -364,7 +416,7 @@ function renderCaptions() {
   const source = state.package?.name ?? state.package?.id
     ?? (state.follow ? state.job?.current_name ?? modeLabels[state.job?.mode]?.[1] : '');
   const advancing=Boolean((state.playing && state.frame?.playbackOnly) || (state.follow && isActive()));
-  studio.update(state.frame, source ?? '', text, advancing, state.package?.id ?? source);
+  studio.update(avatarView() ? currentAvatarFrame() : state.frame, source ?? '', text, advancing, state.package?.id ?? source);
 }
 
 function publishCaptions(track) {
@@ -435,6 +487,7 @@ async function attachCaptions(event) {
 }
 
 function followJob() {
+  recorder.stop();
   setPlaying(false, 0, false);
   clearMediaRequests();
   state.follow = true;
@@ -611,6 +664,7 @@ new IntersectionObserver(([entry]) => {
 }).observe(byId('point-title').parentElement);
 
 async function openPackage(id, { focus = false, slot = 0, view } = {}) {
+  if(id!==state.package?.id)recorder.stop();
   setPlaying(false, 0, false);
   clearMediaRequests();
   state.follow = false;
@@ -882,6 +936,7 @@ async function initialize() {
 }
 initialize();
 window.addEventListener('pagehide', event => {
+  recorder.stop(true);
   setPlaying(false, 0, false);
   if (!event.persisted) state.model?.dispose();
 });

@@ -12,11 +12,13 @@ Con **Abrir video** o **Usar cámara**, MediaPipe procesa la imagen en el navega
 
 La aplicación de escritorio permite procesar lotes, guardar secuencias y exportar los paquetes completos de entrenamiento.
 
-### Estudio MANUS dentro del explorador
+### Avatar 3D y MANUS
 
-[Abrir directamente Estudio MANUS](https://gatdeguin.github.io/Extrae_Visualiza/?view=manus)
+[Abrir la comparación en GitHub Pages](https://gatdeguin.github.io/Extrae_Visualiza/?view=avatar&modo=comparar)
 
-Elegí una fuente y abrí **Estudio MANUS**. El personaje sigue los puntos del cuadro seleccionado. Usá los controles del explorador para reproducir, pausar o buscar en la seña. Podés ver el subtítulo en ese instante y volver al video, al avatar anterior o a los tensores para compararlos. En escritorio podés abrir cualquiera de los paquetes de un lote. Por Wi-Fi se usa el mismo estudio con los paquetes guardados en la PC.
+Elegí la fuente y abrí **Avatar 3D · MANUS**. En **Reconstrucción 3D** podés seguir los puntos extraídos y explorar la superficie facial, las manos y las relaciones. **Personaje MANUS** adapta la misma muestra a un cuerpo articulado. **Comparar** presenta las dos vistas con un solo control de reproducción, búsqueda y subtítulos. Podés encuadrar una mano o el rostro desde cualquiera de las dos vistas. En el celular los paneles aparecen uno debajo del otro. La biblioteca local y su visor por Wi-Fi también abren los paquetes de un lote.
+
+Para revisar la adaptación, activá **Inspeccionar puntos H553** en MANUS y seleccioná una articulación. El inspector identifica el punto original y, cuando hay una articulación correspondiente, la separación proyectada en píxeles del cuadro de origen. La escala de comparación usa referencias del cuerpo o de la palma según el encuadre. Los puntos de la superficie facial se pueden inspeccionar individualmente. **Grabar avatar** descarga la vista elegida con el subtítulo activo. En **Comparar** reúne las dos imágenes del mismo cuadro y distingue las copias editadas y las poses retenidas. [Guía de revisión y resultados con LSA-T y LSA64](docs/ajuste-avatar-h553.md)
 
 El selector de personaje reúne los dos cuerpos MANUS, cuatro personajes Rocketbox y la importación de GLB. En el estudio podés inspeccionar el rig, explorar músculos, huesos y tendones, acercar una mano en detalle HD, cambiar vestuario e iluminación o editar una pose. La anatomía de los cuerpos MANUS usa un atlas, los personajes Rocketbox usan una representación esquemática y el detalle HD de mano tiene sus propias capas. La reconstrucción monocular estima la orientación y el movimiento visibles. Los tejidos interiores y su apariencia proceden del modelo.
 

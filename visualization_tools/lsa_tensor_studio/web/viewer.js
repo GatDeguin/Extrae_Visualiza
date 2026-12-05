@@ -86,7 +86,9 @@ export function presentationBounds(points, fallback = [0, 0, 1, 1]) {
 
 function xyAt(frame, slot) {
   const value = frame.xy?.[slot];
-  return Array.isArray(value) && Number.isFinite(value[0]) && Number.isFinite(value[1]) ? value : null;
+  const valid = frame.native_valid;
+  if (frame.usable && !frame.usable[slot] || valid && !(valid[slot]?.[0] && valid[slot]?.[1])) return null;
+  return Number.isFinite(value?.[0]) && Number.isFinite(value?.[1]) ? value : null;
 }
 
 function canvasContext(canvas) {
@@ -140,9 +142,8 @@ export class Picture {
     this.canvas.addEventListener('click', event => this.pick(event));
     byId('point-form').addEventListener('submit', event => {
       event.preventDefault();
-      this.selected = Number(byId('point-id').value);
-      this.inspect();
-      this.draw();
+      this.selectPoint(Number(byId('point-id').value));
+      this.canvas.dispatchEvent(new CustomEvent('avatar-point',{detail:this.selected}));
     });
   }
 
@@ -221,8 +222,13 @@ export class Picture {
       }
     }
     if (nearest === null) return;
-    this.selected = nearest;
-    byId('point-id').value = String(nearest);
+    this.selectPoint(nearest);
+    this.canvas.dispatchEvent(new CustomEvent('avatar-point',{detail:nearest}));
+  }
+
+  selectPoint(slot) {
+    this.selected=slot;
+    byId('point-id').value=slot===null?'':String(slot);
     this.inspect();
     this.draw();
   }
@@ -248,8 +254,8 @@ export class Picture {
       ['Punto', `${index} · ${origin[0]} ${index - origin[1]}`],
       ['Estado', status],
       ['Capa', parts.join(', ') || '—'],
-      ['XY de imagen', xy ? xy.slice(0, 2).map(value => number(value)).join(' / ') : '—'],
-      ['Z relativa', mask?.[2] === false ? '—' : number(native?.[2])],
+      ['XY de imagen', xy ? [number(xy[0]), number(xy[1])].join(' / ') : '—'],
+      ['Z relativa', mask && !mask[2] ? '—' : number(native?.[2])],
       ['Puntuación', typeof score === 'object' && score !== null
         ? Object.entries(score).filter(([, value]) => Number.isFinite(value)).map(([key, value]) => `${labelFor(key)} ${number(value)}`).join(' · ') || '—'
         : number(score)],

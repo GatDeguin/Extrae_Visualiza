@@ -16,6 +16,7 @@
   <div id="exportMenu" class="menu" hidden>
     <button id="completeExport"><i data-icon="cube"></i><span>Personaje y animaciones (.glb)</span></button>
     <button id="modelExport"><i data-icon="joints"></i>Personaje en pose (.glb)</button>
+    <button id="visualExport" hidden><i data-icon="cube"></i>Piel con ajuste visual (.glb)</button>
     <button id="atlasExport" hidden><i data-icon="anatomy"></i>Anatomía en pose (.glb)</button>
     <button id="handExport" hidden><i data-icon="hand"></i>Mano de detalle (.glb)</button>
     <button id="handAtlasExport" hidden><i data-icon="anatomy"></i>Anatomía de la mano (.glb)</button>
@@ -40,7 +41,15 @@
  </div>
  <section id="capturePanel" aria-label="Cuadro del extractor" hidden>
   <div class="capture-mode"><button id="followCapture" type="button" aria-pressed="true">Seguir captura</button><button id="editCapture" type="button" aria-pressed="false">Editar copia</button></div>
-  <div class="capture-description"><span id="captureStatus">Esperando el cuadro H553…</span><small id="captureSupport"></small><span id="captureCaption"></span></div>
+  <div class="capture-description"><span id="captureStatus">Esperando el cuadro H553…</span><small id="captureSupport"></small><small id="hdSurfaceStatus"></small><span id="captureCaption"></span></div>
+  <div id="h553Tools" hidden>
+   <label><input id="h553Inspection" type="checkbox"> Inspeccionar puntos H553</label>
+   <span id="h553Options" hidden><label for="h553Region">Región</label> <select id="h553Region">
+    <option value="all">Todas</option><option value="pose">Cuerpo</option><option value="face">Rostro</option><option value="left">Mano izquierda</option><option value="right">Mano derecha</option>
+   </select></span>
+   <div id="h553Legend" hidden><span>Cuerpo</span><span>Rostro</span><span>Mano izq.</span><span>Mano der.</span><span>Articulación del avatar</span></div>
+   <small id="h553Readout" hidden></small>
+  </div>
  </section>
  <section class="transport" aria-label="Reproducción"><button id="play" class="play" aria-label="Reproducir movimiento"><span aria-hidden="true">▶</span></button><div class="transport-choice"><label for="clip">Movimiento</label><select id="clip"></select></div><div class="timeline"><label for="time">Tiempo del ciclo</label><input id="time" type="range" min="0" max="1000" value="0"><output id="timeCode" for="time">0,0 s</output></div><select id="speed" aria-label="Velocidad de reproducción"><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="1.5">1,5×</option></select></section>
 </section>

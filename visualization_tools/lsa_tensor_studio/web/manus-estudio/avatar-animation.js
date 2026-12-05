@@ -2,10 +2,9 @@ import {createAvatarRig} from './avatar-rig.js';
 
 const durationSeconds={breathe:4.65,walk:1.19,wave:1.18,squat:3.5};
 const animationNames={breathe:'Respiración',walk:'Marcha en el lugar',wave:'Saludo',squat:'Sentadilla'};
-const faceKeys=new Set(['blink','smile','brow']);
 function morphChannel(name){
   const key=name.toLowerCase();
-  if(faceKeys.has(key)) return key;
+  if(/^(blink|smile|brow)(\.asymmetry)?$/.test(key))return key;
   const muscle=key.match(/^(biceps|calf|quadriceps)[._-]?([lr])$/);
   return muscle?muscle[1]+'.'+muscle[2].toUpperCase():null;
 }

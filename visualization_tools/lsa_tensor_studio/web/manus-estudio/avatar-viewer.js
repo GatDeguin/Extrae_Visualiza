@@ -8,6 +8,7 @@ import {BINDING} from './avatar-binding.js';
 
 import {MODELS} from './personajes/contract.mjs';
 import {withHandEdits} from './studio-hands.js';
+import {inspectH553,drawH553} from './h553-inspection.js';
 
 const nativeDurations={breathe:4.65,walk:1.19,wave:1.18,squat:3.5};
 const nativeClips=MOVEMENTS.filter(row=>row.id!=='none').map(row=>({...row,duration:nativeDurations[row.id]}));
@@ -87,6 +88,7 @@ export async function createAvatarViewer(host,feedback,initialAppearance={}){
   let height=1,width=1,poseVersion=0,dirty=true,frameId=0,playing=false,lastTime=0,dragging=false,contextLost=false,disposed=false;
   let rawState={},state={},character=null,detail=null,detailSide=null,detailRequest=0,returnCamera=null;
   let awake=true,recording=null;
+  let inspectionInput=null,inspection=null,inspectionVersion=-1,inspectionHits=[],inspectionReadout='';
   const characters=new Map(),retiredDetails=new Set();
   const studio={environment:1,detail:1,cloth:.75,shadows:true,background:null,quality:'high',pants:null};
   const materialDefaults=new WeakMap();
@@ -388,7 +390,8 @@ export async function createAvatarViewer(host,feedback,initialAppearance={}){
   function detailState(){return {...rawState,characterTone:characterTone()}}
   function handChannels(){return character?.getHandChannels?.()||rig.channels}
   function applyState(value){
-    rawState=value;state=withHandEdits(value);rig.apply(state);
+    rawState=value;state=withHandEdits(value);
+    rig.apply((detail||character)&&state.handSurfaceFrame?{...state,handSurfaceFrame:null}:state);
     if(character)character.applyState(state,rig);
     if(detail)detail.applyState(detailState(),handChannels());
     world.updateMatrixWorld(true);poseVersion++;
@@ -421,6 +424,12 @@ export async function createAvatarViewer(host,feedback,initialAppearance={}){
     if(detail)return detail.jointWorld(id,out);
     if(character)return character.jointWorld(id,out);
     return rig.getJointWorld(id,out);
+  }
+  function comparisonJoint(id){
+    const tip=/^(thumb|index|middle|ring|pinky)Tip\.([LR])$/.exec(id);
+    if(!tip||detail||character)return point(id);
+    const distal=tip[1]+'3.'+tip[2];
+    return new THREE.Vector3().fromArray(rig.rest.get(distal).end).applyMatrix4(rig.getSkinMatrix(distal));
   }
   function middle(a,b,t=.5){
     const v=point(a),w=point(b);return v&&w?v.lerp(w,t):v||w;
@@ -569,8 +578,29 @@ export async function createAvatarViewer(host,feedback,initialAppearance={}){
       const meshes=detail?detail.meshes():character?character.meshes():mode==='anatomy'?parts.anatomy?.meshes||[]:[...(parts.skin?.meshes||[]),...(parts.wardrobe?.meshes||[])];
       software.render(world.visible?meshes.filter(m=>m.visible):[],camera,{light,exposure:exposure*(.72+.28*studio.environment),poseVersion,moving:playing||dragging,shadows:studio.shadows,groundShadow:world.visible&&studio.shadows&&!detail,maxSize:studio.quality==='standard'?660:undefined});
     }
-    drawRig();dirty=false;
-    if(recording)compose(recording);
+    drawRig();inspectionHits=[];
+    if(inspectionInput){
+      if(inspectionVersion!==poseVersion){
+        const {frame,capture,region,slot}=inspectionInput;
+        inspection=inspectH553(frame,capture,comparisonJoint,{detailSide,region,slot});
+        inspectionVersion=poseVersion;
+      }
+      if(world.visible)inspectionHits=drawH553(overlay.getContext('2d'),inspection,camera,width,height,inspectionInput.slot);
+      const readout=!world.visible&&inspection.markers.length
+        ?'La región encuadrada carece de observaciones. Elegí Cuerpo para ver los puntos disponibles.'
+        :inspection.readout;
+      if(readout!==inspectionReadout){inspectionReadout=readout;feedback.inspection?.(readout);}
+    }
+    dirty=false;
+    if(recording){
+      compose(recording);
+      recording.dataset.frameIndex=String(rawState.sampleIndex??'');
+      recording.dataset.timestampUs=String(rawState.sampleTime??'');
+      recording.dataset.copy=String(!rawState.followingCapture);
+      recording.dataset.notice=rawState.sampleNotice||'';
+      recording.dataset.revision=String(1+Number(recording.dataset.revision||0));
+      recording.dispatchEvent(new Event('avatar-rendered'));
+    }
   }
   function compose(out){
     if(out.width!==canvas.width||out.height!==canvas.height){out.width=canvas.width;out.height=canvas.height;}
@@ -590,6 +620,15 @@ export async function createAvatarViewer(host,feedback,initialAppearance={}){
   canvas.addEventListener('pointerup',e=>{
     if(!pressed||Math.hypot(e.clientX-pressed.x,e.clientY-pressed.y)>5)return;
     const box=canvas.getBoundingClientRect(),x=(e.clientX-box.left)/box.width,y=(e.clientY-box.top)/box.height;
+    if(mode==='skin'&&inspectionInput){
+      let closest=null,radius=e.pointerType==='touch'?12:8;
+      for(const {m,xy} of inspectionHits){
+        if(!xy)continue;
+        const distance=Math.hypot(x*width-xy[0],y*height-xy[1]);
+        if(distance<radius){closest=m.slot;radius=distance;}
+      }
+      if(closest!==null)feedback.point?.(closest);
+    }
     if(mode==='rig'){let best=null;for(const p of projected){const d=Math.hypot(p.x-x*width,p.y-y*height);if(d<13&&(!best||d<best.d))best={id:p.id,d}}if(best)feedback.joint(best.id)}
     if(mode==='anatomy'){
       const entries=activeStructures();if(!entries.length)return;
@@ -622,6 +661,8 @@ export async function createAvatarViewer(host,feedback,initialAppearance={}){
   }
   try{await setAppearance(initialAppearance);frame('body');renderNow()}catch(error){dispose();throw error}
   return {engine:native?'WebGL 2':'Render por CPU',rig,load,actorInfo,handChannels,handDetailSide:()=>detailSide,setAppearance,setHandDetail,dispose,showMode,showLayer,setFinish,setLight,setStudio,setExposure,applyState,frame,
+    handSurfaceStatus:()=>detail?detail.surfaceStatus():character?'':rig.surfaceStatus||'',
+    setInspection(input){if(input===null&&inspectionInput===null)return;inspectionInput=input;inspection=null;inspectionVersion=-1;if(!input)inspectionReadout='';invalidate();},
     setVisible(value){awake=value;lastTime=0;if(awake)invalidate();else{cancelAnimationFrame(frameId);frameId=0;}},
     recordingCanvas(){recording??=document.createElement('canvas');renderNow();return recording;},
     releaseRecordingCanvas(){recording=null;},

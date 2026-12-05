@@ -4,9 +4,13 @@ Abrí `index.html` desde un servidor local. Manus mantiene un personaje activo, 
 
 ## Usarlo con una seña en Extrae Visualiza
 
-Abrí **Estudio MANUS** en el explorador o en el visor de paquetes. **Seguir captura** usa los puntos H553 y el reloj del extractor. Podés reproducir la fuente, buscar un cuadro, alternar personajes, acercarte a una mano y consultar el texto activo. Los contadores indican cuántos puntos de cuerpo, cara y manos estuvieron disponibles. Los movimientos de demostración del estudio se pueden usar en edición.
+Abrí **Avatar 3D · MANUS** en el explorador o en el visor de paquetes. Elegí **Personaje MANUS** o **Comparar** para verlo junto a la reconstrucción. **Seguir captura** usa los puntos H553 y el reloj del extractor. Podés reproducir la fuente, buscar un cuadro, alternar personajes, acercarte a una mano y consultar el subtítulo activo. Los contadores indican cuántos puntos de cuerpo, cara y manos estuvieron disponibles.
+
+Activá **Inspeccionar puntos H553** y tocá un marcador o una articulación. El inspector muestra la separación proyectada en píxeles del video para los pares que se pueden comparar. Podés encuadrar ambas vistas desde cualquiera de ellas. Los movimientos de demostración del estudio siguen disponibles en edición.
 
 **Editar copia** conserva la pose del instante para ajustar articulaciones, expresión o dedos. **Seguir captura** vuelve al instante actual de la fuente. La exportación de pose conserva la referencia, el tiempo, las observaciones disponibles y las rotaciones reconstruidas. Los paquetes tensoriales de entrenamiento se obtienen del extractor.
+
+Al seguir una captura, **Piel con ajuste visual (.glb)** guarda la superficie del personaje con los ajustes que estás viendo. Con **Detalle HD** activo guarda esa mano. El nombre del archivo incluye el cuadro fuente. **Personaje en pose**, **Mano de detalle** y el JSON permiten recuperar la pose de captura exacta.
 
 ## Posar un personaje
 

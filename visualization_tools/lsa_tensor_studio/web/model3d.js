@@ -169,10 +169,17 @@ function vector3(value) {
     ? new THREE.Vector3(value[0], -value[1], -value[2]) : null;
 }
 
+function observedXY(frame,index){
+  const xy=frame.xy?.[index];
+  return (!frame.usable || Boolean(frame.usable[index])) &&
+    (!frame.native_valid || (frame.native_valid[index]?.[0] && frame.native_valid[index]?.[1])) &&
+    Number.isFinite(xy?.[0]) && Number.isFinite(xy?.[1]);
+}
+
 function metricScale(world, frame, offset, pairs, aspect) {
   const ratios = [];
   for (const [i, j] of pairs) {
-    if (frame.usable?.[offset + i] === false || frame.usable?.[offset + j] === false) continue;
+    if (!observedXY(frame,offset+i) || !observedXY(frame,offset+j)) continue;
     const a = world?.[i], b = world?.[j], u = frame.xy[offset + i], v = frame.xy[offset + j];
     if (!a?.every(Number.isFinite) || !b?.every(Number.isFinite) || !u?.every(Number.isFinite) || !v?.every(Number.isFinite)) continue;
     const projected = Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -192,7 +199,11 @@ export function projectFrame(frame, mode) {
     const values = mode === 'pose' ? world.pose : world.hands?.[hand];
     const offset = mode === 'pose' ? 0 : HAND_OFFSETS[hand];
     for (let i = 0; i < (values?.length || 0); i++) {
-      if (frame.usable?.[offset + i] !== false) positions[offset + i] = vector3(values[i]);
+      if (observedXY(frame,offset+i)) positions[offset + i] = vector3(values[i]);
+    }
+    if(mode==='pose' && !positions.some(Boolean)){
+      const projected=projectFrame(frame,'avatar').positions;
+      return {positions:projected.map((p,i)=>i<FACE?p:null),local:false};
     }
     return {positions, local: true};
   }
@@ -203,15 +214,15 @@ export function projectFrame(frame, mode) {
   const aspect = (width * sar) / height;
   const roi = frame.roi;
   const depthScale = Array.isArray(roi) && roi[2] > roi[0] ? ((roi[2] - roi[0]) * sar) / height : aspect;
-  const rawZ = index => frame.native_xyz?.[index]?.[2];
+  const rawZ = index => !frame.native_valid || frame.native_valid[index]?.[2] ? frame.native_xyz?.[index]?.[2] ?? frame.z?.[index] : null;
   const anchorZ = (indices, otherwise = 0) => {
-    const valid = indices.filter(index => frame.usable?.[index] !== false).map(rawZ).filter(Number.isFinite);
+    const valid = indices.filter(index => observedXY(frame,index)).map(rawZ).filter(Number.isFinite);
     return valid.length ? valid.reduce((sum, value) => sum + value, 0) / valid.length : otherwise;
   };
   const bodyDepth = anchorZ([11, 12]);
   const faceDepth = anchorZ([FACE + 234, FACE + 454], anchorZ([FACE + 1]));
   const handDepth = [anchorZ([511]), anchorZ([532])];
-  const hasBodyPoint = index => Array.isArray(frame.xy[index]) && frame.usable?.[index] !== false;
+  const hasBodyPoint = index => observedXY(frame,index);
   const poseScale = metricScale(world.pose, frame, 0, [[11, 12], [11, 13], [12, 14]], aspect);
   const shoulderZ = [11, 12].filter(hasBodyPoint).map(i => world.pose?.[i]?.[2]).filter(Number.isFinite);
   const metricOrigin = shoulderZ.reduce((a, b) => a + b, 0) / shoulderZ.length;
@@ -231,7 +242,7 @@ export function projectFrame(frame, mode) {
   for (let index = 0; index < COUNT; index++) {
     if (mode === 'face' && (index < FACE || index >= HAND_OFFSETS[0])) continue;
     const xy = frame.xy[index];
-    if (frame.usable?.[index] === false || !Array.isArray(xy) || !xy.every(Number.isFinite)) continue;
+    if (!observedXY(frame,index)) continue;
     let z = bodyOffset(index);
     if (index >= FACE && index < HAND_OFFSETS[0]) {
       z = faceOffset + (Number.isFinite(rawZ(index))
@@ -1848,7 +1859,7 @@ export function createModel3D(container) {
   let viewHeight = 0.85;
   let zoom = 1, yaw = 0, pitch = 0;
   let canvasWidth = 1, canvasHeight = 1;
-  let frame = null, topology = null, selected = null;
+  let frame = null, topology = null, selected = null, localSpace=false, recording=null;
   let headAnchor = null, handAnchor = null;
   let positions = Array(COUNT).fill(null);
   const derivatives = createPoseDerivatives();
@@ -1923,6 +1934,17 @@ export function createModel3D(container) {
       faceMesh:rig.face.visible ? rig.faceSurface : null,quality:renderQuality});
     blender?.sync();
     renderer.render(scene, camera);
+    if(recording){
+      if(recording.width!==canvas.width || recording.height!==canvas.height){
+        recording.width=canvas.width;recording.height=canvas.height;
+      }
+      // Copy immediately after WebGL draws, while the default framebuffer is valid.
+      recording.getContext('2d').drawImage(canvas,0,0);
+      recording.dataset.frameIndex=controls.root.dataset.frameIndex;
+      recording.dataset.timestampUs=controls.root.dataset.timestampUs;
+      recording.dataset.revision=String(1+Number(recording.dataset.revision||0));
+      recording.dispatchEvent(new Event('avatar-rendered'));
+    }
   }
 
   function draw() {
@@ -1941,7 +1963,7 @@ export function createModel3D(container) {
       const parent=handView() && mode===(side===0?'left':'right') ? hand.group : rig.body;
       if (arm.parent!==parent) parent.add(arm);
     });
-    if (rig.body.visible) poseBody(rig, positions, faceSize,frame,renderQuality,mode==='avatar');
+    if (rig.body.visible) poseBody(rig, positions, faceSize,frame,renderQuality,!localSpace);
     else for (const hand of rig.handModels) hand.wristFrame = null;
     rig.handModels.forEach((hand, side) => {
       const key = side === 0 ? 'left' : 'right';
@@ -1982,7 +2004,8 @@ export function createModel3D(container) {
     controls.evidence.textContent = showFace
       ? missingDepth ? 'Avatar estilizado · profundidad parcial o ausente'
         : 'Avatar estilizado · profundidad relativa por región'
-      : handView() ? 'Mano articulada · puntos observados en el plano de la captura' : 'Coordenadas estimadas en el espacio local de la región';
+      : handView() ? 'Mano articulada · puntos observados en el plano de la captura'
+        : localSpace ? 'Coordenadas estimadas en el espacio local de la región' : 'Cuerpo · proyección de la captura';
     if(handMesh.value==='manus' && (handView() || mode==='avatar')){
       const visible=rig.handModels.filter(h=>h.group.visible);
       if(visible.some(h=>h.group.userData.surface==='manus'))controls.evidence.textContent+=' · MANUS';
@@ -1997,7 +2020,7 @@ export function createModel3D(container) {
     if (!controls.selection.hidden) {
       const localSlot = selected < FACE ? selected : selected < HAND_OFFSETS[0] ? selected - FACE
         : selected - HAND_OFFSETS[Number(selected >= HAND_OFFSETS[1])];
-      controls.selection.textContent = `${regionName(selected)} · Punto ${localSlot}`;
+      controls.selection.textContent = `${regionName(selected)} · Punto ${localSlot} · H553 ${selected}`;
     }
     render();
   }
@@ -2018,6 +2041,8 @@ export function createModel3D(container) {
       if (sampleRun.wall>=120000) finishMeasurement();
     } else if (sampleRun) sampleRun.lastIndex=null;
     frame = newFrame;
+    controls.root.dataset.frameIndex=String(frame?.frame_index ?? frame?.index ?? '');
+    controls.root.dataset.timestampUs=String(frame?.timestamp_us ?? '');
     if (!frame) derivatives.reset();
     else if (!frame.avatar_derivative) {
       const result = derivatives.update(frame, projectFrame(frame, 'avatar').positions);
@@ -2034,7 +2059,9 @@ export function createModel3D(container) {
       handAnchor = null;
     }
     const mode = controls.mode.value;
-    observations = projectFrame(frame,handView() ? 'avatar' : mode).positions;
+    const projection=projectFrame(frame,handView() ? 'avatar' : mode);
+    observations=projection.positions;
+    localSpace=projection.local;
     let hands = [];
     positions = observations;
     if (frame && (mode === 'avatar' || handView())) {
@@ -2132,6 +2159,7 @@ export function createModel3D(container) {
       }
     });
     selected = hit;
+    container.dispatchEvent(new CustomEvent('avatar-point',{detail:hit}));
     draw();
   }
 
@@ -2152,11 +2180,11 @@ export function createModel3D(container) {
   }, listeners);
   controls.mode.addEventListener('change', () => {
     ready = false;
-    selected = null;
     headAnchor = null;
     handAnchor = null;
     yaw = pitch = 0;
     applyFrame(frame, topology);
+    container.dispatchEvent(new CustomEvent('avatar-focus',{detail:controls.mode.value}));
   }, listeners);
   for (const [key, input] of Object.entries(controls.inputs)) {
     input.addEventListener('change', () => {
@@ -2211,7 +2239,7 @@ export function createModel3D(container) {
     else if (event.key === '+' || event.key === '=') magnify(1.13);
     else if (event.key === '-') magnify(1 / 1.13);
     else if (event.key === 'Home') { yaw = pitch = 0; fit(); }
-    else if (event.key === 'Escape') { selected = null; draw(); }
+    else if (event.key === 'Escape') { selected = null; container.dispatchEvent(new CustomEvent('avatar-point',{detail:null})); draw(); }
     else return;
     event.preventDefault();
     render();
@@ -2263,10 +2291,19 @@ export function createModel3D(container) {
   }).catch(() => { controls.root.dataset.blenderParts = ''; });
   return {
     update: applyFrame,
+    recordingCanvas(){recording??=document.createElement('canvas');render();return recording;},
+    releaseRecordingCanvas(){recording=null;},
+    selectPoint(slot){
+      if(slot===selected)return;
+      selected=slot;
+      draw();
+    },
     setView(view, angle) {
       if (!Array.from(controls.mode.options).some(option => option.value === view)) return;
-      controls.mode.value = view;
-      controls.mode.dispatchEvent(new Event('change'));
+      if(view!==controls.mode.value){
+        controls.mode.value = view;
+        controls.mode.dispatchEvent(new Event('change'));
+      }
       if (angle === 'perfil') controls.profile.click();
       if (angle === 'tres-cuartos') controls.threeQuarter.click();
     },

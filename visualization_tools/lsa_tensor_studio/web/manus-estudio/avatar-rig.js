@@ -1,4 +1,5 @@
 import { BINDING, SOLE } from './avatar-binding.js';
+import {capturedSurfaceCues,applyCapturedRoll} from './capture-surface.js';
 import { POSES, MOVEMENTS, evaluatePose } from './avatar-poses.js';
 export { POSES, MOVEMENTS };
 export const FACE_CONTROLS=Object.freeze([
@@ -67,6 +68,50 @@ export function getJointControls(id){
 }
 function clamp(n,min,max){return Math.max(min,Math.min(max,n));}
 const rad=Math.PI/180;
+const lateralFace={blink:['eyeBlinkLeft','eyeBlinkRight'],brow:['browOuterUpLeft','browOuterUpRight'],smile:['mouthSmileLeft','mouthSmileRight']};
+
+// The native MakeHuman meshes are in the same metre-based bind frame as the
+// skeleton, with anatomical left at positive X. A signed copy of each authored
+// morph can express two independent sides without changing its symmetric form.
+function addLateralFaceMorphs(THREE,mesh){
+  const geometry=mesh.geometry,morphs=geometry.morphAttributes,base=geometry.attributes.position;
+  if(!geometry.morphTargetsRelative||!morphs.position||!base)return;
+  for(const key of Object.keys(lateralFace)){
+    const index=mesh.morphTargetDictionary[key],name=key+'.asymmetry';
+    if(index===undefined||mesh.morphTargetDictionary[name]!==undefined)continue;
+    let next=morphs.position.findIndex(attribute=>attribute.name===name);
+    if(next<0){
+      next=morphs.position.length;
+      for(const attributes of Object.values(morphs)){
+        const src=attributes[index];
+        const values=new Float32Array(src.count*src.itemSize);
+        for(let i=0;i<src.count;i++){
+          // Blend the two lip corners smoothly through the central 12 mm.
+          const side=2*THREE.MathUtils.smoothstep(base.getX(i),-.006,.006)-1;
+          for(let j=0;j<src.itemSize;j++)values[i*src.itemSize+j]=side*src.getComponent(i,j);
+        }
+        const attr=new THREE.BufferAttribute(values,src.itemSize);attr.name=name;
+        attributes.push(attr);
+      }
+    }
+    mesh.morphTargetDictionary[name]=next;mesh.morphTargetInfluences[next]=0;
+  }
+}
+
+function captureFaceSides(face,capture){
+  const blends=capture?.blendshapes;
+  for(const [key,[left,right]] of Object.entries(lateralFace)){
+    let delta=0;
+    if(capture?.support?.[1]>0 && Number.isFinite(blends?.[left]) && Number.isFinite(blends?.[right])
+      && Math.abs(face[key]-capture.face[key])<1e-6){
+      // Inner brow elevation is the common third channel in capturePose().
+      const outer=key==='brow' && Number.isFinite(blends.browInnerUp) ? 2/3 : 1;
+      const room=Math.min(face[key],1-face[key]);
+      delta=clamp((blends[left]-blends[right])*outer/2,-room,room);
+    }
+    face[key+'.asymmetry']=delta;
+  }
+}
 
 /** Bind source geometry at the origin in metres; parent the rig root alongside it. */
 export function createAvatarRig(THREE,{rest=BINDING}={}){
@@ -133,10 +178,15 @@ export function createAvatarRig(THREE,{rest=BINDING}={}){
   const plantar=SOLE.map(([point,weights])=>weights.filter(([id])=>bones[id]).map(([id,value])=>({id,value,local:vector(point).sub(points[id])})));
   const tmpQ=new THREE.Quaternion(),worldPoint=new THREE.Vector3(),toRig=new THREE.Matrix4();
   const skinRest=new THREE.Matrix4(),tmpHand=new THREE.Matrix4();
+  const distalLinks=['L','R'].map(s=>digits.map(d=>{
+    const id=d+'3.'+s;
+    return bones[id]?{bone:bones[id],axis:ends[id].clone().sub(points[id]).normalize()}:null;
+  }));
   const api={root,bones,names,skeleton,parents,faceValues:{},muscleValues:{},channels:{},apply,bindScene,unbindScene,getJointWorld,getHandAttachment,pickJoint,
     getJointControls, getJointInfo:(id)=>infoById[canonicalJoint(id)],getSkinMatrix,rest:byName};
   function apply(state={}){
     const result=evaluatePose(state);const channels=result.channels;
+    captureFaceSides(result.face,state.capture);
     for(const s of ['L','R']){
       const upper=channels['upperArm.'+s]||{};
       const lift=Math.max(0,(upper.side||0)-16)*.18+Math.max(0,(upper.flex||0)-66)*.13;
@@ -166,6 +216,14 @@ export function createAvatarRig(THREE,{rest=BINDING}={}){
         const axis=skinnedAxes[id][control.id];
         if(axis && value) bone.quaternion.multiply(tmpQ.setFromAxisAngle(axis,value*rad));
       }
+    }
+    api.surfaceStatus='';
+    if(state.handSurfaceFrame&&state.capture){
+      const counts=['left','right'].map((side,i)=>{
+        const cues=state.hands?.[side]?.enabled?null:capturedSurfaceCues(state.handSurfaceFrame,side);
+        return applyCapturedRoll(distalLinks[i],cues,tmpQ);
+      });
+      if(counts.some(Boolean))api.surfaceStatus='Giro distal estimado en el personaje · mano izq. '+counts[0]+'/5 · mano der. '+counts[1]+'/5';
     }
     const b=result.breath; bones.chest.scale.set(1+.007*b,1+.0015*b,1+.009*b);
     bones.pelvis.position.x+=result.shiftX;
@@ -221,12 +279,13 @@ export function createAvatarRig(THREE,{rest=BINDING}={}){
     scene.traverse(mesh=>{
       if(!mesh.isMesh) return;
       if(mesh.morphTargetDictionary && mesh.morphTargetInfluences){
+        if(['female','male'].includes(scene.userData.variant))addLateralFaceMorphs(THREE,mesh);
         const targets=[];
         for(const [key,index] of Object.entries(mesh.morphTargetDictionary)){
           const normalized=key.toLowerCase();
           const muscle=normalized.match(/^(biceps|calf|quadriceps)[._-]?([lr])$/);
           if(muscle) targets.push([muscle[1]+'.'+muscle[2].toUpperCase(),index]);
-          else if(['blink','smile','brow'].includes(normalized)) targets.push([normalized,index]);
+          else if(/^(blink|smile|brow)(\.asymmetry)?$/.test(normalized))targets.push([normalized,index]);
         }
         if(targets.length) morphs.set(mesh,targets);
       }

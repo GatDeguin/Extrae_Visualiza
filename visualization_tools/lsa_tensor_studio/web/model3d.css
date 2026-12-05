@@ -206,6 +206,9 @@
 .avatar-workspace-bar button[aria-pressed=true] { color:#132b26; background:#b6e2cb; border-color:#b6e2cb; }
 .avatar-surfaces { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:.8rem; }
 .avatar-surfaces > section { min-width:0; margin:0; }
+.avatar-record { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; margin:.6rem .4rem; }
+.avatar-record button { font:inherit; font-size:.85rem; padding:.45rem .7rem; color:#edf4f5; border:1px solid #526863; border-radius:.4rem; background:#24342f; cursor:pointer; }
+.avatar-record output { color:#bbcfc7; font-size:.82rem; }
 .avatar-surfaces > [hidden], .avatar-workspace .surface-title { display:none; }
 .avatar-workspace[data-mode=comparar] .surface-title { display:block; font-size:.82rem; font-weight:600; color:#cad7d5; margin:.1rem 0 .45rem; }
 @container (min-width:48rem) {

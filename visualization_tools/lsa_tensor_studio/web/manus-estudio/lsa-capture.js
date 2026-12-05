@@ -13,6 +13,8 @@ const finite3 = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFini
 const finiteXY = a => a && Number.isFinite(a[0]) && Number.isFinite(a[1]);
 const worldRotation = b => b.getWorldQuaternion(new Quaternion());
 const worldPoint = b => b.getWorldPosition(new Vector3());
+const nativeZ=(frame,id)=>(!frame.native_valid || frame.native_valid[id]?.[2])
+  ? frame.native_xyz?.[id]?.[2] ?? frame.z?.[id] : null;
 
 // The image fixes the projected direction. Metric Z is scaled into image-height
 // units using pairs in this region only. Each MediaPipe region has its own origin.
@@ -22,18 +24,20 @@ function region(frame,start,count,metric,pairs) {
   const roi = frame.roi;
   const depthScale = roi?.[2] > roi?.[0] ? aspect*(roi[2]-roi[0])/frame.width : aspect;
   const points = Array.from({length:count},(_,i) => {
-    const id=start+i, p=frame.xy[id];
-    return frame.usable[id] && finiteXY(p) ? new Vector3((p[0]-.5)*aspect,.5-p[1],0) : null;
+    const id=start+i, p=frame.xy[id],mask=frame.native_valid?.[id];
+    return frame.usable[id] && (!frame.native_valid || (mask?.[0] && mask?.[1])) && finiteXY(p)
+      ? new Vector3((p[0]-.5)*aspect,.5-p[1],0) : null;
   });
   const ratios=[];
   for (const [a,b] of pairs) {
     if (!points[a] || !points[b] || !finite3(metric?.[a]) || !finite3(metric[b])) continue;
     const length=Math.hypot(metric[a][0]-metric[b][0],metric[a][1]-metric[b][1]);
-    if (length>1e-5) ratios.push(points[a].distanceTo(points[b])/length);
+    const spatial=Math.hypot(length,metric[a][2]-metric[b][2]);
+    if (length>1e-5 && length>=.25*spatial) ratios.push(points[a].distanceTo(points[b])/length);
   }
   ratios.sort((a,b)=>a-b);
   const scale=ratios[Math.floor(ratios.length/2)];
-  const z=i=>frame.native_xyz?.[start+i]?.[2] ?? frame.z?.[start+i];
+  const z=i=>nativeZ(frame,start+i);
   // Establish a common zero for metric and native depth before filling holes.
   const origin=points.findIndex((p,i)=>p && finite3(metric?.[i]) && Number.isFinite(z(i)));
   const nativeOrigin=origin>=0?origin:points.findIndex((p,i)=>p && Number.isFinite(z(i)));
@@ -43,7 +47,7 @@ function region(frame,start,count,metric,pairs) {
     if (scale>0 && finite3(metric?.[i])) p.z=(metric[metricOrigin][2]-metric[i][2])*scale;
     else if (Number.isFinite(z(i))) p.z=(z(nativeOrigin)-z(i))*depthScale;
   });
-  return points;
+  return {points,metricScale:scale};
 }
 
 function basis(a,b) {
@@ -76,6 +80,69 @@ function directionBetween(bones,a,b) {
   return difference(worldPoint(bones[b]),worldPoint(bones[a]));
 }
 
+const projectedLength=v=>Math.hypot(v.x,v.y);
+
+// A signed depth estimate selects the branch of a fixed-length link. Near
+// the image plane it must pass continuously through zero as the signer turns.
+function projectLink(target,length) {
+  const radial=projectedLength(target);
+  if(radial<1e-8)return target.clone().setLength(length);
+  const depth=Math.sqrt(Math.max(0,length*length-radial*radial));
+  const branch=MathUtils.clamp(target.z/(.12*length),-1,1);
+  return new Vector3(target.x,target.y,depth*branch).setLength(length);
+}
+
+// Preserve the signing-space location and the direction in which the forearm
+// points. If a signer has longer projected limbs than the avatar, reaching
+// the wrist at all costs would move or reverse the elbow in the image.
+function registeredArm(upper,lower,elbow,wrist) {
+  const first=projectLink(elbow,upper.length());
+  const second=wrist.clone().sub(first);
+  const measured=wrist.clone().sub(elbow);
+  const along=measured.clone().setZ(0);
+  if(usableDirection(along)){
+    along.normalize();
+    const across=new Vector3(-along.y,along.x,0);
+    const parallel=Math.max(0,second.dot(along));
+    const limit=parallel*Math.tan(MathUtils.degToRad(1.5));
+    const offset=MathUtils.clamp(second.dot(across),-limit,limit);
+    second.copy(along).multiplyScalar(parallel).addScaledVector(across,offset);
+  }
+  second.z=measured.z;
+  const fore=projectLink(second,lower.length());
+  // A common turn in the image preserves elbow flexion. Minimize the two
+  // landmark residuals together, giving the wrist priority in signing space.
+  const tip=first.clone().add(fore);
+  const cosine=first.x*elbow.x+first.y*elbow.y+3*(tip.x*wrist.x+tip.y*wrist.y);
+  const sine=first.x*elbow.y-first.y*elbow.x+3*(tip.x*wrist.y-tip.y*wrist.x);
+  const turn=MathUtils.clamp(Math.atan2(sine,cosine),-Math.PI/24,Math.PI/24);
+  const normal=new Vector3(0,0,1);
+  return [first.applyAxisAngle(normal,turn),fore.applyAxisAngle(normal,turn)];
+}
+
+// Each metacarpal starts inside the palm, away from the tracked wrist. Turn
+// about the registered normal to match the observed knuckle spread while
+// retaining the calibrated middle axis, palm normal and finger lengths.
+function knuckleSpread(bones,s,h,move) {
+  if(![0,5,9,17].every(i=>h[i]))return;
+  const along=difference(h[9],h[0]),normal=along.clone().cross(difference(h[5],h[17]));
+  if(!usableDirection(normal))return;
+  normal.normalize();
+  const id=n=>n+'.'+s,wrist=worldPoint(bones[id('hand')]);
+  const scale=worldPoint(bones[id('middle1')]).distanceTo(wrist)/along.length();
+  for(const [name,j] of [['index',5],['ring',13],['pinky',17]]){
+    if(!h[j])continue;
+    const meta=id(name+'Meta'),base=worldPoint(bones[meta]);
+    const observed=difference(h[j],h[0]).multiplyScalar(scale).add(wrist).sub(base);
+    const current=difference(worldPoint(bones[id(name+'1')]),base);
+    const from=current.clone().projectOnPlane(normal),to=observed.projectOnPlane(normal);
+    if(!usableDirection(from)||!usableDirection(to))continue;
+    const angle=Math.atan2(normal.dot(from.clone().cross(to)),from.dot(to));
+    const target=current.clone().applyAxisAngle(normal,MathUtils.clamp(angle,-Math.PI/10,Math.PI/10));
+    move(meta,current,target,normal,normal);
+  }
+}
+
 function faceFromPoints(f,blend) {
   const dist=(a,b)=>f[a]&&f[b]?f[a].distanceTo(f[b]):null;
   const ratio=(a,b,c,d)=>{const x=dist(a,b),y=dist(c,d);return x!==null&&y>1e-6?x/y:null;};
@@ -102,7 +169,7 @@ function faceFromPoints(f,blend) {
     jaw:unit(value(['jawOpen'],lips===null?0:(lips-.025)*2.8)),
     brow:unit(value(['browInnerUp','browOuterUpLeft','browOuterUpRight'],brows===null?0:(brows-.3)*2.4)),
     smile:unit(value(['mouthSmileLeft','mouthSmileRight'],smile===null?0:(smile-.32)*5)),
-    lookX:signed(['eyeLookInLeft','eyeLookOutRight'],['eyeLookOutLeft','eyeLookInRight'],mean(looks.map(x=>x[0]))),
+    lookX:signed(['eyeLookOutLeft','eyeLookInRight'],['eyeLookInLeft','eyeLookOutRight'],mean(looks.map(x=>x[0]))),
     lookY:signed(['eyeLookUpLeft','eyeLookUpRight'],['eyeLookDownLeft','eyeLookDownRight'],mean(looks.map(x=>x[1]))),
   };
 }
@@ -111,9 +178,9 @@ let reference;
 export function capturePose(frame,source='',caption='') {
   if (!frame || frame.xy?.length!==553 || frame.usable?.length!==553 ||
       !(frame.width>0 && frame.height>0 && Number.isFinite(frame.width/frame.height))) return null;
-  const pose=region(frame,0,33,frame.world?.pose,[[11,12],[11,13],[12,14],[23,24]]);
-  const face=region(frame,33,478,null,[]);
-  const hands=[511,532].map((s,i)=>region(frame,s,21,frame.world?.hands?.[i],[[0,5],[0,9],[0,17],[5,17]]));
+  const body=region(frame,0,33,frame.world?.pose,[[11,12],[11,13],[12,14],[23,24]]);
+  const pose=body.points,face=region(frame,33,478,null,[]).points;
+  const hands=[511,532].map((s,i)=>region(frame,s,21,frame.world?.hands?.[i],[[0,5],[0,9],[0,17],[5,17]]).points);
   const rig=reference??=createAvatarRig(Three);
   rig.apply({pose:'neutral',autoBlink:false});
   const {bones}=rig, rotations={}, channels={};
@@ -127,18 +194,70 @@ export function capturePose(frame,source='',caption='') {
   if (hipWidth) move('pelvis',between('thigh.R','thigh.L'),hipWidth,up,torsoUp??up);
   if (shoulderWidth) move('chest',between('upperArm.R','upperArm.L'),shoulderWidth,
     between('pelvis','neck'),torsoUp??up);
-  const eyeL=midpoint(face[263],face[362])??pose[2],eyeR=midpoint(face[33],face[133])??pose[5];
+  const actorShoulders=between('upperArm.R','upperArm.L');
+  const scale=shoulderWidth && projectedLength(shoulderWidth)>1e-5
+    ? projectedLength(actorShoulders)/projectedLength(shoulderWidth) : null;
+  const faceEyeL=midpoint(face[263],face[362]),faceEyeR=midpoint(face[33],face[133]);
+  const [eyeL,eyeR]=faceEyeL&&faceEyeR ? [faceEyeL,faceEyeR] : [pose[2],pose[5]];
   // MediaPipe pose uses 2 = left eye and 5 = right eye.
-  const faceUp=difference(face[10],face[152])??difference(midpoint(eyeL,eyeR),midpoint(pose[9],pose[10]));
+  const bodyEyes=midpoint(pose[2],pose[5]);
+  const faceUp=difference(face[10],face[152])??difference(bodyEyes,midpoint(pose[9],pose[10]));
   move('head',between('eye.R','eye.L'),difference(eyeL,eyeR),
     up.clone().applyQuaternion(worldRotation(bones.head)),faceUp);
+  if(rotations.head && scale && body.metricScale>0 && bodyEyes && finite3(frame.world?.pose?.[2]) && finite3(frame.world.pose[5])){
+    const eyes=midpoint(eyeL,eyeR);
+    const shoulderCenter=midpoint(worldPoint(bones['upperArm.L']),worldPoint(bones['upperArm.R']));
+    const eyeCenter=midpoint(worldPoint(bones['eye.L']),worldPoint(bones['eye.R']));
+    const measured=eyes.clone().sub(shoulders).multiplyScalar(scale).add(shoulderCenter);
+    measured.z=(bodyEyes.z-shoulders.z)*scale+shoulderCenter.z;
+    // Move the head through the neck before restoring the captured gaze axis.
+    // Rotating the eyeballs themselves would corrupt the facial expression.
+    const head=worldPoint(bones.head),neck=worldPoint(bones.neck);
+    const length=between('neck','head'),goal=measured.sub(eyeCenter).add(head).sub(neck);
+    const next=projectLink(goal,length.length());
+    if(usableDirection(next) && usableDirection(length)){
+      const original=worldRotation(bones.head);
+      const swing=new Quaternion().setFromUnitVectors(length.clone().normalize(),next.normalize());
+      const limited=new Quaternion().rotateTowards(swing,MathUtils.degToRad(32));
+      move('neck',length,length.clone().applyQuaternion(limited));
+      bones.head.quaternion.copy(worldRotation(bones.head.parent).invert().multiply(original)).normalize();
+      rotations.head=bones.head.quaternion.toArray();
+    }
+  }
   for (const [i,s] of ['L','R'].entries()) {
-    const id=n=>n+'.'+s, arm=difference(pose[13+i],pose[11+i]), fore=difference(pose[15+i],pose[13+i]);
-    move(id('upperArm'),between(id('upperArm'),id('forearm')),arm,between(id('forearm'),id('hand')),fore);
-    move(id('forearm'),between(id('forearm'),id('hand')),fore);
     const h=hands[i];
+    const id=n=>n+'.'+s,shoulder=pose[11+i],elbow=pose[13+i];
+    const distal=pose[15+i]??pose[17+i]??pose[19+i]??pose[21+i];
+    const wrist=pose[15+i]?.clone()??(h[0] && distal ? distal.clone() : null);
+    // Body and hand detectors have different Z origins. Take image XY from
+    // the hand wrist where observed and keep body depth for arm positioning.
+    if(wrist && h[0]){wrist.x=h[0].x;wrist.y=h[0].y;}
+    let arm=difference(elbow,shoulder),fore=difference(wrist,elbow);
+    const upper=between(id('upperArm'),id('forearm')),lower=between(id('forearm'),id('hand'));
+    const calibrated=scale && body.metricScale>0 && [11,12,13+i].every(n=>finite3(frame.world?.pose?.[n]));
+    const landmarks=[11+i,13+i,15+i];
+    const depth=body.metricScale>0 && landmarks.every(n=>finite3(frame.world?.pose?.[n])) ||
+      landmarks.every(n=>Number.isFinite(nativeZ(frame,n)));
+    if(pose[15+i] && usableDirection(arm) && usableDirection(fore) && depth){
+      // Native morphs use flexion relative to the authored bent bind pose.
+      // Measure the observed chain before adapting its lengths to the avatar.
+      const bind=n=>vector(rig.rest.get(id(n)).position);
+      const bindUpper=bind('forearm').sub(bind('upperArm')),bindFore=bind('hand').sub(bind('forearm'));
+      channels[id('forearm')]={flex:MathUtils.radToDeg(arm.angleTo(fore)-bindUpper.angleTo(bindFore))};
+    }
+    if(calibrated && arm){
+      const measuredElbow=arm.clone().multiplyScalar(scale);
+      if(wrist && finite3(frame.world.pose[15+i])){
+        [arm,fore]=registeredArm(upper,lower,measuredElbow,difference(wrist,shoulder).multiplyScalar(scale));
+      }else{
+        arm=projectLink(measuredElbow,upper.length());
+      }
+    }
+    move(id('upperArm'),upper,arm,lower,fore);
+    move(id('forearm'),between(id('forearm'),id('hand')),fore);
     move(id('hand'),between(id('hand'),id('middle1')),difference(h[9],h[0]),
       between(id('pinky1'),id('index1')),difference(h[5],h[17]));
+    knuckleSpread(bones,s,h,move);
     for (const [digit,d] of digits.entries()) for (let j=0;j<3;j++) {
       const index=1+4*digit+j, boneId=id(d+(j+1)), link=difference(h[index+1],h[index]);
       const rest=rig.rest.get(boneId);

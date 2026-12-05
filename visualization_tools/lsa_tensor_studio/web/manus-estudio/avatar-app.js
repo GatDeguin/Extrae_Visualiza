@@ -5,6 +5,7 @@ import {attachHandPanel,getHandJoint} from './studio-hands.js';
 import {actors,native,regions,frames,commonClips,initialState,matchClip,poseDocument,parsePoseFile,fold} from './studio-session.js';
 import {capturePose} from './lsa-capture.js';
 import {createCapturePlayback} from './capture-playback.js';
+import {observedSlotForJoint} from './h553-inspection.js';
 
 drawIcons();
 const $=id=>document.getElementById(id);
@@ -15,6 +16,7 @@ const rawAxes=['x','y','z'].map(k=>({id:k,label:'Rotación local '+k.toUpperCase
 const route=new URLSearchParams(location.search);
 const linked=route.get('lsa')==='1' && window.parent!==window;
 let following=linked,latest=null,displayed=null,activeSurface=true;
+let selectedH553=null;
 const capturePlayback=createCapturePlayback();
 let presentation=null,exportingPose=false;
 const firstId=actors.some(a=>a.id===route.get('actor'))?route.get('actor'):'female';
@@ -55,11 +57,37 @@ function slider(node,id,row,value,format,change){
 function runtimeState(useDisplay=true){
   const capture=useDisplay && following && state.capture ? presentation?.capture ?? state.capture : state.capture;
   return {...state,capture,face:capture && capture.face!==state.capture?.face?{...state.face,...capture.face}:state.face,
+    sampleIndex:state.capture?.frame_index,sampleTime:state.capture?.timestamp_us,followingCapture:following,
+    sampleNotice:useDisplay && following ? presentation?.notice ?? '' : '',
+    handSurfaceFrame:useDisplay&&following&&state.capture?displayed?.frame:null,
     rawBones:state.rawByActor[appearance.variant]||{},waitingForCapture:following&&!capture};
 }
-function update(){if(!exportingPose)viewer?.applyState(runtimeState());}
+function surfaceStatus(){$('hdSurfaceStatus').textContent=following?viewer?.handSurfaceStatus()||'':'';}
+function update(){if(!exportingPose){viewer?.applyState(runtimeState());surfaceStatus();}}
+function syncInspection(){
+  const available=Boolean(following&&activeSurface&&displayed?.frame&&state.capture);
+  const enabled=available&&$('h553Inspection').checked;
+  $('h553Tools').hidden=!available;
+  for(const id of ['h553Options','h553Legend','h553Readout'])$(id).hidden=!enabled;
+  if(!enabled)$('h553Readout').textContent='';
+  viewer?.setInspection(enabled?{frame:displayed.frame,capture:state.capture,region:$('h553Region').value,slot:selectedH553}:null);
+}
+function selectH553(slot){
+  selectedH553=slot;
+  if(slot!==null){
+    $('h553Inspection').checked=true;
+    const r=slot<33?'pose':slot<511?'face':slot<532?'left':'right';
+    if(!['all',r].includes($('h553Region').value))$('h553Region').value=r;
+  }
+  syncInspection();
+}
+function shareH553(slot){
+  selectH553(slot);
+  window.parent.postMessage({type:'lsa:point-changed',slot},location.origin);
+}
 function captureStatus() {
   const c=state.capture;
+  $('visualExport').hidden=!(following && c?.support.some(Boolean));
   $('captureStatus').textContent=c?[(following?'':'Copia · ')+c.source,
     c.frame_index==null?'':'Cuadro '+c.frame_index,c.time_valid===false?'Tiempo sin validar':c.timestamp_us==null?'':fmt(c.timestamp_us/1e6)+' s',
     c.segment_id==null?'':'Segmento '+c.segment_id].filter(Boolean).join(' · '):
@@ -68,6 +96,7 @@ function captureStatus() {
   $('captureNotice').textContent=following ? presentation?.notice||'' : '';
   $('captureSupport').textContent=c?['Cuerpo','Rostro','Mano izq.','Mano der.'].map((label,i)=>
     label+' '+(c.support[i]?c.support[i]+'/'+[33,478,21,21][i]:'sin observación')).join(' · '):'';
+  syncInspection();
 }
 function applyCapture(){
   if(!ready||!following||!activeSurface)return;
@@ -91,15 +120,26 @@ function setFollowing(next,refreshInspector=true){
 if(linked){
   document.body.classList.add('lsa-linked','is-following');$('capturePanel').hidden=false;
   $('followCapture').onclick=()=>setFollowing(true);$('editCapture').onclick=()=>setFollowing(false);
+  $('h553Inspection').onchange=syncInspection;$('h553Region').onchange=syncInspection;
   window.addEventListener('message',e=>{
     if(e.source!==window.parent || e.origin!==location.origin)return;
     const data=e.data;
     if(data?.type==='lsa:visibility' && typeof data.visible==='boolean'){
       activeSurface=data.visible;viewer?.setVisible(activeSurface);
-      if(!activeSurface){capturePlayback.reset();displayed=null;presentation=null;}
+      if(!activeSurface){capturePlayback.reset();displayed=null;presentation=null;syncInspection();}
       if(activeSurface&&displayed!==latest)applyCapture();
+    }else if(data?.type==='lsa:focus' && ready && activeSurface &&
+      ['torso','body','face','hand.L','hand.R'].includes(data.focus) && activeFocus!==data.focus){
+      const target=data.focus;
+      run('Encuadrando la región…',async()=>{
+        if(target==='face')showPage('face');
+        else if(!target.startsWith('hand.') && ['hands','face'].includes(activeTab))showPage('pose');
+        await focus(target);
+      });
     }else if(data?.type==='lsa:frame'){
       latest=data.frame?data:null;applyCapture();
+    }else if(data?.type==='lsa:point' && (data.slot===null || Number.isInteger(data.slot)&&data.slot>=0&&data.slot<553)){
+      selectH553(data.slot);
     }
   });
   // An edit starts a local copy. Orbit, layers, model changes, HD and exports
@@ -299,7 +339,9 @@ function showPage(tab){
   activeTab=tab;pressed('[data-tab]','tab',tab);nodes('[data-page]').forEach(p=>p.hidden=p.dataset.page!==tab);syncURL();
 }
 function markFocus(key){
+  surfaceStatus();
   activeFocus=key;pressed('[data-focus]','focus',key);
+  if(linked && activeSurface)window.parent.postMessage({type:'lsa:focus-changed',focus:key},location.origin);
   const base=key==='part'&&selectedStructure?selectedStructure.name:frames[key]||'Cuerpo completo';
   $('frameTitle').textContent=base+(viewer?.handDetailSide()&&key.startsWith('hand.')?' · HD':'');
 }
@@ -366,6 +408,11 @@ $('atlasSearch').oninput=e=>{
 $('isolate').onclick=()=>{if(selectedStructure){viewer.isolateStructure(selectedStructure.id);isolated=true;$('showAll').hidden=false;markFocus('part');}};
 $('showAll').onclick=()=>{clearSelection();const key=viewer.handDetailSide()?handsId(activeSide):'body';viewer.frame(key,false);markFocus(key);};
 function pickedJoint(id){
+  if(linked&&following){
+    const filter=$('h553Region').value,handFocus={'hand.L':'left','hand.R':'right'}[activeFocus];
+    const slot=observedSlotForJoint(id,displayed?.frame,viewer.handDetailSide(),filter==='all'?handFocus:filter);
+    if(slot!==null)shareH553(slot);
+  }
   const finger=/^(thumb|index|middle|ring|pinky)([123])\.([LR])$/.exec(id);
   if(finger&&(activeTab==='hands'||viewer.handDetailSide())){
     activeSide=finger[3]==='L'?'left':'right';showPage('hands');handPanel.selectJoint(['thumb','index','middle','ring','pinky'].indexOf(finger[1]),+finger[2]-1);viewer.select(id);
@@ -385,18 +432,22 @@ async function save(kind){
   if(following&&!state.capture?.support.some(Boolean)){tell('Esperá un cuadro con puntos observados para exportar.');return;}
   if(kind==='pose'){download(new Blob([JSON.stringify(poseDocument(state,appearance.variant,state.capture?null:currentClip),null,2)],{type:'application/json'}),base+'-pose.json');return;}
   if(['anatomy','handAnatomy'].includes(kind)&&!isolated&&Object.values(layers).every(v=>!v)){tell('Activá una capa para exportarla.');return;}
+  const visual=kind==='visual';
+  const exportState=runtimeState(visual);
+  const modelKind=visual?(viewer.handDetailSide()?'hand':'skin'):kind;
   await run('Preparando la descarga…',async()=>{
     if(kind==='image')download(await viewer.image(),base+'.png');
     else{const suffix={complete:'completo',skin:'en-pose',anatomy:'anatomia',hand:'mano-'+activeSide,handAnatomy:'anatomia-mano-'+activeSide};
       exportingPose=true;
       try{
-        viewer.applyState(runtimeState(false));
-        download(await viewer.exportModel(kind,state.movement==='none'?null:state.movement,currentClip?.duration),base+'-'+suffix[kind]+'.glb');
+        viewer.applyState(exportState);
+        const name=visual?suffix[modelKind]+'-ajuste-visual-'+exportState.sampleIndex:suffix[kind];
+        download(await viewer.exportModel(modelKind,exportState.movement==='none'?null:exportState.movement,currentClip?.duration),base+'-'+name+'.glb');
       }finally{exportingPose=false;update();}}
     tell('Descarga preparada.');
   });
 }
-for(const [id,kind] of Object.entries({completeExport:'complete',modelExport:'skin',atlasExport:'anatomy',pngExport:'image',poseExport:'pose',savePose:'pose',handExport:'hand',handAtlasExport:'handAnatomy'}))$(id).onclick=()=>save(kind);
+for(const [id,kind] of Object.entries({completeExport:'complete',modelExport:'skin',visualExport:'visual',atlasExport:'anatomy',pngExport:'image',poseExport:'pose',savePose:'pose',handExport:'hand',handAtlasExport:'handAnatomy'}))$(id).onclick=()=>save(kind);
 $('openPose').onclick=()=>$('poseFile').click();
 $('poseFile').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -414,7 +465,8 @@ $('poseFile').onchange=async e=>{
 };
 async function start(){
   busy();makeHands();
-  viewer=await createAvatarViewer($('avCanvas'),{joint:pickedJoint,structure:showStructure,message:tell,signing:linked},appearance);
+  viewer=await createAvatarViewer($('avCanvas'),{joint:pickedJoint,point:shareH553,structure:showStructure,message:tell,signing:linked,
+    inspection(readout){$('h553Readout').textContent=readout;}},appearance);
   info=viewer.actorInfo();$('engine').textContent=viewer.engine;drawModelInfo();buildJoints();syncFace();rebuildClips();
   update();viewer.setLight(light);viewer.setExposure(exposure);viewer.setFinish(finish);applyStudio();
   ready=true;handPanel.refresh();clearSelection();syncExports();

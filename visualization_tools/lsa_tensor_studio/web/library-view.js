@@ -86,7 +86,7 @@ export function createLibrary(byId, openPackage, formatPackage) {
       info.textContent = [ref.clip_id, referenceSummary(ref), formatPackage(item)].filter(Boolean).join(' · ');
       button.append(name, info);
       if (ref.corpus) button.title = 'Abrir en Estudio MANUS';
-      button.addEventListener('click', () => openPackage(item.id, { focus: true, view: ref.corpus ? 'manus' : undefined }));
+      button.addEventListener('click', () => openPackage(item.id, { focus: true, view: ref.corpus ? 'model' : undefined }));
       li.append(button);
       return li;
     }));

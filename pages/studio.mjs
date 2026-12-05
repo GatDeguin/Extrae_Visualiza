@@ -7,7 +7,7 @@ import {setupCorpus} from './corpus-browser.mjs';
 import {corpusNames} from './corpus.mjs';
 import {frameAt,sequenceFrame} from './corpus-sequence.mjs';
 import {createPoseLibrary} from './manus-poses.mjs';
-import {setupRecorder} from './record-viewport.mjs';
+import {setupAvatarRecording} from './record-viewport.mjs';
 import {readCues,captionAt} from './subtitulos.mjs';
 import {profileFromFrame,validateProfile,applyProfile} from './profiles.mjs';
 import {demoDuration, demoFrame, detectedFrame, regionTensor, relationsFor} from './frames.mjs';
@@ -23,13 +23,12 @@ const regionNames = {hand_left:'Mano izquierda',hand_right:'Mano derecha',palm_l
   brow_left:'Ceja izquierda',brow_right:'Ceja derecha',iris_left:'Iris izquierdo',iris_right:'Iris derecho'};
 const components = ['pose','face','hand_left','hand_right'];
 const colors = ['#9acde8','#f0b595','#7fe4bd','#f5a6d3'];
-const studio = createStudioBridge(byId('pane-manus'));
 let model, activeView, sourceLabel = '';
+const studio = createStudioBridge(byId('pane-manus'),{mount:byId('model'),getModel:()=>model});
 const showAvatarMode=createAvatarWorkspace(byId('avatar-workspace'),view=>setAvatarView(view,true));
-const recorder = setupRecorder(
-  () => activeView === 'puntos' ? byId('model').querySelector('canvas') : studio.recordingCanvas(),
-  byId('record-avatar'), byId('record-status'), () => studio.releaseRecordingCanvas()
-);
+const recorder=setupAvatarRecording({getMode:()=>activeView,getModel:()=>model,studio,
+  caption:()=>({frameIndex:String(frame?.frame_index??''),timestampUs:String(frame?.timestamp_us??''),text:byId('caption').textContent}),
+  captionNode:byId('caption'),button:byId('record-avatar'),status:byId('record-status')});
 const solver=createPoseDerivatives(), samplePixels=createOpticalSampler();
 const calibration=setupCalibration(overlay,()=>frame,()=>{if(frame){plot(frame);showMeasurements(frame);}});
 let lastOptical=-Infinity, costSamples=[], hubProvenance=null, personalProfile=null;
@@ -49,6 +48,7 @@ function setAvatarView(view, syncUrl = false) {
     if (!model) {
       model = createModel3D(byId('model'));
       model.setView?.(url.searchParams.get('vista'), url.searchParams.get('angulo'));
+      studio.syncModel();
     }
     model.update(frame, topology);
     model.resize();

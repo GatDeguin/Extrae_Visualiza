@@ -2,7 +2,19 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {demoFrame, detectedFrame, regionTensor, relationsFor} from '../pages/frames.mjs';
-import {createStudioBridge} from '../visualization_tools/lsa_tensor_studio/web/studio-bridge.js';
+import {avatarModeFromRoute,createStudioBridge} from '../visualization_tools/lsa_tensor_studio/web/studio-bridge.js';
+import {sameSample} from '../pages/record-viewport.mjs';
+
+test('las rutas antiguas conservan representación y encuadre, y ambas vistas comparten la referencia al cuadro',()=>{
+  for(const [route,mode] of [['','personaje'],['view=avatar','puntos'],['view=manus','personaje'],
+    ['ejercicio=pinch&vista=left','puntos'],['view=avatar&modo=comparar','comparar']]){
+    assert.equal(avatarModeFromRoute(new URLSearchParams(route)),mode);
+  }
+  const id={frameIndex:'14',timestampUs:'33367'};
+  assert.ok(sameSample(id,{...id}));
+  assert.ok(!sameSample(id,{...id,timestampUs:'33368'}));
+  assert.ok(!sameSample(id,{...id,frameIndex:'15'}));
+});
 
 test('el ejemplo anima las dos manos y conserva los 553 slots del extractor', () => {
   const face=JSON.parse(readFileSync(new URL('../pages/canonical-face.json',import.meta.url)));
@@ -39,7 +51,10 @@ test('MANUS reutiliza su ventana y recibe el último cuadro al cargar o volver a
     ownerDocument: {defaultView: window, createElement: () => iframe},
     append: el => children.push(el), querySelector: () => status,
   };
-  const studio = createStudioBridge(host);
+  const picked=[],focused=[];
+  const mount=new EventTarget();
+  const model={selectPoint:id=>picked.push(id),setView:key=>focused.push(key)};
+  const studio = createStudioBridge(host,{mount,getModel:()=>model});
   const frame = {index: 4}, next = {index: 7};
   studio.update(frame, 'Ejemplo', 'Primera seña');
   assert.equal(children.length, 0);
@@ -75,5 +90,20 @@ test('MANUS reutiliza su ventana y recibe el último cuadro al cargar o volver a
   studio.setVisible(true);
   assert.equal(children.length, 1);
   assert.deepEqual(messages.at(-1).data, {type: 'lsa:frame', frame: next, source: 'Webcam', caption: '', playing:false, stream:'Webcam'});
+  const signal=(type,detail)=>mount.dispatchEvent(Object.assign(new Event(type),{detail}));
+  signal('avatar-focus','left');
+  assert.deepEqual(messages.at(-1).data,{type:'lsa:focus',focus:'hand.L'});
+  signal('avatar-point',519);
+  assert.equal(picked.at(-1),519);
+  assert.deepEqual(messages.at(-1).data,{type:'lsa:point',slot:519});
+  for(const data of [{type:'lsa:focus-changed',focus:'face'},{type:'lsa:point-changed',slot:38}]){
+    window.dispatchEvent(Object.assign(new Event('message'),{data,source:child,origin:url.origin}));
+  }
+  assert.equal(focused.at(-1),'face');
+  assert.equal(picked.at(-1),38);
+  studio.setPoint(553);
+  assert.equal(picked.at(-1),38);
+  studio.update(null,'Otro','');
+  assert.equal(picked.at(-1),null);
 });
 

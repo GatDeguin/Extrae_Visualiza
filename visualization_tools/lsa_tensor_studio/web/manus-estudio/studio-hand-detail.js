@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import {HandRig} from './kinematics.js';
+import {HandRig,DIGITS} from './kinematics.js';
 import {createAtlasHandMaterial,attachHandThickness} from './skin.js';
 import {createAnatomy} from './anatomy.js';
 import {updateTissue} from './tissue.js';
+import {capturedSurfaceCues,applyCapturedRoll} from './capture-surface.js';
 import {resolvedHand} from './studio-hands.js';
 import {driveDetailHand} from './lsa-capture.js';
 
@@ -53,7 +54,15 @@ export async function createHandDetail({loader,renderer,side}){
   skinMeshes.forEach(m=>{m.frustumCulled=false;m.material=skin.skin;m.castShadow=true;m.receiveShadow=true;});
   const rig=new HandRig(hand,table[side]);const turn=new THREE.Quaternion(),baseNormal=skin.skin.normalScale.clone();
   const layers={bones:true,tendons:true,muscles:true};let anatomy=null,items=[],selected=null,mode='skin',tone=toneDefault;
-  let lastPose='',lastCapture=null;
+  let lastPose='',lastCapture=null,lastSurfaceFrame=null,surfaceStatus='';
+  const distal=DIGITS.map(d=>{
+    const prefix=d==='thumb'?d:d+'-finger';
+    const bone=rig.bones.get(prefix+'-phalanx-distal'),tip=rig.bones.get(prefix+'-tip');
+    if(!bone||tip?.parent!==bone)return null;
+    // In local space T*R*S puts this vector on the exact bone-to-tip axis.
+    const axis=tip.position.clone().multiply(bone.scale);
+    return axis.lengthSq()>1e-12?{bone,axis:axis.normalize()}:null;
+  });
   const sideDefault=body=>({female:2,male:0,sophia:1,daniel:1,mia:2,ethan:1}[body]??1);
   function ensureAnatomy(){
     if(anatomy)return;
@@ -68,15 +77,23 @@ export async function createHandDetail({loader,renderer,side}){
     const nextTone=h.tone??(Number.isInteger(state.characterTone)?Math.min(3,Math.max(0,state.characterTone)):sideDefault(state.variant||state.actor||state.character));
     if(nextTone!==tone){tone=nextTone;skin.setTone(tone);}
     const capture=state.hands?.[side]?.enabled?null:state.capture;
-    if(key===lastPose && capture===lastCapture)return;
-    lastPose=key;lastCapture=capture;
+    const frame=capture?state.handSurfaceFrame:null;
+    if(key===lastPose && capture===lastCapture&&frame===lastSurfaceFrame)return;
+    lastPose=key;lastCapture=capture;lastSurfaceFrame=frame;
     rig.apply(capture?'straight':h.preset,capture?null:h.overrides);
     const mirror=side==='right'?1:-1;
     for(const [bone,id] of rig.jointMap)if(!capture&&id.joint===0&&h.spread[id.digit]&&(bone.name==='thumb-metacarpal'||bone.name.endsWith('phalanx-proximal'))){
       bone.quaternion.premultiply(turn.setFromAxisAngle(Y,mirror*THREE.MathUtils.degToRad(h.spread[id.digit])));
     }
     if(capture)driveDetailHand(rig,side,capture.hands[side==='left'?0:1]);
-    updateTissue(skinMeshes,rig,h.preset,h.overrides,h.spread);
+    const cues=capturedSurfaceCues(frame,side);
+    const turns=applyCapturedRoll(distal,cues,turn);
+    const lift=updateTissue(skinMeshes,rig,h.preset,h.overrides,h.spread,cues?.opposition);
+    const changes=[];
+    if(lift>1e-5)changes.push('oposición del pulgar');
+    if(turns)changes.push('giro distal en '+turns+'/5 dedos');
+    surfaceStatus=!frame?'':changes.length?'Superficie HD estimada · '+changes.join(' · '):
+      cues?'Superficie HD · sin ajuste en este cuadro':'Superficie HD · sin derivada con soporte suficiente';
     root.updateWorldMatrix(true,true);skeletons.forEach(s=>s.update());anatomy?.update();
   }
   function setMode(next){
@@ -126,7 +143,7 @@ export async function createHandDetail({loader,renderer,side}){
     for(const img of images)img.close?.();for(const sk of skeletons)sk.dispose();root.clear();
   }
   rig.apply('rest');root.updateWorldMatrix(true,true);
-  return {root,meshes:visibleMeshList,applyState,setMode,showLayer,structures(){ensureAnatomy();return items;},isolateStructure,releaseStructure,pickJoint,pickStructure,exportModel,dispose,
+  return {root,meshes:visibleMeshList,applyState,setMode,showLayer,surfaceStatus:()=>surfaceStatus,structures(){ensureAnatomy();return items;},isolateStructure,releaseStructure,pickJoint,pickStructure,exportModel,dispose,
     jointWorld(id,target=new THREE.Vector3()){const bone=rig.bones.get(mapName(id,side));return bone?bone.getWorldPosition(target):null;},
     center(target=new THREE.Vector3()){return bounds().getCenter(target);},span(){const size=bounds().getSize(measure);return Math.max(.018,size.x,size.y,size.z);},
     setFinish:skin.setFinish,setStudio({detail=1}={}){skin.skin.normalScale.copy(baseNormal).multiplyScalar(detail);}};

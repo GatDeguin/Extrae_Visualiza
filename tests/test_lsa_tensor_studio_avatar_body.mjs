@@ -33,6 +33,23 @@ function recording() {
 
 const near = (actual, expected) => assert(Math.abs(actual - expected) < 1e-7, `${actual} != ${expected}`);
 
+test('el cuerpo 2D conserva la relación de aspecto, excluye las máscaras y publica su espacio real',()=>{
+  const f=recording();
+  delete f.world;
+  f.sample_aspect_num=2;f.sample_aspect_den=1;
+  f.usable=Uint8Array.from(f.usable);
+  f.usable[15]=0;
+  f.native_valid=f.native_xyz.map(p=>p?[1,1,1]:[0,0,0]);
+  f.native_valid[14][1]=0;
+  f.native_valid[16][2]=0;
+  const {positions,local}=projectFrame(f,'pose');
+  assert.equal(local,false);
+  near(positions[11].x,(f.xy[11][0]-.5)*2);
+  near(positions[11].y,.5-f.xy[11][1]);
+  assert.equal(positions[14],null);assert.equal(positions[15],null);
+  near(positions[16].z,0);assert.equal(positions[511],null);
+});
+
 test('skull vault preserves the recorded face boundary while staying under the hair at the temples', () => {
   const z = new Vector3(0, 0, 1);
   const frame = {x: new Vector3(1, 0, 0), y: new Vector3(0, 1, 0), z};

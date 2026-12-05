@@ -6,8 +6,7 @@ const unit = value => Math.min(1, Math.max(0, value));
 const average = (a,b,c) => (a + b + c) / 3;
 const fingerJoints = ['MCP','PIP','DIP'];
 const thumbJoints = [null,'MCP','IP'];
-
-export function updateTissue(meshes, rig, preset, overrides = [], spread = []) {
+export function updateTissue(meshes, rig, preset, overrides = [], spread = [], opposition = null) {
   const neutral = rig.values('rest');
   const base = rig.values(preset);
   const flex = [];
@@ -33,16 +32,23 @@ export function updateTissue(meshes, rig, preset, overrides = [], spread = []) {
   }
   const thumbSpread = unit(Math.abs(spread?.[0] || 0) / 22);
   const pinch = Math.sqrt(flex[0] * flex[1]);
-  values.set('Thenar', unit(.69*flex[0] + .31*pinch + .29*thumbSpread));
+  const thenar=unit(.69*flex[0] + .31*pinch + .29*thumbSpread);
+  const lift=Number.isFinite(opposition)?(1-thenar)*unit(opposition)*.65:0;
+  values.set('Thenar',thenar+lift);
   values.set('Hypothenar', unit(.70*flex[4] + .30*flex[3]));
+  let appliedLift=0;
   for (const mesh of meshes) {
     const dictionary = mesh.morphTargetDictionary;
     if (!dictionary || !mesh.morphTargetInfluences) continue;
     for (const [name,value] of values) {
       const target = dictionary[name];
-      if (target !== undefined) mesh.morphTargetInfluences[target] = value;
+      if (target !== undefined) {
+        mesh.morphTargetInfluences[target] = value;
+        if(name==='Thenar')appliedLift=lift;
+      }
     }
   }
+  return appliedLift;
 }
 
 // The CPU renderer uses a prefix of the source vertex table for its lower LOD.

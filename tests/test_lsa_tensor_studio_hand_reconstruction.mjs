@@ -49,6 +49,19 @@ test('causal output fits straight shafts, exposes pivots and never modifies obse
   JSON.stringify(hand,(_,v)=>{if(typeof v==='number') assert(Number.isFinite(v)); return v;});
 });
 
+test('una palma observada conserva la reconstrucción causal si falta el ajuste archivado',()=>{
+  const solver=createHandReconstructor(), right=rawHand(1);
+  const source=sample(2,null,right,{hand_motion:[null,null]});
+  const original=JSON.stringify(source.frame);
+  const [left,hand]=update(solver,source);
+  assert.equal(left,null);
+  assert.equal(hand.solver,'browser-causal');
+  assert.equal(hand.supportedPoints,21);
+  assert.deepEqual(hand.points,update(createHandReconstructor(),sample(2,null,right))[1].points);
+  assert.equal(JSON.stringify(source.frame),original);
+  assert.deepEqual(update(solver,sample(3,null,null,{hand_motion:[null,null]})),[null,null]);
+});
+
 test('a calibrated set of lengths stays fixed in a hook and independently extended distal phalanx',()=>{
   const solver=createHandReconstructor(),left=rawHand(), lengths=Array.from({length:5},()=>[.031,.023,.016]);
   const calibrated={width:.08,palmLength:.10,lengths};

@@ -34,7 +34,11 @@ export function createAvatarWorkspace(root, onChange) {
   };
 }
 
-export function createStudioBridge(host) {
+const studioFocus={avatar:'torso',pose:'body',face:'face',left:'hand.L',right:'hand.R'};
+const sourceFocus=Object.fromEntries(Object.entries(studioFocus).map(([view,focus])=>[focus,view]));
+const validSlot=slot=>slot===null || Number.isInteger(slot) && slot>=0 && slot<553;
+
+export function createStudioBridge(host, {mount, getModel, onPoint}={}) {
   const document = host.ownerDocument;
   const window = document.defaultView;
   const status = host.querySelector('[role="status"]');
@@ -42,6 +46,7 @@ export function createStudioBridge(host) {
   let visible = false;
   let ready = false;
   let latest = {type: 'lsa:frame', frame: null, source: '', caption: ''};
+  let focus=null, slot=null;
 
   function send(message) {
     iframe?.contentWindow?.postMessage(message, studioUrl.origin);
@@ -49,11 +54,38 @@ export function createStudioBridge(host) {
 
   function synchronize() {
     send({type: 'lsa:visibility', visible});
-    if (visible) send(latest);
+    if (visible) {
+      send(latest);
+      if(focus)send({type:'lsa:focus',focus});
+      if(slot!==null)send({type:'lsa:point',slot});
+    }
   }
 
+  function setPoint(next){
+    if(!validSlot(next) || next===slot)return;
+    slot=next;
+    getModel?.()?.selectPoint?.(slot);
+    onPoint?.(slot);
+    if(ready && (visible || slot===null))send({type:'lsa:point',slot});
+  }
+  mount?.addEventListener('avatar-point',event=>setPoint(event.detail));
+  mount?.addEventListener('avatar-focus',event=>{
+    const next=studioFocus[event.detail];
+    if(!next || next===focus)return;
+    focus=next;
+    if(visible && ready)send({type:'lsa:focus',focus});
+  });
   window.addEventListener('message', event => {
     if (!iframe || event.source !== iframe.contentWindow || event.origin !== studioUrl.origin) return;
+    if(event.data?.type==='lsa:point-changed' && ready && visible){
+      setPoint(event.data.slot);
+      return;
+    }
+    if(event.data?.type==='lsa:focus-changed' && ready && visible && sourceFocus[event.data.focus]){
+      focus=event.data.focus;
+      getModel?.()?.setView?.(sourceFocus[focus]);
+      return;
+    }
     if (event.data?.type !== 'lsa:ready') return;
     ready = true;
     status.hidden = true;
@@ -61,6 +93,11 @@ export function createStudioBridge(host) {
   });
 
   return {
+    setPoint,
+    syncModel(){
+      if(focus)getModel?.()?.setView?.(sourceFocus[focus]);
+      if(slot!==null)getModel?.()?.selectPoint?.(slot);
+    },
     setVisible(selected) {
       if (visible === selected) return;
       visible = selected;
@@ -85,6 +122,7 @@ export function createStudioBridge(host) {
     update(frame, source, caption, playing = Boolean(frame?.playbackOnly), stream = source) {
       if (latest.frame === frame && latest.source === source && latest.caption === caption &&
           latest.playing === playing && latest.stream === stream) return;
+      if(slot!==null && (!frame || (latest.frame && stream!==latest.stream)))setPoint(null);
       latest = {type: 'lsa:frame', frame, source, caption, playing, stream};
       if (visible && ready) send(latest);
     },

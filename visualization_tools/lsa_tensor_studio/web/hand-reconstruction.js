@@ -728,7 +728,10 @@ export function createHandReconstructor() {
     const pooled=state.samples.flat();
     const hands=obs.map((h,s)=>{
       const pre=frame.hand_motion?.[s];
-      if (Array.isArray(frame.hand_motion) && !pre) return null;
+      // An archived solver can lack a profile for an entire segment even
+      // when this frame contains a measured palm. Fit that palm locally,
+      // while an unsupported side stays absent in the archived sequence.
+      if (Array.isArray(frame.hand_motion) && !pre && !bases[s]) return null;
       const external=pre || frame.anthropometry?.hands?.[s];
       const fallback=pooled.length ? pooled : bases.filter(Boolean).map(b=>({width:b.width}));
       const shape=state.fixed[s] && !external?.width ? state.fixed[s] : profile(state.samples[s],fallback,external);
