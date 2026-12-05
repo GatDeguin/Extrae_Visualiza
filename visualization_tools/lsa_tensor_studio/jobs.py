@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import importlib.metadata
 import logging
 import shutil
@@ -78,6 +79,7 @@ class VideoInput:
     subtitle: dict | None
     stride: int
     verified_frames: frozenset[int] | None = None
+    reference_track: dict | None = None
 
 
 def video_input(entry: dict, base: Path = ROOT) -> VideoInput:
@@ -105,19 +107,41 @@ def video_input(entry: dict, base: Path = ROOT) -> VideoInput:
             subtitle = {"text": review["reference"], "provenance": review.get("reference_source"),
                         "clip_id": review.get("id"), "recording": review.get("source_recording"),
                         "split": receipt.get("split"), "published_spans": review.get("published_spans")}
-    if entry.get("subtitle") is not None:
-        text = entry["subtitle"]
+    text = entry.get("subtitle")
+    track = None
+    if entry.get("reference_subtitles"):
+        from .subtitles import parse_cues, SUBTITLE_SCHEMA
+        file = file_path(entry["reference_subtitles"], base)
+        raw = file.read_bytes()
+        kind = file.suffix.lower().lstrip(".")
+        cues = parse_cues(raw.decode("utf-8-sig"), kind)
+        if not cues:
+            raise ValueError("El archivo de referencia está vacío.")
+        joined = " ".join(" ".join(cue["text"].split()) for cue in cues)
+        if text is not None and text != joined:
+            raise ValueError("El texto escrito difiere del archivo de subtítulos elegido.")
+        text = joined
+        track = dict(schema=SUBTITLE_SCHEMA, source="reference_file", format=kind, name=file.name,
+                     offset_ms=0, cues=cues, sha256=hashlib.sha256(raw).hexdigest())
+    if text is not None:
         if not isinstance(text, str) or not text.strip():
             raise ValueError("El subtítulo debe ser texto con contenido.")
         if subtitle and text != subtitle["text"]:
             raise ValueError("El texto difiere del subtítulo del recibo.")
-        subtitle = subtitle or {"text": text, "provenance": "manifiesto_usuario", "clip_id": entry.get("clip_id"),
+        subtitle = subtitle or {"text": text, "provenance": "subtitulos_usuario" if track else "manifiesto_usuario", "clip_id": entry.get("clip_id"),
                                "recording": entry.get("recording"), "split": entry.get("split"),
                                "published_spans": entry.get("published_spans")}
+        if track:
+            subtitle["reference_subtitles_sha256"] = track["sha256"]
+            subtitle["reference_cues_sha256"] = store.identity(track["cues"])
+    if subtitle and entry.get("split") and (entry["split"] not in {"train", "dev", "test"} or entry["split"] != subtitle["split"]):
+        raise ValueError("La partición indicada es inválida o difiere del recibo.")
+    if subtitle and entry.get("recording") and entry["recording"] != subtitle["recording"]:
+        raise ValueError("La grabación indicada difiere del recibo.")
     stride = entry.get("stride", 1)
     if type(stride) is not int or not 1 <= stride <= 300:
         raise ValueError("El paso de muestreo debe ser un entero de 1 a 300.")
-    return VideoInput(path, entry.get("name") or path.name, digest, roi, identity, subtitle, stride)
+    return VideoInput(path, entry.get("name") or path.name, digest, roi, identity, subtitle, stride, reference_track=track)
 
 
 def clock_row(frame, segment: int) -> dict:
@@ -218,9 +242,13 @@ def extract_video(item: VideoInput, root=DEFAULT_OUTPUT, model=DEFAULT_MODEL, pr
     if destination.exists():
         package = store.Package(destination, verify=True)
         write_dataset(destination, package.data, item.subtitle)
+        if item.reference_track:
+            store.write_json(destination / "reference-cues.json", item.reference_track)
         return destination, True
     writer = store.PointWriter(root, identifier, item.name, source, options)
     try:
+        if item.reference_track:
+            store.write_json(writer.staging / "reference-cues.json", item.reference_track)
         stream = video_frames(item.path)
         path = _extract(writer, stream, model, profile, item.roi, item.stride,
                         stop or threading.Event(), progress, live, False, item.subtitle, item.verified_frames)
@@ -628,7 +656,7 @@ class JobRunner:
                 break
             entry = {**entry}
             base = entry.pop("base", ROOT)
-            for key in ("roi", "track_receipt", "stride", "subtitle"):
+            for key in ("roi", "track_receipt", "stride", "subtitle", "reference_subtitles", "recording", "split"):
                 if spec.get(key) is not None:
                     entry.setdefault(key, spec[key])
             name = str(entry.get("name") or Path(entry["path"]).name)

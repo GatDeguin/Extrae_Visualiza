@@ -223,6 +223,14 @@ def get_subtitles(package: packages.Package) -> dict:
         if not isinstance(track, dict) or track.get("schema") != SUBTITLE_SCHEMA or track.get("source") != "attached":
             raise ValueError("La pista adjunta de subtítulos es inválida.")
         return track
+    reference = package.data.get("options", {}).get("subtitle") or {}
+    if reference.get("reference_subtitles_sha256"):
+        track = packages.read_json(package.path / "reference-cues.json")
+        if (track.get("schema") != SUBTITLE_SCHEMA or track.get("source") != "reference_file"
+                or track.get("sha256") != reference["reference_subtitles_sha256"]
+                or packages.identity(track.get("cues")) != reference["reference_cues_sha256"]):
+            raise ValueError("La pista de reproducción difiere de la referencia del paquete.")
+        return track
     track = _published_track(package)
     if track is not None:
         return track

@@ -40,7 +40,7 @@ EXPLORER_WEB = "/explorar/visualization_tools/lsa_tensor_studio/web"
 EXPLORER_FILES = {
     "index.html", "pages/studio.mjs", "pages/studio.css", "pages/profiles.mjs", "pages/frames.mjs",
     "pages/corpus-browser.mjs", "pages/corpus.mjs", "pages/corpus-native.mjs", "pages/corpus-sequence.mjs", "pages/repos-train.mjs",
-    "pages/local-digest.mjs",
+    "pages/local-digest.mjs", "pages/prediction.mjs",
     "pages/datasets/lsat.json", "pages/datasets/lsa64.json", "pages/manus-poses.json", "pages/manus-poses.mjs",
     "pages/topology.json", "pages/canonical-face.json", "pages/calibration.mjs", "pages/record-viewport.mjs",
     "pages/subtitulos.mjs", "pages/evaluacion.html", "pages/evaluacion.mjs", "safari_prototype/site/landmarker.mjs",
@@ -264,6 +264,8 @@ class StudioData:
 
     def card(self, package):
         card = package.card()
+        card["points_sha256"] = package.data["points_sha256"]
+        card["tensor_index_sha256"] = packages.sha256(package.path / "derived.json") if card["has_tensors"] else None
         card["library"] = library.descriptor(package, library.index(self.runner.root).get(package.path.name))
         if card["frames"] <= 2500:
             times = [load_chunk(package.path, chunk)["timestamp_us"] for chunk in package.data["chunks"]]

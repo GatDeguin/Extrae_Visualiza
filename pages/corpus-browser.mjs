@@ -158,15 +158,30 @@ export function setupCorpus({openVideo,openSequence,sourceVersion,refreshReferen
     } catch(e) {if(current()) status.textContent='No se pudo abrir la pose original. '+e.message;}
     finally {if (nativeRequest===control) nativeRequest=null;}
   };
-  handleFile(el('corpus-sequence'),async(file,row,current)=>{
-    const seq=readSequence(JSON.parse(await file.text()),row);
+  function openFileSequence(data,row,current) {
+    const seq=readSequence(data,row);
     if (!current()) return;
-    const source={...provenance(row),points_sha256:seq.points_sha256,source_video_sha256:seq.source_video_sha256,
-      video_origin:videoVariants(row).find(v=>v.sha256===seq.source_video_sha256)?.origin || 'sequence_metadata',
-      text:seq.text,local_role:seq.local_role || null,native_points:553,source_format:'lsa-pages-sequence/1'};
+    const source={...(row ? provenance(row) : {dataset:null,id:data.id}), points_sha256:seq.points_sha256,
+      source_video_sha256:seq.source_video_sha256,video_origin:row ?
+        videoVariants(row).find(v=>v.sha256===seq.source_video_sha256)?.origin || 'sequence_metadata' : 'studio',
+      text:seq.text,local_role:seq.local_role || null,native_points:553,source_format:data.schema};
     status.textContent='Secuencia abierta · '+seq.frames.length+' cuadros';
     openSequence(seq,source); focusViewer();
-  });
+  }
+  handleFile(el('corpus-sequence'),async(file,row,current)=>openFileSequence(JSON.parse(await file.text()),row,current));
+  el('open-sequence').disabled=false;
+  el('open-sequence').onclick=()=>el('sequence-file').click();
+  el('sequence-file').onchange=async event=>{
+    const input=event.target,file=input.files[0],req=++fileRequest,began=sourceVersion();
+    input.value=''; if (!file) return;
+    const current=()=>req===fileRequest && began===sourceVersion();
+    try {
+      const data=JSON.parse(await file.text());
+      const row=data.schema==='lsa-pages-sequence/1' && Object.hasOwn(corpusNames,data.dataset) ?
+        (await bank(data.dataset)).get(data.id) : null;
+      openFileSequence(data,row,current);
+    } catch (error) {if(current()) el('status').textContent=error.message;}
+  };
   async function verifiedVideo(file,rows) {
     const eligible=rows.flatMap(row=>videoVariants(row).filter(v=>v.bytes==null || v.bytes===file.size).map(v=>({row,variant:v})));
     if (!eligible.length) throw Error('El tamaño del video difiere del manifiesto.');

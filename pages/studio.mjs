@@ -5,6 +5,7 @@ import {setupCalibration} from './calibration.mjs';
 import {setupCorpus} from './corpus-browser.mjs';
 import {corpusNames} from './corpus.mjs';
 import {frameAt,sequenceFrame} from './corpus-sequence.mjs';
+import {predictionPanel} from './prediction.mjs';
 import {createPoseLibrary} from './manus-poses.mjs';
 import {setupAvatarRecording} from './record-viewport.mjs';
 import {readCues,captionAt} from './subtitulos.mjs';
@@ -12,6 +13,7 @@ import {profileFromFrame,validateProfile,applyProfile} from './profiles.mjs';
 import {demoDuration, demoFrame, detectedFrame, regionTensor, relationsFor} from './frames.mjs';
 
 const byId = id => document.getElementById(id);
+const showPrediction=predictionPanel(byId('prediction'));
 const video = byId('source'), overlay = byId('overlay'), ctx = overlay.getContext('2d');
 const sampledVideo = byId('sampled-video'), rgb = sampledVideo.getContext('2d', {alpha:false});
 const play = byId('play'), seek = byId('seek'), region = byId('region'), status = byId('status');
@@ -203,6 +205,7 @@ function stopMedia() {
 function select(name, label) {
   recorder.stop();
   hubProvenance=null;sequence=null;solver.reset();calibration.reset();costSamples=[];lastOptical=-Infinity;
+  showPrediction(null);
   captureDelay=[];skippedSource=0;priorPresented=null;
   byId('timing').textContent='Las mediciones de tiempo empiezan al abrir la cámara o un video.';
   ++epoch; ++seekGeneration; ready=false;playing=false;stopMedia();mode=name;frame=null;frameIndex=0;lastVideoTime=-1;previousWall=0;
@@ -224,7 +227,7 @@ function corpusReference(source) {
   ref.hidden=!ref.textContent;
 }
 function corpusLabel(source) {
-  const label=corpusNames[source.dataset]+' · '+source.id;
+  const label=(corpusNames[source.dataset] || 'Captura propia')+' · '+source.id;
   return source.dataset==='lsa64' && source.text ? label+' · Clase '+source.class_id+' · '+source.text : label;
 }
 function refreshCorpusReference(getRow) {
@@ -237,9 +240,10 @@ function refreshCorpusReference(getRow) {
   }
 }
 function openSequence(data,source) {
-  const label=corpusNames[source.dataset]+' · '+source.id;
-  select('sequence',corpusLabel(source));
+  const label=corpusLabel(source);
+  select('sequence',label);
   sequence=data; ready=true; sequenceTime=data.frames[0].timestamp_us/1e6; cues=data.cues;
+  showPrediction({...data,frames:data.frames.length});
   corpusReference(source); paintControls(); display(sequenceFrame(data,0));
   byId('subStatus').textContent=cues.length ? cues.length+' intervalos de la secuencia.' : '';
   status.textContent=label+' · '+(data.formatLabel || 'H553 local');
@@ -383,7 +387,8 @@ byId('download').onclick=()=>{
   const tensors=Object.fromEntries(Object.entries(topology.regions).map(([name,ids])=>[name,regionTensor(frame,ids)]));
   const result={format:'lsa-pages-frame-v1',source:mode,synthetic:mode==='demo',time_unit:'us',
     covariance_units:'squared image heights',relation_units:'image heights',frame,tensors,
-    calibration:calibration.reference, repos_train:hubProvenance,
+    calibration:calibration.reference, repos_train:hubProvenance?.dataset ? hubProvenance : null,
+    local_sequence:hubProvenance && !hubProvenance.dataset ? hubProvenance : null,
     subtitle:captionAt(cues,frame.timestamp_us/1e6) || null};
   const blob=new Blob([JSON.stringify(result)],{type:'application/json'});
   const link=document.createElement('a');link.href=URL.createObjectURL(blob);

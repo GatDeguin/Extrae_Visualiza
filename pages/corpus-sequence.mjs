@@ -4,7 +4,20 @@ import {videoVariants} from './corpus.mjs';
 const nonnegative = n => Number.isSafeInteger(n) && n >= 0;
 
 export function readSequence(data, row) {
-  if (data.schema !== 'lsa-pages-sequence/1' || data.dataset !== row.dataset || data.id !== row.id || data.split !== row.split)
+  if (data.text!=null && typeof data.text!=='string') throw Error('La referencia debe ser texto.');
+  if (data.schema==='lsa-studio-sequence/1' && !row) {
+    if (data.dataset!==null || data.split!==null || !data.id || data.id!==data.package_id || typeof data.id!=='string'
+        || !validDigest(data.points_sha256) || (data.source_video_sha256!==null && !validDigest(data.source_video_sha256)))
+      throw Error('El archivo de captura local tiene una identidad inválida.');
+  } else {
+    checkCatalog(data,row);
+  }
+  if (data.tensor_index_sha256!=null && !validDigest(data.tensor_index_sha256)) throw Error('Huella del índice tensorial inválida.');
+  return readFrames(data,row);
+}
+
+function checkCatalog(data,row) {
+  if (!row || data.schema !== 'lsa-pages-sequence/1' || data.dataset !== row.dataset || data.id !== row.id || data.split !== row.split)
     throw Error('La secuencia debe coincidir con el corpus, el ID y la partición del catálogo.');
   for (const key of ['source_video_sha256','points_sha256']) {
     if (!validDigest(data[key])) throw Error('La huella '+key+' está ausente.');
@@ -14,6 +27,9 @@ export function readSequence(data, row) {
   const pair=sources.find(s=>s.sha256===data.points_sha256 && s.video===data.source_video_sha256);
   if (sources.length ? !pair : row.points_sha256 && row.points_sha256!==data.points_sha256) throw Error('La huella de los puntos y su RGB difiere del índice.');
   if (row.text && data.text && row.text.trim() !== data.text.trim()) throw Error('La referencia escrita difiere para '+row.id+'.');
+}
+
+function readFrames(data,row) {
   if (![data.width,data.height].every(n=>Number.isSafeInteger(n) && n>0) || !Array.isArray(data.frames) || !data.frames.length)
     throw Error('La secuencia debe indicar sus dimensiones y cuadros.');
   let lastIndex=-1, lastStamp=-1;
@@ -43,8 +59,10 @@ export function readSequence(data, row) {
   if (!Array.isArray(cues) || cues.some(c=>!c || !Number.isSafeInteger(c.start_us) || !Number.isSafeInteger(c.end_us)
       || c.end_us<=c.start_us || typeof c.text!=='string')) throw Error('La pista de subtítulos tiene intervalos inválidos.');
   return {frames:data.frames,width:data.width,height:data.height,source_video_sha256:data.source_video_sha256,
-    points_sha256:data.points_sha256,text:data.text || row.text || '',local_role:data.local_role || row.local_role,
-    cues:row.dataset==='lsat' ? cues.map(c=>({start:c.start_us/1e6,end:c.end_us/1e6,text:c.text})) : []};
+    package_id:data.package_id, points_sha256:data.points_sha256,tensor_index_sha256:data.tensor_index_sha256,
+    text:data.text || row?.text || '',local_role:data.local_role || row?.local_role,
+    cues:row?.dataset==='lsa64' && !['attached','reference_file','sidecar'].includes(data.cue_source)
+      ? [] : cues.map(c=>({start:c.start_us/1e6,end:c.end_us/1e6,text:c.text}))};
 }
 
 export function frameAt(frames,timestampUs) {

@@ -5,6 +5,7 @@ import {catalogCommit,catalogIndexSha,revisions} from '../pages/repos-train.mjs'
 import {frameAt,readSequence,sequenceFrame} from '../pages/corpus-sequence.mjs';
 import {decodeLsa64} from '../pages/corpus-native.mjs';
 import {localDigest} from '../pages/local-digest.mjs';
+import {predictionText} from '../pages/prediction.mjs';
 import {createHash} from 'node:crypto';
 
 const lsat={id:'una-grabacion_7',split:'train',video_ref:'una-grabacion'};
@@ -75,6 +76,27 @@ test('H553 conserva huecos, máscaras, reloj irregular y límites de subtítulo'
   const damaged=sequence(); damaged.frames[2].points.push([511,0,1,0]);
   assert.throws(()=>readSequence(damaged,row),/duplicado/);
   assert.deepEqual(readSequence({...data,dataset:'lsa64',id:lsa64.id,split:'dev'},catalog('lsa64',lsa64).get(lsa64.id)).cues,[]);
+  const isolated={...data,dataset:'lsa64',id:lsa64.id,split:'dev',cue_source:'attached'};
+  assert.deepEqual(readSequence(isolated,catalog('lsa64',lsa64).get(lsa64.id)).cues,loaded.cues);
+});
+
+test('una webcam sin RGB ni referencia reproduce H553 y reconoce su propia predicción',()=>{
+  const data={...sequence(),schema:'lsa-studio-sequence/1',dataset:null,split:null,id:'cam-01',
+    package_id:'cam-01',tensor_index_sha256:'3'.repeat(64),source_video_sha256:null};
+  const seq=readSequence(data);
+  assert.equal(seq.frames.length,3);
+  assert.equal(seq.cues[0].text,'¿Qué pasó?');
+  assert.throws(()=>readSequence({...data,dataset:'lsat'}),/identidad/);
+  assert.throws(()=>readSequence(sequence()),/catálogo/);
+  assert.throws(()=>readSequence(data,catalog('lsat',lsat).get(lsat.id)),/catálogo/);
+  const source={...seq,frames:seq.frames.length};
+  const result={schema:'lsa-h553-prediction/1',task:'translation',dataset:'lsat',checkpoint_sha256:sourceHash,
+    points_sha256:seq.points_sha256,tensor_index_sha256:seq.tensor_index_sha256,package_id:data.id,
+    frames:3,stop:'eos',text:'Una frase.'};
+  assert.match(predictionText(result,source),/Traducción generada · Una frase/);
+  assert.match(predictionText({...result,dataset:'lsa64',task:'isolated_sign',text:''},source),/no generó texto/);
+  for (const change of [{package_id:'otra'},{points_sha256:sourceHash},{tensor_index_sha256:sourceHash},{frames:5}])
+    assert.throws(()=>predictionText({...result,...change},source),/otra secuencia/);
 });
 
 test('un NPY de 75 puntos mantiene la mano derecha, el rostro ausente y el reloj nominal',()=>{

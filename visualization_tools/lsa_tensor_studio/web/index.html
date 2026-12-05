@@ -102,6 +102,12 @@
               <input id="track-receipt" type="text" spellcheck="false" autocomplete="off">
               <label for="subtitle">Subtítulo del turno <span class="optional">opcional</span></label>
               <textarea id="subtitle" rows="2"></textarea>
+              <label for="reference-subtitles">Archivo SRT o VTT con el texto de toda la secuencia</label>
+              <input id="reference-subtitles" type="text" spellcheck="false" placeholder="Ruta local, opcional">
+              <label for="reference-recording">Grabación de origen</label>
+              <input id="reference-recording" type="text" placeholder="Identificador compartido por tomas de la misma grabación">
+              <label for="reference-split">Uso en el corpus</label>
+              <select id="reference-split"><option value="">Sin asignar</option><option value="train">Entrenamiento</option><option value="dev">Desarrollo</option><option value="test">Prueba</option></select>
             </div>
           </details>
           <details>
@@ -139,6 +145,11 @@
           <p id="view-name">Elegí una fuente o abrí un paquete guardado.</p>
           <p id="view-reference" hidden></p>
           <a id="web-sequence" class="sequence-download" download hidden>Descargar secuencia para Pages</a>
+          <details id="prediction" hidden><summary>Resultado del modelo</summary>
+            <label>Predicción de esta secuencia <input type="file" accept=".json,application/json"></label>
+            <p role="status"></p>
+          </details>
+          <a class="sequence-download" href="https://github.com/GatDeguin/Extrae_Visualiza/blob/main/docs/flujo-lsa-espanol.md">Guía de extracción, entrenamiento y predicción</a>
         </div>
         <div id="frame-meta" class="frame-meta" hidden>
           <span id="view-size" class="num"></span>

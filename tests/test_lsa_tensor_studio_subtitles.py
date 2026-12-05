@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from visualization_tools.lsa_tensor_studio import packages, subtitles
+from visualization_tools.lsa_tensor_studio import jobs, packages, subtitles, web_sequence
 
 
 def test_editorial_parts_require_agreement_of_text_and_verified_times():
@@ -13,6 +13,31 @@ def test_editorial_parts_require_agreement_of_text_and_verified_times():
     assert subtitles.match_editorial_cues(raw, "Primera parte. La segunda.", windows) == ["Primera parte.", "La segunda."]
     assert subtitles.match_editorial_cues(raw, "Texto distinto.", windows) is None
     assert subtitles.match_editorial_cues(raw, "Primera parte. La segunda.", [windows[0], (1_400_000, 2_400_000)]) is None
+
+
+def test_reference_file_yields_one_training_text_and_separate_playback_cues(tmp_path):
+    package = make_package(tmp_path)
+    path = tmp_path / "referencia.vtt"
+    path.write_text("WEBVTT\n\n00:01.000 --> 00:02.100\nUn ejemplo.\n\n00:03.000 --> 00:04.000\nOtro.", encoding="utf-8")
+    entry = dict(path=package.source.name, reference_subtitles=path.name, recording="turno", split="train")
+    item = jobs.video_input(entry, tmp_path)
+    assert item.subtitle["text"] == "Un ejemplo. Otro."
+    assert item.subtitle["reference_subtitles_sha256"] == packages.sha256(path)
+    package.data["source"].update(identity={}, sha256=item.digest)
+    package.data["options"]["subtitle"] = item.subtitle
+    jobs.write_dataset(package.path, package.data, item.subtitle)
+    packages.write_json(package.path / "reference-cues.json", item.reference_track)
+    row = package.dataset_row()
+    assert row["word_sign_alignment"] is None and row["published_spans"] is None and row["split"] == "train"
+    sequence = web_sequence.export_sequence(package, {"text": row["text"]})
+    assert sequence["schema"] == "lsa-studio-sequence/1" and sequence["dataset"] is None
+    assert [cue["text"] for cue in sequence["cues"]] == ["Un ejemplo.", "Otro."]
+    assert sequence["frames"][-1]["timestamp_us"] < sequence["cues"][0]["start_us"]
+    with pytest.raises(ValueError, match="difiere"):
+        jobs.video_input({**entry, "subtitle": "Otro texto"}, tmp_path)
+    packages.write_json(package.path / "reference-cues.json", {**item.reference_track, "cues": []})
+    with pytest.raises(ValueError, match="difiere"):
+        subtitles.get_subtitles(package)
 
 
 def test_webvtt_supports_metadata_and_renders_entities_as_plain_text():

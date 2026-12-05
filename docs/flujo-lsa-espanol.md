@@ -11,6 +11,10 @@ flowchart LR
     A --> E["Entrenamiento"]
     Y --> E
     E --> M["Modelo de LSA a español escrito"]
+    N["Nuevos tensores H553"] --> P["Predicción"]
+    M --> P
+    P --> H["Hipótesis en español"]
+    K --> V3["Avatar 3D y MANUS"]
 ```
 
 ## De las fuentes al modelo
@@ -19,6 +23,51 @@ flowchart LR
 2. **Subtítulos → tokens.** Se tokeniza el texto de referencia en su orden original en español. Las marcas de tiempo de un archivo SRT o VTT permiten mostrar los subtítulos en el reproductor. El corpus aporta el texto de referencia sin anotaciones de correspondencia entre sus palabras y los instantes de la seña.
 3. **Tensores y tokens → entrenamiento.** La entrada reúne los tensores regionales y de interacción con sus máscaras. La supervisión es la secuencia de tokens de la referencia. El eje temporal de los tensores conserva el movimiento y el orden de los tokens conserva el orden del español. Ambos pueden tener longitudes distintas. El objetivo es aprender a generar español a partir de esa información visual, sin asignar tokens a cuadros ni a tensores anatómicos individuales.
 4. **Modelo → español escrito.** En inferencia, el extractor calcula los tensores de una nueva seña. El modelo recibe esos tensores, genera tokens y el tokenizador los decodifica como texto en español.
+
+## Recorrido en Windows
+
+Desde `D:\2026\SLT_LSA\Extrae_Visualiza`, el lanzador abre la biblioteca compartida en `..\data\lsa_tensor_studio`. Usa el entorno de MediaPipe para captura y el de PyTorch para entrenamiento y predicción. En una instalación independiente usa el entorno del repositorio o el Python activo. Para el modelo se necesita la implementación de `training_tools` de SLT_LSA.
+
+| Etapa | Qué hacer | Qué queda disponible |
+| --- | --- | --- |
+| Capturar | En escritorio, elegí **Video**, **Webcam** o **Lote**. También podés usar los comandos `video`, `camera` y `batch`. | Paquete con puntos, reloj, máscaras e índice tensorial. Si elegiste guardar sólo puntos, usá `convert` después. |
+| Revisar | Abrí el paquete en la biblioteca. Alterná video, puntos, **Avatar 3D · MANUS** y tensores. | Podés recorrer el mismo instante en las distintas vistas. **Descargar secuencia para Pages** conserva el movimiento de una captura propia o de un corpus. |
+| Preparar supervisión | Para los corpus, usá `repos-train` por dataset y partición. Para material propio, indicá texto o un SRT/VTT que transcriba la secuencia completa, la grabación y su partición. | LSA-T aporta español por secuencia tensorial. LSA64 aporta una etiqueta por seña aislada. En una captura sin referencia también podés visualizar y ejecutar inferencia. |
+| Entrenar | Ejecutá `train` con índices de una misma tarea y una carpeta nueva. | Pesos, vocabulario aprendido en Train, contrato de canales y recibo de la corrida. |
+| Probar el modelo | Ejecutá `predict` sobre un paquete con tensores. En escritorio o Pages, abrí **Resultado del modelo** y seleccioná el JSON. | El visor comprueba la identidad del paquete, las huellas de puntos y tensores y el número de instantes. Muestra la hipótesis para la secuencia completa. Los subtítulos conservan su propia pista de reproducción. |
+
+Para abrir el escritorio con la biblioteca de esta instalación:
+
+```powershell
+.\estudio.ps1 serve
+```
+
+Abrí la dirección que imprima el servidor. Para consultar la biblioteca desde un celular en la misma red, usá `serve --wifi IP_DE_LA_PC/24` con el prefijo que corresponda a tu red. El servidor imprime un enlace privado de acceso.
+
+Para una grabación propia, estos ejemplos usan rutas de muestra. El archivo de referencia es opcional. Los cuadros del video conservan su reloj y los intervalos SRT/VTT sirven para mostrar texto durante la reproducción.
+
+```powershell
+.\estudio.ps1 video D:\Videos\toma.mp4 --reference-subtitles D:\Videos\toma.vtt --recording entrevista-01 --split train
+.\estudio.ps1 batch --manifest D:\Videos\lote.jsonl
+```
+
+En un lote, cada fila JSONL puede declarar `path`, `reference_subtitles`, `recording` y `split`. Las rutas son relativas al manifiesto. Para LSA-T usá las anotaciones y los recibos de pista de la integración con repos_train. [Preparación de LSA-T y LSA64](corpus-lsa.md)
+
+### Repetir una corrida con los datos locales verificados
+
+Desde la raíz del repositorio del extractor, el siguiente ejemplo usa los índices LSA-T de esta instalación. Para experimentar con otras particiones indicá sus índices en `train`.
+
+```powershell
+$datos = '..\reports\datasets_lsa_20261204'
+$corrida = Join-Path '..\data\entrenamientos' ('lsat-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+.\estudio.ps1 train --train "$datos\indices\lsat-local-train.jsonl" --dev "$datos\indices\lsat-local-dev.jsonl" --epochs 1 --output $corrida
+$muestra = Get-Content -Encoding utf8 "$datos\indices\lsat-local-dev.jsonl" -TotalCount 1 | ConvertFrom-Json
+$paquete = (Resolve-Path (Join-Path "$datos\indices" $muestra.package_path)).Path
+.\estudio.ps1 predict $paquete --run $corrida --save "$corrida\prediccion.json"
+.\estudio.ps1 export-sequence $paquete --save "$corrida\secuencia.json"
+```
+
+En [GitHub Pages](https://gatdeguin.github.io/Extrae_Visualiza/), abrí `secuencia.json` con **Abrir secuencia H553** y después `prediccion.json` en **Resultado del modelo**. Ambos archivos se leen en tu navegador. Para LSA64 elegí `lsa64-catalogo-train.jsonl` y `lsa64-catalogo-dev.jsonl` y una corrida nueva. Si ya tenés un checkpoint, podés empezar en `predict` con el ID de la biblioteca o la ruta de otro paquete del mismo espacio tensorial. El JSON registra los tokens emitidos y si la generación terminó con EOS o por el límite de longitud.
 
 ## Contrato de los archivos
 

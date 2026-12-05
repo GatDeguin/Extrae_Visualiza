@@ -4,6 +4,7 @@ import { decodeAvatarBlock, playAvatar } from './avatar-motion.js';
 import { avatarModeFromRoute, createAvatarWorkspace, createStudioBridge } from './studio-bridge.js';
 import { createLibrary, referenceSummary, referenceText } from './library-view.js';
 import { setupAvatarRecording } from '/explorar/pages/record-viewport.mjs';
+import { predictionPanel } from '/explorar/pages/prediction.mjs';
 
 const modeLabels = {
   video: ['Extraer puntos', 'Extracción desde video'],
@@ -13,6 +14,7 @@ const modeLabels = {
   import_h553: ['Importar puntos', 'Importación H553'],
 };
 const activeStates = new Set(['queued', 'starting', 'running', 'processing', 'recording', 'stopping']);
+const showPrediction = predictionPanel(byId('prediction'));
 const reusableStates = new Set(['failed', 'error', 'partial', 'paused', 'cancelled', 'canceled', 'stopped']);
 const successStates = new Set(['ok', 'ready', 'completed', 'complete', 'finished', 'skipped', 'cached', 'saved', 'succeeded', 'done', 'verified', 'reused']);
 const state = {
@@ -285,6 +287,9 @@ async function readSource() {
     return {
       ...options, mode, paths, roi, track_receipt: byId('track-receipt').value.trim() || undefined,
       subtitle: subtitle.trim() ? subtitle : undefined,
+      reference_subtitles: byId('reference-subtitles').value.trim() || undefined,
+      recording: byId('reference-recording').value.trim() || undefined,
+      split: byId('reference-split').value || undefined,
     };
   }
   const batch_manifest = byId('batch-manifest').value.trim();
@@ -475,6 +480,7 @@ function followJob() {
   state.follow = true;
   state.package = null;
   byId('view-reference').hidden = true;
+  showPrediction(null);
   byId('web-sequence').hidden = true;
   updateRoute();
   state.slot = 0;
@@ -667,8 +673,8 @@ async function openPackage(id, { focus = false, slot = 0, view } = {}) {
     reference.textContent = [referenceSummary(item.library), referenceText(item.library)].filter(Boolean).join('\n');
     reference.hidden = !reference.textContent;
     const sequence = byId('web-sequence');
-    sequence.hidden = !item.has_dataset || !['LSA64', 'LSA-T'].includes(item.library?.corpus)
-      || !['train', 'dev', 'test'].includes(item.library?.official_split);
+    sequence.hidden = false;
+    showPrediction({...item, package_id:item.id});
     sequence.href = endpoint('web-sequence', { id });
     exportsFor(item);
     renderPackages(state.packages ?? []);

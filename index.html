@@ -18,6 +18,7 @@
       <button id="demo" aria-pressed="true">Ejemplo</button>
       <select id="exercise" aria-label="Movimiento del ejemplo"><option value="sequence">Secuencia de manos</option><option value="pinch">Oposición y pinza</option><option value="wrist">Muñeca y base del pulgar</option><option value="curl">Palma y puño</option><option value="point">Índice y dos dedos</option><option value="stance">Cuerpo entero y apoyos</option></select>
       <button id="open" aria-pressed="false">Abrir video</button><input id="file" type="file" accept="video/*" hidden>
+      <button id="open-sequence" type="button" disabled>Abrir secuencia H553</button><input id="sequence-file" type="file" accept=".json,application/json" hidden>
       <button id="camera" aria-pressed="false">Usar cámara</button><span id="status" role="status">Cargando el ejemplo…</span>
     </div>
     <details id="corpus-panel" class="library">
@@ -70,6 +71,10 @@
         </div>
         <div id="sequence-controls" class="paging" hidden><button id="prior-frame" type="button">Cuadro anterior</button><output id="sequence-position"></output><button id="next-frame" type="button">Cuadro siguiente</button></div>
         <p id="caption" hidden></p><p id="clip-reference" hidden></p>
+        <details id="prediction" class="help" hidden><summary>Resultado del modelo</summary>
+          <label>Predicción de esta secuencia <input type="file" accept=".json,application/json"></label>
+          <p role="status"></p>
+        </details>
         <div class="avatar-record"><button id="record-avatar" type="button">Grabar avatar</button><output id="record-status" role="status"></output></div>
       </section>
       <aside>
@@ -94,7 +99,7 @@
     <details class="help"><summary>Subtítulos y herramientas de escritorio</summary>
       <p>Cargá un archivo SRT o VTT para leer los subtítulos en el tiempo del video. Las capturas se procesan en tu dispositivo.</p>
       <label for="subs">Archivo de subtítulos</label> <input id="subs" type="file" accept=".srt,.vtt,text/vtt"><output id="subStatus" role="status"></output>
-      <p>Para procesar un lote, conservar secuencias completas y exportar los tensores de entrenamiento, usá el <a href="https://github.com/GatDeguin/Extrae_Visualiza#ejecutar-en-windows">extractor de escritorio</a>.</p>
+      <p>El estudio de escritorio procesa lotes, guarda los tensores y ejecuta el modelo. Podés abrir aquí la secuencia H553 exportada y cargar su predicción. <a href="https://github.com/GatDeguin/Extrae_Visualiza/blob/main/docs/flujo-lsa-espanol.md">Guía del flujo completo</a></p>
       <p>Para registrar un estímulo, elegí la vista del avatar, iniciá la grabación y reproducí la seña. Detené la grabación para descargar el video de esa vista.</p>
       <p><a href="./pages/evaluacion.html">Evaluar la lectura de señas con tres videos en orden aleatorio</a></p>
     </details>

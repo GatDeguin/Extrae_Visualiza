@@ -61,3 +61,27 @@ def test_duplicate_recording_and_space_mismatch():
         trainer.check_splits([a], [item("b", "one", "same")])
     with pytest.raises(ValueError, match="espacios"):
         trainer.check_splits([a], [item("b", "two", "other")])
+
+
+def test_predict_checks_tensor_layout_and_checkpoint_before_generation(tmp_path, monkeypatch):
+    from visualization_tools.lsa_tensor_studio import packages, predict_h553
+
+    class Unlabeled:
+        data = {"frames": 3}
+
+        def derived(self, *, verify):
+            assert verify
+            return {"schema": "lsa-studio-tensors/1", "frames": 3, "spaces_sha256": "a" * 64}
+
+    monkeypatch.setattr(packages, "Package", lambda path, verify: Unlabeled())
+    contract = dict(schema="lsa-h553-seq2seq/1", fields=trainer.FIELDS, transform="asinh+mask,delta+transition",
+                    spaces_sha256="b" * 64, dataset="lsat", task="translation", target_unit="complete_video_published_text")
+    packages.write_json(tmp_path / "derived.json", {})
+    packages.write_json(tmp_path / "contrato.json", contract)
+    with pytest.raises(ValueError, match="espacios"):
+        predict_h553.predict(tmp_path, tmp_path)
+    packages.write_json(tmp_path / "contrato.json", {**contract, "spaces_sha256": "a" * 64})
+    packages.write_json(tmp_path / "recibo.json", {"checkpoint_sha256": "0" * 64})
+    (tmp_path / "ultimo.pt").write_bytes(b"corrupt")
+    with pytest.raises(ValueError, match="checkpoint difiere"):
+        predict_h553.predict(tmp_path, tmp_path)

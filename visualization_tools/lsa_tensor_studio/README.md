@@ -2,6 +2,8 @@
 
 Herramienta de escritorio para extraer, revisar y convertir los puntos de una persona que seña. El motor y el visor trabajan en el equipo local.
 
+El lanzador de Windows reúne captura, corpus, entrenamiento y predicción. También permite exportar cualquier paquete H553 para reproducirlo con el avatar en Pages. [Recorrido y comandos](../../docs/flujo-lsa-espanol.md)
+
 ## Abrir el visor
 
 Ejecutá este comando desde PowerShell en la raíz del proyecto.

@@ -34,7 +34,7 @@ def identity(data) -> str:
     return hashlib.sha256(canonical(data)).hexdigest()
 
 
-def atomic_bytes(path: Path, write) -> None:
+def atomic_bytes(path: Path, write, *, replace=True) -> None:
     fd, name = tempfile.mkstemp(prefix=".pending-", dir=path.parent)
     temp = Path(name)
     try:
@@ -42,13 +42,18 @@ def atomic_bytes(path: Path, write) -> None:
             write(file)
             file.flush()
             os.fsync(file.fileno())
-        temp.replace(path)
+        if replace:
+            temp.replace(path)
+        elif os.name == "nt":
+            temp.rename(path)  # Windows rename fails when the destination exists.
+        else:
+            os.link(temp, path)
     finally:
         temp.unlink(missing_ok=True)
 
 
-def write_json(path: Path, data) -> None:
-    atomic_bytes(path, lambda file: file.write(canonical(data) + b"\n"))
+def write_json(path: Path, data, *, replace=True) -> None:
+    atomic_bytes(path, lambda file: file.write(canonical(data) + b"\n"), replace=replace)
 
 
 def write_npz(path: Path, arrays: dict[str, np.ndarray]) -> str:

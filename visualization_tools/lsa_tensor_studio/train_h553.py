@@ -234,22 +234,20 @@ def run_epoch(model, batches, device, optimizer=None):
     return dict(nll=loss_sum / token_count, tokens=token_count, batches=steps)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--train", type=Path, nargs="+", required=True)
-    parser.add_argument("--dev", type=Path, nargs="+", default=[])
-    parser.add_argument("--output", type=Path, required=True, help="Nueva carpeta de corrida.")
-    parser.add_argument("--epochs", type=int, default=1)
-    parser.add_argument("--batch-size", type=int, default=4)
-    parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
-    parser.add_argument("--slt-root", type=Path, default=Path(__file__).resolve().parents[2],
-                        help="Raíz local del proyecto de investigación SLT_LSA.")
-    args = parser.parse_args()
+def research_directory(root):
+    checkout = Path(__file__).resolve().parents[2]
+    for candidate in ([root] if root else [checkout, checkout.parent]):
+        directory = candidate.resolve() / "training_tools"
+        if (directory / "train_lsa_char_transformer.py").is_file():
+            return directory
+    raise ValueError("Indicá --slt-root con el directorio de SLT_LSA que contiene training_tools.")
+
+
+def train_run(args):
     if min(args.epochs, args.batch_size) < 1:
-        parser.error("--epochs y --batch-size deben ser positivos.")
-    research = args.slt_root.resolve() / "training_tools"
-    if not (research / "train_lsa_char_transformer.py").is_file():
-        parser.error("Indicá --slt-root con el directorio de SLT_LSA que contiene training_tools.")
+        raise ValueError("--epochs y --batch-size deben ser positivos.")
+    args.device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
+    research = research_directory(args.slt_root)
     sys.path.insert(0, str(research))
     from train_lsa_char_transformer import build_model, make_collate
 
@@ -301,6 +299,13 @@ def main():
         packages.write_json(args.output / "recibo.json", dict(history=history, train=len(train), dev=len(dev),
                             device=str(args.device), checkpoint_sha256=packages.sha256(args.output / "ultimo.pt")))
         print(json.dumps(result), flush=True)
+
+
+def main():
+    from .__main__ import training_options
+    parser = argparse.ArgumentParser(description=__doc__)
+    training_options(parser)
+    train_run(parser.parse_args())
 
 
 if __name__ == "__main__":

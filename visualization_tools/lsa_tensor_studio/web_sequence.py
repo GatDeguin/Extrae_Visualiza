@@ -39,23 +39,28 @@ def portable_frame(arrays, offset, width, height):
 def export_sequence(package, descriptor):
     package.verify()
     row = package.dataset_row()
-    if not row or row.get("source_video_sha256") != package.data["source"].get("sha256"):
-        raise ValueError("El paquete necesita una referencia con la huella de su video.")
+    video_sha = package.data["source"].get("sha256")
+    if row and row.get("source_video_sha256") != video_sha:
+        raise ValueError("La huella de la referencia difiere del video del paquete.")
     dataset = {"LSA-T":"lsat", "LSA64":"lsa64"}.get(descriptor.get("corpus"))
     split = descriptor.get("official_split")
-    if not dataset or split not in {"train","dev","test"}:
-        raise ValueError("Se necesita una referencia con corpus y partición del catálogo.")
+    catalog = bool(row and row.get("clip_id") and dataset and split in {"train","dev","test"})
     width, height = package.data["image_size"]
     frames = []
     for _, arrays in package.chunks():
         packages.validate_points(arrays)
         frames.extend(portable_frame(arrays, i, width, height) for i in range(len(arrays["frame_index"])))
-    track = subtitles.get_subtitles(package) if dataset == "lsat" else {}
+    track = subtitles.get_subtitles(package)
     cues = [] if track.get("timing") == "whole_turn" else track.get("cues", [])
-    return dict(schema="lsa-pages-sequence/1", dataset=dataset, id=row["clip_id"], split=split,
-                local_role=descriptor.get("local_role"), task=descriptor["task"], text=descriptor["text"],
-                points_sha256=package.data["points_sha256"], source_video_sha256=row["source_video_sha256"],
-                width=width, height=height, frames=frames, cues=cues, word_sign_alignment=None)
+    return dict(schema="lsa-pages-sequence/1" if catalog else "lsa-studio-sequence/1",
+                dataset=dataset if catalog else None, id=row["clip_id"] if catalog else package.path.name,
+                package_id=package.path.name, split=split if catalog else None,
+                local_role=descriptor.get("local_role") if catalog else None, task=descriptor.get("task"),
+                text=descriptor.get("text", ""), source_video_sha256=video_sha,
+                points_sha256=package.data["points_sha256"],
+                tensor_index_sha256=packages.sha256(package.path / "derived.json") if (package.path / "derived.json").is_file() else None,
+                width=width, height=height, frames=frames, cues=cues, cue_source=track.get("source"),
+                word_sign_alignment=None)
 
 
 def main():
