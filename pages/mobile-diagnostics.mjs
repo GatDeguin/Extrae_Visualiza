@@ -168,6 +168,8 @@ export function mountMobileDiagnostics({anchor, video, getAvatar, getState, subs
       playback_rate_end:sameSource ? video.playbackRate : null} : null;
     const detectCosts = distribution(reading.detectorCosts);
     const detector = reading.detectorObserved ? {samples:reading.detectorTimes.length,
+      execution_counts:reading.detectorExecutions,
+      timing_scope:{main_cpu:'synchronous_detect',worker_cpu:'round_trip_raster_detect'},
       samples_hz:hertz(reading.detectorTimes.length,elapsed),intervals:intervalSummary(reading.detectorTimes),
       source_samples:intervalSummary(reading.detectorSourceTimes),cost_samples:reading.detectorCosts.length,
       p50_detection_ms:detectCosts.p50,p90_detection_ms:detectCosts.p90,
@@ -206,6 +208,7 @@ export function mountMobileDiagnostics({anchor, video, getAvatar, getState, subs
       }),animationTimes:[],visibilitySamples:0,visibleSamples:0,visible:null,
       videoCadence:measuresVideo ? createVideoCadence() : null,resolution:[video.videoWidth,video.videoHeight],
       playbackRate:video.playbackRate,detectorTimes:[],detectorCosts:[],detectorSourceTimes:[],
+      detectorExecutions:{main_cpu:0,worker_cpu:0},
       detectorObserved:measuresVideo && typeof subscribeSamples === 'function'};
     active = reading;
     measure.textContent = 'Detener medición';
@@ -232,9 +235,10 @@ export function mountMobileDiagnostics({anchor, video, getAvatar, getState, subs
       video.addEventListener('seeking', reading.onSeek);
     }
     if (reading.detectorObserved) {
-      reading.unsubscribe = subscribeSamples(({now,detectorMs,sourceTimestampUs})=>{
+      reading.unsubscribe = subscribeSamples(({now,detectorMs,sourceTimestampUs,execution})=>{
         if (!current() || !Number.isFinite(now)) return;
         reading.detectorTimes.push(now);
+        if (Object.hasOwn(reading.detectorExecutions,execution)) reading.detectorExecutions[execution]++;
         if (Number.isFinite(detectorMs) && detectorMs >= 0) reading.detectorCosts.push(detectorMs);
         if (Number.isFinite(sourceTimestampUs)) reading.detectorSourceTimes.push(sourceTimestampUs / 1000);
       });

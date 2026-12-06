@@ -5,8 +5,8 @@
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "index.html": {
-      "bytes": 26073,
-      "sha256": "31970ba0490c5c4387efeb3bde7a6a759e8f5af437ce523cb09d8f15ab102bdd"
+      "bytes": 26814,
+      "sha256": "7e3ef6ce06c876caede51d2849cc31c5724e68a8b223b5c6cfb7f64f8bbd127c"
     },
     "pages/body-motion-panel.mjs": {
       "bytes": 8179,
@@ -39,6 +39,18 @@
     "pages/calibration.mjs": {
       "bytes": 3091,
       "sha256": "04b6d7333ab6a3290b0e498e3bbce92f2dbbb07fdfaa1f2bad4f4ca00eaa58d7"
+    },
+    "pages/camera-h553-client.mjs": {
+      "bytes": 2989,
+      "sha256": "ab2ce4cb491c1b6ef4c0192212887958f6f00e9dca2a12f9816d2873565b8927"
+    },
+    "pages/camera-h553-worker.js": {
+      "bytes": 1424,
+      "sha256": "d78da62430020cab3f0427d1e93df20d040417e467da4c073ad060ba8aec2584"
+    },
+    "pages/camera-source-recording.mjs": {
+      "bytes": 3830,
+      "sha256": "7ffb1e7701d854e7eba6fdf3cd3ac273e0417262b0f2eac41db785852b5f5348"
     },
     "pages/canonical-face.json": {
       "bytes": 13761,
@@ -117,12 +129,12 @@
       "sha256": "6a4104b3a2e090608a6f6d19a75ae9ea6763e52b1ff43b453b51683e4c2ccf8f"
     },
     "pages/mobile-diagnostics.mjs": {
-      "bytes": 15288,
-      "sha256": "f871eaeb7ec05447a50cebc15b6a5ec2a22c9d573c079bbc2841a1201fc35096"
+      "bytes": 15597,
+      "sha256": "f5b934a404424f55769c37d1c721f12797a72cac42c83417d4c9fe75d42fbb39"
     },
     "pages/mp4-source.mjs": {
-      "bytes": 20401,
-      "sha256": "8b27e54a9e98ce88493fcb4c89b25e7a56a3d6d6ae4521a37d77aec4b8d1407e"
+      "bytes": 26630,
+      "sha256": "89d75581c39f3fd5bd6c8822759229cebc6567793041ced856396b6626eacead"
     },
     "pages/offline-video.mjs": {
       "bytes": 12272,
@@ -181,8 +193,8 @@
       "sha256": "cfed1a7970fbe4368ba276445cd946cf7597c17edb060f15b8ef8b5565c7c664"
     },
     "pages/studio.mjs": {
-      "bytes": 39117,
-      "sha256": "d3a890ba33183a5281069ed4131895898db7e23d7d451bad311942f0d3ba1511"
+      "bytes": 45782,
+      "sha256": "951dd8398d38cf8085356362fb878cb2657ee743019dc71b0e79f3a719d839d0"
     },
     "pages/subtitulos.mjs": {
       "bytes": 1323,
@@ -325,8 +337,8 @@
       "sha256": "3fe36bf07987e23926aca0845d260a710e3220bc66bc8c95e51097db01a9b4f2"
     },
     "safari_prototype/site/landmarker.mjs": {
-      "bytes": 3974,
-      "sha256": "153b20467b38d2cc2f0912561c37d8c19c6e1fffb8080ed829cae0a1d3dfc94f"
+      "bytes": 4094,
+      "sha256": "b139e3b6215c9912f9f38f92e441c35dd84d644692457ca74bebb6d37cdf3045"
     },
     "safari_prototype/site/vendor/mediapipe/LICENSE": {
       "bytes": 12331,
@@ -626,5 +638,5 @@
     }
   },
   "schema": "lsa-pages-release/1",
-  "source_revision": "bef6b4f8491984188ebd273e515c39296bcc414e"
+  "source_revision": "9dc8b619158668b19a2201a8b9fb69c159f04c7b"
 }

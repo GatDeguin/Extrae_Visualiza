@@ -38,6 +38,9 @@ const capturePanel = byId('browser-capture'), captureButton = byId('capture-poin
 const extractMp4 = byId('extract-mp4');
 const captureDownload = byId('capture-points-download'), captureStatus = byId('capture-points-status');
 const captureTensors = byId('capture-points-tensors');
+const sourceCapturePanel=byId('camera-source-capture'), sourceRecord=byId('camera-source-record');
+const sourceDownload=byId('camera-source-download'), sourceOpen=byId('camera-source-open');
+const sourceRecordStatus=byId('camera-source-status');
 const regionNames = {hand_left:'Mano izquierda',hand_right:'Mano derecha',palm_left:'Palma izquierda',
   palm_right:'Palma derecha',pose:'Cuerpo',torso:'Torso',face:'Rostro',mouth:'Boca',
   lip_upper:'Labio superior',lip_lower:'Labio inferior',eye_left:'Ojo izquierdo',eye_right:'Ojo derecho',
@@ -80,6 +83,8 @@ let externalCues=false;
 let clockWait, stopSequenceClock;
 let pointRecording, completedCapture, captureName;
 let mediaFile, offlineRun, batchControl, batchEpoch;
+let sourceRecorderModule, loadingSourceRecorder, cameraRecording, recordedCamera;
+let cameraWorker, cameraBootstrap, cameraSample, queuedCameraSample;
 const sampleObservers=new Set();
 const liveAvatar=createLiveAvatarClock({
   targetHz:()=>model?.presentationRate?.() ?? 60,
@@ -91,6 +96,7 @@ const captureMessages = {
   memory:'Se alcanzó el límite de tamaño.',
   resolution:'Cambió la resolución de la fuente.',
   clock:'Retrocedió el reloj de la fuente.',
+  detector:'Cambió el proceso de detección. Se guardó el tramo anterior.',
   seek:'Cambió la posición del video.',
   end:'Terminó el video.',
   source:'Cambió la fuente.',
@@ -107,7 +113,76 @@ function updateCaptureControls() {
   extractMp4.textContent=offlineRun ? 'Cancelar extracción' : `Extraer ${isMov ? 'MOV' : 'MP4'} completo`;
   captureDownload.disabled=!completedCapture || Boolean(offlineRun);
   captureTensors.disabled=captureDownload.disabled;
+  const cameraReady=ready && mode==='camera' && Boolean(stream);
+  sourceCapturePanel.hidden=!cameraReady && !cameraRecording && !recordedCamera && !sourceRecordStatus.textContent;
+  sourceRecord.hidden=!cameraReady;
+  sourceRecord.disabled=!cameraReady || Boolean(batchControl || loadingSourceRecorder || cameraRecording?.stopping)
+    || !sourceRecorderModule?.availableCameraRecording(stream);
+  sourceRecord.textContent=cameraRecording ? 'Detener grabación de video' : 'Grabar video fuente';
+  sourceDownload.hidden=!recordedCamera;
+  sourceOpen.hidden=!recordedCamera;
+  sourceOpen.disabled=Boolean(cameraRecording || offlineRun || batchControl);
+  sourceOpen.textContent=recordedCamera?.type.startsWith('video/mp4') && typeof VideoDecoder==='function'
+    ? 'Extraer todos los cuadros de la toma' : 'Abrir grabación';
 }
+
+async function loadSourceRecorder() {
+  if (sourceRecorderModule || loadingSourceRecorder || typeof MediaRecorder!=='function') return;
+  loadingSourceRecorder=import('./camera-source-recording.mjs');
+  try {sourceRecorderModule=await loadingSourceRecorder;}
+  catch {sourceRecorderModule=null;}
+  finally {loadingSourceRecorder=null;updateCaptureControls();}
+}
+
+function finishCameraRecording(reason) {
+  if (!cameraRecording || cameraRecording.stopping) return;
+  cameraRecording.stopping=true;
+  cameraRecording.session.stop(reason);
+  updateCaptureControls();
+}
+
+sourceRecord.onclick=async()=>{
+  if (cameraRecording) {finishCameraRecording('user');return;}
+  if (mode!=='camera' || !ready || !sourceRecorderModule?.availableCameraRecording(stream) || batchControl) return;
+  try {
+    const session=sourceRecorderModule.startCameraRecording(stream);
+    cameraRecording={session,stopping:false};
+    sourceRecordStatus.textContent='Grabando video de cámara en este dispositivo…';
+    updateCaptureControls();
+    const {blob,name,reason}=await session.done;
+    if (cameraRecording?.session!==session) return;
+    recordedCamera=new File([blob],name,{type:blob.type});
+    sourceRecordStatus.textContent=(reason==='limit' ? 'Se alcanzó el límite de la toma. ' : '')+
+      `Video listo · ${(blob.size/1048576).toLocaleString('es-AR',{maximumFractionDigits:1})} MiB.`;
+    if (!recordedCamera.type.startsWith('video/mp4')) {
+      sourceRecordStatus.textContent+=' Abrilo en el Estudio de PC para extraer cada cuadro.';
+    }
+  } catch (error) {
+    sourceRecordStatus.textContent=error.message;
+  } finally {
+    cameraRecording=null;
+    updateCaptureControls();
+  }
+};
+
+sourceDownload.onclick=()=>{
+  if (!recordedCamera) return;
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(recordedCamera);
+  link.download=recordedCamera.name;
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),10000);
+};
+
+sourceOpen.onclick=async()=>{
+  const take=recordedCamera;
+  if (!take || cameraRecording || offlineRun || batchControl) return;
+  await startMedia('video',take);
+  if (ready && mediaFile===take && take.type.startsWith('video/mp4')
+      && typeof VideoDecoder==='function' && typeof EncodedVideoChunk==='function') {
+    await extractActiveVideo();
+  }
+};
 function finishPointRecording(reason) {
   if (!pointRecording) return;
   const {capture, mode:recordedMode, previousRate} = pointRecording;
@@ -143,7 +218,7 @@ captureButton.onclick=async()=>{
     }
   }
 };
-extractMp4.onclick=async()=>{
+async function extractActiveVideo() {
   if (offlineRun) {offlineRun.abort();return;}
   if (!ready || mode!=='video' || !mediaFile || pointRecording || batchControl) return;
   if (typeof VideoDecoder!=='function' || typeof EncodedVideoChunk!=='function') {
@@ -180,7 +255,8 @@ extractMp4.onclick=async()=>{
     paintControls();
     void resetAfterSeek();
   }
-};
+}
+extractMp4.onclick=extractActiveVideo;
 captureDownload.onclick=()=>{
   if (!completedCapture) return;
   const link=document.createElement('a');
@@ -305,23 +381,19 @@ function paintControls() {
   sourceButtons.camera.textContent=mode==='camera'?'Cerrar cámara':'Usar cámara';
   updateCaptureControls();
 }
-function sampleVideo(force=false, metadata=null) {
-  const time=metadata?.mediaTime ?? video.currentTime;
-  if (!tracker || video.seeking || video.readyState<2 || !Number.isFinite(time) || lastVideoTime===time) return;
-  lastVideoTime=time;
-  const began=performance.now();
-  if (sampledVideo.width!==video.videoWidth || sampledVideo.height!==video.videoHeight) {
-    sampledVideo.width=video.videoWidth;
-    sampledVideo.height=video.videoHeight;
+function drawCameraSample(image,width,height) {
+  if (sampledVideo.width!==width || sampledVideo.height!==height) {
+    sampledVideo.width=width;
+    sampledVideo.height=height;
   }
-  rgb.drawImage(video,0,0);
-  const detectionStarted=performance.now();
-  const result=tracker.detect(sampledVideo,time*1000);
-  const detectionFinished=performance.now();
+  rgb.drawImage(image,0,0,width,height);
+}
+
+function showDetection(result,{time,metadata,force,began,detectionStarted,detectionFinished,recording}) {
   const f=detectedFrame(result,sampledVideo.width,sampledVideo.height,time,frameIndex++);
   f.clock_source=Number.isFinite(metadata?.mediaTime) ? 'browser_media_time' : 'browser_current_time';
   f.presented_frames=Number.isInteger(metadata?.presentedFrames) ? metadata.presentedFrames : null;
-  if (pointRecording) {
+  if (pointRecording && pointRecording===recording) {
     const reason=pointRecording.capture.append(f);
     if (reason) finishPointRecording(reason);
   }
@@ -336,7 +408,7 @@ function sampleVideo(force=false, metadata=null) {
   const submitted=performance.now();
   if (smooth) liveAvatar.offer({...observation,time_valid:f.clock_source==='browser_media_time'},submitted);
   for (const listener of sampleObservers) listener({now:detectionFinished,detectorMs:detectionFinished-detectionStarted,
-    sourceTimestampUs:f.timestamp_us});
+    sourceTimestampUs:f.timestamp_us,execution:cameraWorker?'worker_cpu':'main_cpu'});
   costSamples.push(submitted-began);
   if(mode==='camera' && Number.isFinite(metadata?.captureTime) && metadata.captureTime<=began){
     captureDelay.push(submitted-metadata.captureTime);
@@ -354,6 +426,72 @@ function sampleVideo(force=false, metadata=null) {
       (priorPresented===null?'':' Cuadros presentados entre muestras y omitidos: '+skippedSource+'.')+
       (delays.length?' Cámara a envío al visor · mediana '+delays[Math.floor(delays.length/2)].toFixed(1)+' ms.':'');
   }
+}
+
+async function fallbackCameraWorker(owner) {
+  if (cameraWorker!==owner || tracker!==owner) return;
+  const version=epoch;
+  finishPointRecording('detector');
+  liveAvatar.reset();
+  queuedCameraSample?.image.close();queuedCameraSample=null;
+  owner.close();
+  cameraWorker=tracker=null;
+  try {
+    const fresh=await detector();
+    if (version!==epoch) {fresh.close();return;}
+    tracker=fresh;
+    status.textContent='Cámara en vivo · procesamiento local';
+  } catch (error) {
+    if (version===epoch) fail(error);
+  }
+}
+
+async function sampleCameraWorker(owner,sample) {
+  cameraSample=sample;
+  try {
+    sample.detectionStarted=performance.now();
+    let result;
+    try {result=await owner.detect(sample.image.clone(),sample.time*1000);}
+    catch {await fallbackCameraWorker(owner);return;}
+    sample.detectionFinished=performance.now();
+    if (cameraWorker!==owner || cameraSample!==sample) return;
+    drawCameraSample(sample.image,sample.image.displayWidth,sample.image.displayHeight);
+    showDetection(result,sample);
+  } catch (error) {
+    if (cameraWorker===owner) fail(error);
+  } finally {
+    sample.image.close();
+    if (cameraSample===sample) {
+      cameraSample=null;
+      const next=queuedCameraSample;
+      if (cameraWorker===owner && next) {
+        queuedCameraSample=null;
+        void sampleCameraWorker(owner,next);
+      }
+    }
+  }
+}
+
+function sampleVideo(force=false, metadata=null) {
+  const time=metadata?.mediaTime ?? video.currentTime;
+  if (!tracker || video.seeking || video.readyState<2 || !Number.isFinite(time) || lastVideoTime===time) return;
+  lastVideoTime=time;
+  const sample={time,metadata,force,began:performance.now(),recording:pointRecording};
+  const width=video.videoWidth, height=video.videoHeight;
+  if (cameraWorker) {
+    try {sample.image=new VideoFrame(video,{timestamp:Math.round(time*1e6)});}
+    catch {void fallbackCameraWorker(cameraWorker);return;}
+    if (cameraSample) {
+      queuedCameraSample?.image.close();
+      queuedCameraSample=sample;
+    } else void sampleCameraWorker(cameraWorker,sample);
+    return;
+  }
+  drawCameraSample(video,width,height);
+  sample.detectionStarted=performance.now();
+  const result=tracker.detect(sampledVideo,time*1000);
+  sample.detectionFinished=performance.now();
+  showDetection(result,sample);
 }
 function stopVideoClock(){
   if(videoCallback!==null)video.cancelVideoFrameCallback(videoCallback);
@@ -375,8 +513,14 @@ function stopMedia() {
   cancelAnimationFrame(animation);
   stopVideoClock();
   video.pause();
+  finishCameraRecording('source-changed');
   if (stream) for (const track of stream.getTracks()) track.stop();
   stream=null;
+  cameraBootstrap?.abort();
+  cameraBootstrap=null;
+  queuedCameraSample?.image.close();queuedCameraSample=null;
+  cameraSample=null;
+  cameraWorker=null;
   tracker?.close(); tracker=null;
   video.srcObject=null;
   video.removeAttribute('src'); video.load();video.hidden=true;
@@ -536,6 +680,21 @@ async function detector() {
   if (!factory) factory=import('../safari_prototype/site/landmarker.mjs').then(m=>m.loadLandmarkerFactory()).catch(error=>{factory=null;throw error;});
   return (await factory).open();
 }
+
+async function cameraDetector(version) {
+  if (![globalThis.OffscreenCanvas,globalThis.VideoFrame,globalThis.Worker].every(api=>typeof api==='function')) return null;
+  const controller=new AbortController();
+  cameraBootstrap=controller;
+  try {
+    const {openCameraWorker}=await import('./camera-h553-client.mjs');
+    if (version!==epoch) return null;
+    return await openCameraWorker({signal:controller.signal});
+  } catch {
+    return null;
+  } finally {
+    if (cameraBootstrap===controller) cameraBootstrap=null;
+  }
+}
 let seekGeneration=0;
 async function resetAfterSeek() {
   if (mode!=='video' || !ready || offlineRun || batchControl) return;
@@ -565,15 +724,18 @@ async function startMedia(name,file,provenance=null) {
       stream=input;video.srcObject=stream;
       stream.getVideoTracks()[0]?.addEventListener('ended',()=>{if(version===epoch)showDemo('La cámara se desconectó.');},{once:true});
       await video.play();
+      void loadSourceRecorder();
     } else {
       url=URL.createObjectURL(file); video.src=url;
     }
     if (version!==epoch) return;
     video.hidden=false;
     status.textContent='Cargando MediaPipe en este dispositivo…';
-    const fresh=await detector();
+    const worker=name==='camera' ? await cameraDetector(version) : null;
+    if (version!==epoch) {worker?.close();return;}
+    const fresh=worker || await detector();
     if (version!==epoch) {fresh.close();return;}
-    tracker=fresh;ready=true;playing=name==='camera';
+    tracker=fresh;cameraWorker=worker;ready=true;playing=name==='camera';
     status.textContent=name==='camera'?'Cámara en vivo · procesamiento local':label;
     sampleVideo(true);runClock();
   } catch (err) {if(version===epoch) fail(err);}

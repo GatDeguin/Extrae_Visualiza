@@ -120,6 +120,16 @@
             <p id="capture-points-status" role="status"></p>
           </div>
         </section>
+        <section id="camera-source-capture" class="panel" aria-labelledby="camera-source-title" hidden>
+          <h3 id="camera-source-title">Video fuente de cámara</h3>
+          <p>Guardá la toma sin audio en este dispositivo para recuperar los cuadros que MediaPipe pueda omitir en vivo.</p>
+          <div class="source-actions">
+            <button id="camera-source-record" type="button" disabled>Grabar video fuente</button>
+            <button id="camera-source-download" type="button" hidden>Descargar video fuente</button>
+            <button id="camera-source-open" type="button" hidden>Extraer todos los cuadros de la toma</button>
+          </div>
+          <p id="camera-source-status" role="status"></p>
+        </section>
         <details id="browser-batch" class="panel help">
           <summary>Extraer un lote de videos</summary>
           <p>Procesá hasta 12 MP4 o MOV en este dispositivo. Conservá los originales para verificar el ZIP H553 en el Estudio y generar los tensores.</p>

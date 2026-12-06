@@ -1,4 +1,5 @@
 import {createFile, MP4BoxBuffer} from './vendor/mp4box/mp4box.all.mjs';
+import {MAX_BROWSER_FRAMES} from './browser-capture.mjs';
 
 const MAX_BOXES = 4096;
 const MAX_METADATA = 16 * 1024 * 1024;
@@ -48,7 +49,7 @@ function boxHeader(view, offset, limit, at = 0) {
 
 async function separateMetadata(file, signal) {
   let brand, movie, count = 0;
-  const media = [];
+  const media = [], fragments = [];
   for (let offset = 0; offset < file.size;) {
     require(++count <= MAX_BOXES, 'El MP4 tiene demasiadas cajas principales para la captura local.');
     require(file.size - offset >= 8, 'Cabecera de caja MP4 incompleta.');
@@ -66,17 +67,21 @@ async function separateMetadata(file, signal) {
       movie = box;
     } else if (box.type === 'mdat') {
       media.push(box);
-    } else require(box.type !== 'moof' && box.type !== 'pssh', 'El MP4 fragmentado o cifrado requiere otro lector.');
+    } else if (box.type === 'moof') {
+      require(movie, 'Un fragmento MP4 aparece antes de su índice de inicialización.');
+      fragments.push(box);
+    } else require(box.type !== 'pssh', 'El MP4 cifrado requiere otro lector.');
     offset = box.end;
   }
-  require(brand && movie && media.length, 'El archivo no contiene el formato, índice y datos de un MP4 clásico.');
-  require(brand.size >= 16 && brand.size + movie.size <= MAX_METADATA, 'Los metadatos MP4 exceden el tamaño admitido.');
+  require(brand && movie && media.length, 'El archivo no contiene el formato, índice y datos de un MP4.');
+  const metadataBytes = fragments.reduce((total, box) => total + box.size, brand.size + movie.size);
+  require(brand.size >= 16 && metadataBytes <= MAX_METADATA, 'Los metadatos MP4 exceden el tamaño admitido.');
   const buffer = new MP4BoxBuffer(brand.size + movie.size);
   const bytes = new Uint8Array(buffer);
   // Keep only metadata in the parser. The sample tables still contain their absolute source offsets.
   bytes.set(new Uint8Array(await slice(file, brand.offset, brand.end, signal)));
   bytes.set(new Uint8Array(await slice(file, movie.offset, movie.end, signal)), brand.size);
-  return {buffer, movieStart: brand.size + movie.start - movie.offset, media};
+  return {buffer, movieStart: brand.size + movie.start - movie.offset, media, fragments};
 }
 
 function children(view, start, end) {
@@ -90,10 +95,11 @@ function children(view, start, end) {
   return result;
 }
 
-function checkTableSizes(buffer, movieStart) {
+function checkTableSizes(buffer, movieStart, fragmented) {
   const view = new DataView(buffer);
   const boxes = children(view, movieStart, buffer.byteLength);
-  require(!boxes.some(box => box.type === 'mvex' || box.type === 'pssh'), 'El índice MP4 es fragmentado o está cifrado.');
+  require(boxes.filter(box => box.type === 'mvex').length === Number(fragmented) && !boxes.some(box => box.type === 'pssh'),
+    'El índice MP4 tiene una estructura de fragmentos incompleta o está cifrado.');
   for (const track of boxes.filter(box => box.type === 'trak')) {
     let parent = track;
     for (const type of ['mdia', 'minf', 'stbl']) {
@@ -107,11 +113,14 @@ function checkTableSizes(buffer, movieStart) {
     require(timing.length === 1 && timing[0].end >= timing[0].start + 8,
       'El MP4 tiene una tabla de decodificación ambigua.');
     const timingRuns = view.getUint32(timing[0].start + 4);
-    require(timingRuns <= MAX_SAMPLES && timing[0].end === timing[0].start + 8 + timingRuns * 8,
+    require(timingRuns <= MAX_SAMPLES && (!fragmented || timingRuns === 0)
+      && timing[0].end === timing[0].start + 8 + timingRuns * 8,
       'La tabla de decodificación MP4 no es completa.');
     const sizes = tables.filter(box => box.type === 'stsz' || box.type === 'stz2');
     require(sizes.length === 1 && sizes[0].end >= sizes[0].start + 12, 'El MP4 tiene una tabla de tamaños ambigua.');
-    require(view.getUint32(sizes[0].start + 8) <= MAX_SAMPLES, 'El MP4 excede el límite de muestras para la captura local.');
+    const sampleCount = view.getUint32(sizes[0].start + 8);
+    require(sampleCount <= MAX_SAMPLES && (!fragmented || sampleCount === 0),
+      'El MP4 excede el límite de muestras o mezcla una tabla clásica con fragmentos.');
     if (sizes[0].type === 'stsz') {
       const length = view.getUint32(sizes[0].start + 4), count = view.getUint32(sizes[0].start + 8);
       require(sizes[0].end === sizes[0].start + 12 + (length ? 0 : count * 4), 'La tabla MP4 de tamaños no es completa.');
@@ -334,7 +343,7 @@ function nativeDecodeDurations(table, sampleCount) {
   return durations;
 }
 
-function orderedSamples(items, table, timescale, movieScale, edit, media) {
+function classicSamples(items, table, edit) {
   require(Array.isArray(items) && positive(items.length) && items.length <= MAX_SAMPLES,
     'El MP4 no tiene un eje de muestras de video admitido.');
   // MP4Box derives the terminal duration from mdhd. Read stts to keep the original sample durations.
@@ -344,9 +353,7 @@ function orderedSamples(items, table, timescale, movieScale, edit, media) {
   let decodeTick = 0;
   for (const [index, item] of items.entries()) {
     const duration = durations[index];
-    require(positive(item.size) && nonnegative(item.offset) && Number.isSafeInteger(item.offset + item.size)
-      && media.some(box => item.offset >= box.start && item.offset + item.size <= box.end)
-      && item.dts === decodeTick && Number.isSafeInteger(item.cts)
+    require(item.dts === decodeTick && Number.isSafeInteger(item.cts)
       && item.description_index === 0 && typeof item.is_sync === 'boolean',
     'El índice MP4 declara bytes, tiempos o descripciones de muestra inválidos.');
     const pts = item.cts - shift, dts = decodeTick - shift;
@@ -354,6 +361,14 @@ function orderedSamples(items, table, timescale, movieScale, edit, media) {
     samples.push({pts, dts, duration, offset: item.offset, size: item.size, key: item.is_sync, ordinal: 0});
     decodeTick += duration;
   }
+  return samples;
+}
+
+function orderedSamples(samples, timescale, movieScale, edit, media) {
+  require(samples.length > 0 && samples.every(sample => positive(sample.size) && nonnegative(sample.offset)
+    && Number.isSafeInteger(sample.offset + sample.size)
+    && media.some(box => sample.offset >= box.start && sample.offset + sample.size <= box.end)),
+  'El índice MP4 declara bytes de muestra inválidos.');
   require(samples[0].key, 'El MP4 no inicia con una imagen clave decodificable.');
   const byOffset = [...samples].sort((a, b) => a.offset - b.offset);
   require(byOffset.every((sample, i) => i === 0 || sample.offset >= byOffset[i - 1].offset + byOffset[i - 1].size),
@@ -375,19 +390,107 @@ function orderedSamples(items, table, timescale, movieScale, edit, media) {
   return samples;
 }
 
+function fullBox(view, box, versions, allowedFlags) {
+  let offset = box.start;
+  function read(method, size) {
+    require(offset + size <= box.end, `La caja MP4 ${box.type} está incompleta.`);
+    const value = view[method](offset);
+    offset += size;
+    return value;
+  }
+  const header = read('getUint32', 4);
+  const version = header >>> 24, flags = header & 0xffffff;
+  require(versions.includes(version) && (flags & ~allowedFlags) === 0,
+    `La caja MP4 ${box.type} declara una variante de fragmentación incompatible.`);
+  return {version, flags, u32: () => read('getUint32', 4), i32: () => read('getInt32', 4),
+    u64: () => Number(read('getBigUint64', 8)),
+    finish() { require(offset === box.end, `La caja MP4 ${box.type} tiene metadatos adicionales.`); }};
+}
+
+function fragmentDefaults(view, box, initial) {
+  const header = fullBox(view, box, [0], 0x02003a);
+  require(header.u32() === initial.track_id, 'Un fragmento MP4 cambia la pista de video.');
+  const index = header.flags & 0x02 ? header.u32() : initial.default_sample_description_index;
+  require(index === 1, 'Un fragmento MP4 cambia la configuración de video.');
+  const result = {duration: header.flags & 0x08 ? header.u32() : initial.default_sample_duration,
+    size: header.flags & 0x10 ? header.u32() : initial.default_sample_size,
+    flags: header.flags & 0x20 ? header.u32() : initial.default_sample_flags};
+  header.finish();
+  return result;
+}
+
+async function fragmentSamples(file, fragments, media, initial, signal) {
+  const samples = [];
+  let lastDecodeTick = -1, lastSequence;
+  for (const [index, fragment] of fragments.entries()) {
+    const view = new DataView(await slice(file, fragment.start, fragment.end, signal));
+    const boxes = children(view, 0, view.byteLength);
+    const [sequenceBox, trackBox] = boxes;
+    require(boxes.length === 2 && sequenceBox.type === 'mfhd' && trackBox.type === 'traf',
+      'El MP4 fragmentado requiere una sola pista de video por fragmento.');
+    const sequence = fullBox(view, sequenceBox, [0], 0);
+    const ordinal = sequence.u32();
+    sequence.finish();
+    require(lastSequence === undefined || ordinal === lastSequence + 1, 'La secuencia de fragmentos MP4 está incompleta.');
+    lastSequence = ordinal;
+    const [headerBox, decodeBox, ...runs] = children(view, trackBox.start, trackBox.end);
+    require(headerBox?.type === 'tfhd' && decodeBox?.type === 'tfdt'
+      && runs.length > 0 && runs.every(box => box.type === 'trun'),
+    'El fragmento MP4 necesita reloj tfdt y un índice de muestras trun sin cifrado.');
+    const defaults = fragmentDefaults(view, headerBox, initial);
+    const decodeClock = fullBox(view, decodeBox, [0, 1], 0);
+    let dts = decodeClock.version === 1 ? decodeClock.u64() : decodeClock.u32();
+    decodeClock.finish();
+    // A recorder can give the last sample a nominal duration past the next fragment's base.
+    // The actual start timestamps still need to advance and durations remain the original values.
+    require(nonnegative(dts) && dts > lastDecodeTick, 'El reloj de decodificación del MP4 fragmentado retrocede.');
+    let offset = null;
+    const payloads = media.filter(box => box.offset >= fragment.end && box.end <= (fragments[index + 1]?.offset ?? file.size));
+    for (const box of runs) {
+      const run = fullBox(view, box, [0, 1], 0x0f05);
+      const count = run.u32();
+      require(positive(count) && samples.length + count <= MAX_BROWSER_FRAMES,
+        'El MP4 fragmentado excede el límite de cuadros o contiene una lista sin muestras.');
+      if (run.flags & 0x01) offset = fragment.offset + run.i32();
+      require(nonnegative(offset) && !((run.flags & 0x04) && (run.flags & 0x0400)),
+        'El fragmento MP4 declara un desplazamiento de datos o indicadores de muestra ambiguos.');
+      const firstFlags = run.flags & 0x04 ? run.u32() : defaults.flags;
+      for (let frame = 0; frame < count; frame++) {
+        const duration = run.flags & 0x0100 ? run.u32() : defaults.duration;
+        const size = run.flags & 0x0200 ? run.u32() : defaults.size;
+        const flags = run.flags & 0x0400 ? run.u32() : frame === 0 ? firstFlags : defaults.flags;
+        const composition = run.flags & 0x0800 ? (run.version === 1 ? run.i32() : run.u32()) : 0;
+        const pts = dts + composition;
+        const last = index === fragments.length - 1 && box === runs.at(-1) && frame === count - 1;
+        require(nonnegative(pts) && (positive(duration) || (last && duration === 0))
+          && positive(size) && nonnegative(flags) && Number.isSafeInteger(dts + duration)
+          && payloads.some(payload => offset >= payload.start && offset + size <= payload.end),
+        'Una muestra del MP4 fragmentado declara un tiempo o rango de bytes inválido.');
+        samples.push({pts, dts, duration, offset, size, key: !(flags & 0x10000), ordinal: 0});
+        lastDecodeTick = dts;
+        offset += size;
+        dts += duration;
+      }
+      run.finish();
+    }
+  }
+  return samples;
+}
+
 export async function openMp4Source(file, {signal} = {}) {
   signal?.throwIfAborted();
   require(file instanceof Blob && positive(file.size), 'Elegí un archivo MP4 local.');
-  const {buffer, movieStart, media} = await separateMetadata(file, signal);
-  checkTableSizes(buffer, movieStart);
+  const {buffer, movieStart, media, fragments} = await separateMetadata(file, signal);
+  const fragmented = fragments.length > 0;
+  checkTableSizes(buffer, movieStart, fragmented);
   const input = createFile(false);
   let error = false;
   input.onError = () => { error = true; };
   input.appendBuffer(buffer);
   require(!error && input.moov, 'No se pudo interpretar el índice de metadatos MP4.');
   const info = input.getInfo();
-  require(!info.isFragmented && info.videoTracks.length === 1,
-    'La captura local requiere exactamente una pista de video MP4 no fragmentada.');
+  require(Boolean(info.isFragmented) === fragmented && info.videoTracks.length === 1,
+    'La captura local requiere exactamente una pista de video MP4.');
   const [track] = info.videoTracks;
   const source = input.getTrackById(track.id);
   const entries = source?.mdia?.minf?.stbl?.stsd?.entries;
@@ -402,8 +505,18 @@ export async function openMp4Source(file, {signal} = {}) {
   require(positive(timescale) && positive(movieScale), 'La base de tiempo MP4 es inválida.');
   const videoConfig = codecType === 'hvc1' ? hevcConfig : avcConfig;
   const output = videoConfig(track, entry, new Uint8Array(buffer));
-  const samples = orderedSamples(input.getTrackSamplesInfo(track.id), source.mdia.minf.stbl.stts,
-    timescale, movieScale, editOf(source), media);
+  const edit = editOf(source);
+  let items;
+  if (fragmented) {
+    const defaults = input.moov.mvex?.trexs;
+    require(info.tracks.length === 1 && defaults?.length === 1 && defaults[0].track_id === track.id
+      && codecType === 'avc1' && !edit,
+    'El MP4 fragmentado admite una pista AVC de cámara sin ediciones.');
+    items = await fragmentSamples(file, fragments, media, defaults[0], signal);
+  } else {
+    items = classicSamples(input.getTrackSamplesInfo(track.id), source.mdia.minf.stbl.stts, edit);
+  }
+  const samples = orderedSamples(items, timescale, movieScale, edit, media);
   signal?.throwIfAborted();
   return {...output, codecType, rotation, timescale, frameCount: samples.length, samples};
 }

@@ -51,7 +51,7 @@ export async function loadLandmarkerFactory() {
 
   async function create() {
     if (disposed) throw new Error('MediaPipe ya se cerró.');
-    const canvas = document.createElement('canvas');
+    const canvas = typeof document === 'undefined' ? new OffscreenCanvas(1,1) : document.createElement('canvas');
     let tracker;
     try {
       tracker = await HolisticLandmarker.createFromOptions({ wasmLoaderPath, wasmBinaryPath }, {
@@ -62,8 +62,10 @@ export async function loadLandmarkerFactory() {
       releaseCanvas(canvas);
       throw error;
     } finally {
-      for (const script of [...document.scripts]) {
-        if (script.src === wasmLoaderPath) script.remove();
+      if (typeof document !== 'undefined') {
+        for (const script of [...document.scripts]) {
+          if (script.src === wasmLoaderPath) script.remove();
+        }
       }
     }
     let lastTimestamp = -1;
