@@ -37,9 +37,10 @@ const carpalProfiles = [
 ];
 const layerColors = {bones: 0xe7d4ac, muscles: 0xb65344, tendons: 0xe2b96d};
 const isBody = layers => layers.bones || layers.muscles || layers.tendons;
+const shaftSides = 12;
 
 function lathe(profile) {
-  return new THREE.LatheGeometry([[0,0], ...profile, [1,0]].map(([t,r]) => new THREE.Vector2(r,t-.5)), 12);
+  return new THREE.LatheGeometry([[0,0], ...profile, [1,0]].map(([t,r]) => new THREE.Vector2(r,t-.5)), shaftSides);
 }
 
 const belly = Array.from({length: 15}, (_, index) => {
@@ -83,6 +84,7 @@ const routeProfiles = {
   extensor: {name:'Ruta extensora del carpo', muscleRadius:.51, muscleAspect:.72, cuffRadius:.034, digitRadius:.21, digitAspect:.57, sign:-1},
 };
 const routeIntervals = 7;
+const elbowIntervals = 12;
 const routeSides = 8;
 const routeVertices = (routeIntervals + 1) * routeSides;
 const routeIndices = routeIntervals * routeSides * 6;
@@ -91,19 +93,18 @@ const routeRing = Array.from({length:routeSides}, (_, i) => {
   return [Math.sin(angle), Math.cos(angle)];
 });
 
-function wristRouteGeometry() {
+function wristRouteGeometry(paths = 2 + chains.length, intervals = routeIntervals) {
   const geometry = new THREE.BufferGeometry();
-  // Two connected spans around the wrist and at most one branch per digit.
-  const paths = 2 + chains.length;
+  const vertices = (intervals + 1) * routeSides;
   for (const name of ['position','normal']) {
-    geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(paths * routeVertices * 3), 3)
+    geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(paths * vertices * 3), 3)
       .setUsage(THREE.DynamicDrawUsage));
   }
   const index = [];
   for (let path = 0; path < paths; path++) {
-    for (let step = 0; step < routeIntervals; step++) {
+    for (let step = 0; step < intervals; step++) {
       for (let i = 0; i < routeSides; i++) {
-        const start = path * routeVertices + step * routeSides, next = (i + 1) % routeSides;
+        const start = path * vertices + step * routeSides, next = (i + 1) % routeSides;
         index.push(start + i, start + next, start + i + routeSides,
           start + next, start + next + routeSides, start + i + routeSides);
       }
@@ -248,6 +249,134 @@ function guide(axis, front) {
   return {across, forward: vector().crossVectors(across, axis).normalize()};
 }
 
+function shaftFrame(from, to, radius, aspect) {
+  const axis = trace(from, to);
+  const length = axis.length();
+  const rotation = new THREE.Quaternion().setFromUnitVectors(Y, axis.normalize());
+  return {from, to, axis, length, radius, aspect, rotation, inverse:rotation.clone().invert()};
+}
+
+function shaftRadius(shaft, t) {
+  const profile = shafts.long;
+  const next = profile.findIndex(([at]) => at >= t);
+  if (next <= 0) return shaft.radius * profile[next < 0 ? profile.length - 1 : 0][1];
+  const [a, r0] = profile[next - 1], [b, r1] = profile[next];
+  return shaft.radius * THREE.MathUtils.lerp(r0, r1, (t - a) / (b - a));
+}
+
+const shaftSector = 2 * Math.PI / shaftSides;
+
+// The lathe is polygonal. Use the intersection with its side rather than
+// a circumscribed ellipse so the insertion stays on its rendered surface.
+function shaftSectionRadius(shaft, t, x, z) {
+  const angle = Math.atan2(x, z / shaft.aspect);
+  const angleInSector = ((angle % shaftSector) + shaftSector) % shaftSector;
+  return shaftRadius(shaft, t) * Math.cos(shaftSector / 2) / Math.cos(angleInSector - shaftSector / 2);
+}
+
+function shaftPoint(shaft, t, toward, margin = 0) {
+  const local = toward.clone().applyQuaternion(shaft.inverse);
+  const radial = Math.hypot(local.x, local.z / shaft.aspect);
+  const reach = shaftSectionRadius(shaft, t, local.x, local.z);
+  if (radial < .0001) local.set(0, 0, reach * shaft.aspect);
+  else local.multiplyScalar(reach / radial).setY(0);
+  if (margin) local.addScaledVector(local.clone().normalize(), margin);
+  local.y = t * shaft.length;
+  return local.applyQuaternion(shaft.rotation).add(shaft.from);
+}
+
+function shaftGap(shaft, point) {
+  const local = trace(shaft.from, point).applyQuaternion(shaft.inverse);
+  const t = local.y / shaft.length;
+  if (t < 0 || t > 1) return Math.max(-local.y, local.y - shaft.length);
+  return (Math.hypot(local.x, local.z / shaft.aspect) - shaftSectionRadius(shaft, t, local.x, local.z)) * shaft.aspect;
+}
+
+function elbowInsertion(bone, opposite, humerus, toward, depth) {
+  // Resolve the landing on the proximal shaft first. Adjacent bones have
+  // overlapping envelopes in deep flexion, so test surface directions in
+  // order of angular distance from the anatomical approach.
+  let best = shaftPoint(bone, depth[0], toward), clearance = -Infinity;
+  for (const turn of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6]) {
+    const radial = toward.clone().applyAxisAngle(bone.axis, turn * shaftSector);
+    for (const t of depth) {
+      const candidate = shaftPoint(bone, t, radial);
+      const gap = Math.min(shaftGap(humerus, candidate), shaftGap(opposite, candidate));
+      if (gap >= 0) return candidate;
+      if (gap > clearance) { best = candidate; clearance = gap; }
+    }
+  }
+  return best;
+}
+
+function clearShaft(local, shaft, padding) {
+  const t = local.y / shaft.length;
+  if (t < 0 || t > 1) return local;
+  // Push the centerline along the outside of the shaft. The enclosing
+  // ellipse leaves room for the tendon thickness and for the polygonal rings.
+  const radial = Math.hypot(local.x, local.z / shaft.aspect);
+  const radius = shaftRadius(shaft, t) + padding / shaft.aspect;
+  if (radial < 1e-8) local.z = radius * shaft.aspect;
+  else if (radial < radius) {
+    local.x *= radius / radial;
+    local.z *= radius / radial;
+  }
+  return local;
+}
+
+function updateElbowTendon(node, root, insertion, humerus, opposite, radius, aspect) {
+  place(node, root, insertion, radius, aspect);
+  node.userData.stations = null;
+  if (!node.visible) return;
+  const local = point => trace(humerus.from, point).applyQuaternion(humerus.inverse);
+  const begin = local(root), end = local(insertion);
+  const angleStart = Math.atan2(begin.x, begin.z / humerus.aspect);
+  const angleEnd = Math.atan2(end.x, end.z / humerus.aspect);
+  const turn = Math.atan2(Math.sin(angleEnd - angleStart), Math.cos(angleEnd - angleStart));
+  const radialStart = Math.hypot(begin.x, begin.z / humerus.aspect);
+  const radialEnd = Math.hypot(end.x, end.z / humerus.aspect);
+  const centers = Array.from({length:elbowIntervals + 1}, (_, step) => {
+    if (!step) return root;
+    if (step === elbowIntervals) return insertion;
+    // A direct chord through a deep elbow flexion can cut across the
+    // epicondyle even with two valid endpoints. Turn gradually around it.
+    const t = step / elbowIntervals;
+    const angle = angleStart + turn * t;
+    const reach = THREE.MathUtils.lerp(radialStart, radialEnd, t);
+    const along = THREE.MathUtils.lerp(begin.y, end.y, t);
+    const section = vector(Math.sin(angle) * reach, along, Math.cos(angle) * reach * humerus.aspect);
+    const point = clearShaft(section, humerus, radius * 1.05).applyQuaternion(humerus.rotation).add(humerus.from);
+    // Preserve the same landing when an adjacent shaft blocks the approach.
+    const nearOther = trace(opposite.from, point).applyQuaternion(opposite.inverse);
+    clearShaft(nearOther, opposite, radius * .75).applyQuaternion(opposite.rotation).add(opposite.from);
+    return clearShaft(local(nearOther), humerus, radius * .70).applyQuaternion(humerus.rotation).add(humerus.from);
+  });
+  const inverse = node.quaternion.clone().invert();
+  const vertex = vector(), normal = vector();
+  const rotation = new THREE.Quaternion();
+  const advance = new THREE.Quaternion();
+  const previous = vector();
+  const {geometry} = node;
+  for (let step = 0; step <= elbowIntervals; step++) {
+    const center = centers[step];
+    const tangent = trace(centers[Math.max(0, step - 1)], centers[Math.min(elbowIntervals, step + 1)]).normalize();
+    if (!step) rotation.setFromUnitVectors(Y, tangent);
+    else rotation.premultiply(advance.setFromUnitVectors(previous, tangent));
+    previous.copy(tangent);
+    for (const [ring, [x,z]] of routeRing.entries()) {
+      const index = step * routeSides + ring;
+      vertex.set(x * radius, 0, z * radius * aspect).applyQuaternion(rotation).add(center)
+        .sub(node.position).applyQuaternion(inverse).divide(node.scale);
+      normal.set(x, 0, z / aspect).applyQuaternion(rotation).applyQuaternion(inverse).multiply(node.scale).normalize();
+      geometry.attributes.position.setXYZ(index, vertex.x, vertex.y, vertex.z);
+      geometry.attributes.normal.setXYZ(index, normal.x, normal.y, normal.z);
+    }
+  }
+  geometry.attributes.position.needsUpdate = geometry.attributes.normal.needsUpdate = true;
+  geometry.boundingSphere = null;
+  node.userData.stations = centers;
+}
+
 function armAnatomy(label, make) {
   return {
     humerus: make('bones', 'long', 'Húmero ' + label),
@@ -259,23 +388,25 @@ function armAnatomy(label, make) {
     brachioradialis: make('muscles', 'belly', 'Braquiorradial ' + label),
     flexors: make('muscles', 'belly', 'Flexores del antebrazo ' + label),
     extensors: make('muscles', 'belly', 'Extensores del antebrazo ' + label),
-    bicepsTendon: make('tendons', 'rod', 'Tendón distal del bíceps ' + label),
-    tricepsTendon: make('tendons', 'rod', 'Tendón distal del tríceps ' + label),
+    bicepsTendon: make('tendons', 'elbow-route', 'Tendón distal del bíceps ' + label),
+    tricepsTendon: make('tendons', 'elbow-route', 'Tendón distal del tríceps ' + label),
   };
 }
 
 function updateArm(arm, chain, socket, palm, span, front, layers, side) {
   const [marker, b, c] = chain || [];
   const a=socket || marker;
+  arm.bicepsTendon.userData.stations = arm.tricepsTendon.userData.stations = null;
   if (!finite(a) || !finite(b) || !(span > 0)) {
     for (const node of Object.values(arm)) node.visible = false;
     return;
   }
   const upper = trace(a, b).normalize();
-  const lower = finite(c) ? trace(b, c).normalize() : null;
+  const lower = finite(c) && b.distanceToSquared(c) > 1e-8 ? trace(b, c).normalize() : null;
   const upperGuide = guide(upper, front);
   const compression = lower ? .5 * (1 - upper.dot(lower)) : 0;
   const upperDist = Math.min(span * .075, a.distanceTo(b) * .24);
+  const humerus = layers.muscles || layers.tendons ? shaftFrame(a, b, upperDist * .48, .88) : null;
   if (layers.bones) {
     place(arm.humerus, a, b, upperDist * .48, .88);
     arm.head.visible=Boolean(socket) && arm.humerus.visible;
@@ -284,23 +415,16 @@ function updateArm(arm, chain, socket, palm, span, front, layers, side) {
       arm.head.scale.setScalar(upperDist*.58);
     }
   }
-  if (layers.muscles || layers.tendons) {
-    // Reuse each myotendinous junction even when only the tendon is displayed.
-    const sagittal = upperGuide.forward;
-    const bicepsJunction = between(a, b, .90).addScaledVector(sagittal, upperDist * .67 * .49);
-    const tricepsJunction = between(a, b, .95).addScaledVector(sagittal, -upperDist * .67 * .30);
-    if (layers.muscles) {
-      place(arm.biceps, between(a, b, .15).addScaledVector(sagittal, upperDist * .67), bicepsJunction,
-        upperDist * (.53 + .14 * compression), .68);
-      place(arm.triceps, between(a, b, .11).addScaledVector(sagittal, -upperDist * .67), tricepsJunction,
-        upperDist * (.59 - .09 * compression), .72);
-    }
-    if (layers.tendons && lower) {
-      place(arm.bicepsTendon, bicepsJunction, between(b, c, .16).addScaledVector(sagittal, upperDist * .33),
-        upperDist * .10, .63);
-      place(arm.tricepsTendon, tricepsJunction, between(b, c, .11).addScaledVector(sagittal, -upperDist * .33),
-        upperDist * .11, .58);
-    }
+  const anterior = upperGuide.forward;
+  const bicepsSize = upperDist * .10, tricepsSize = upperDist * .11;
+  // Reuse each myotendinous junction even when only the tendon is displayed.
+  const bicepsJunction = humerus && shaftPoint(humerus, .90, anterior, bicepsSize);
+  const tricepsJunction = humerus && shaftPoint(humerus, .95, anterior.clone().negate(), tricepsSize);
+  if (layers.muscles) {
+    place(arm.biceps, between(a, b, .15).addScaledVector(anterior, upperDist * .67), bicepsJunction,
+      upperDist * (.53 + .14 * compression), .68);
+    place(arm.triceps, between(a, b, .11).addScaledVector(anterior, -upperDist * .67), tricepsJunction,
+      upperDist * (.59 - .09 * compression), .72);
   }
   if (!lower) {
     // A missing wrist masks the forearm and its insertions, independently of
@@ -312,7 +436,7 @@ function updateArm(arm, chain, socket, palm, span, front, layers, side) {
   const lowerGuide = guide(lower, front);
   const lowerDist = Math.min(span * .057, b.distanceTo(c) * .20);
   const radialSign = side ? -1 : 1;
-  if (layers.bones) {
+  if (layers.bones || layers.tendons) {
     const proximalRadial = lowerGuide.across.clone().multiplyScalar(radialSign);
     const distalRadial = palm?.radial ?? proximalRadial;
     const proximalRadius = b.clone().addScaledVector(proximalRadial, lowerDist * .54);
@@ -320,8 +444,21 @@ function updateArm(arm, chain, socket, palm, span, front, layers, side) {
     const proximalUlna = b.clone().addScaledVector(proximalRadial, -lowerDist * .32);
     const distalUlna = c.clone().addScaledVector(proximalRadial, -lowerDist * .36)
       .addScaledVector(distalRadial, -lowerDist * .11);
-    place(arm.radius, proximalRadius, distalRadius, lowerDist * .49, .88);
-    place(arm.ulna, proximalUlna, distalUlna, lowerDist * .40, .85);
+    const radiusSize = lowerDist * .49, ulnaSize = lowerDist * .40;
+    if (layers.bones) {
+      place(arm.radius, proximalRadius, distalRadius, radiusSize, .88);
+      place(arm.ulna, proximalUlna, distalUlna, ulnaSize, .85);
+    }
+    if (layers.tendons) {
+      const radius = shaftFrame(proximalRadius, distalRadius, radiusSize, .88);
+      const ulna = shaftFrame(proximalUlna, distalUlna, ulnaSize, .85);
+      const radiusInsert = elbowInsertion(radius, ulna, humerus, lowerGuide.forward, [.16,.12,.23]);
+      const ulnaInsert = elbowInsertion(ulna, radius, humerus, lowerGuide.forward.clone().negate(), [.055,.021,.095]);
+      updateElbowTendon(arm.bicepsTendon, bicepsJunction, radiusInsert,
+        humerus, ulna, bicepsSize, .63);
+      updateElbowTendon(arm.tricepsTendon, tricepsJunction, ulnaInsert,
+        humerus, radius, tricepsSize, .58);
+    }
   }
   if (layers.muscles || (layers.tendons && palm)) {
     const bellyHead = between(b, c, .14);
@@ -580,8 +717,8 @@ export function createAvatar2Anatomy(parent) {
     }
     materials.scapula=materials.bones.clone();
     materials.scapula.opacity=.50;
-    const make = (key, shape, name) => mesh(groups[key], geoms[shape],
-      shape==='scapula' ? materials.scapula : materials[key], name);
+    const make = (key, shape, name) => mesh(groups[key], shape === 'elbow-route'
+      ? (geoms[name] = wristRouteGeometry(1, elbowIntervals)) : geoms[shape], shape==='scapula' ? materials.scapula : materials[key], name);
     const labels = ['izq.', 'der.'];
     const arms = labels.map(label => armAnatomy(label, make));
     const hands = labels.map(label => handAnatomy(label, make));

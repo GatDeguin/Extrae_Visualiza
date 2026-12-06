@@ -485,8 +485,8 @@
       "sha256": "fc16dd26ce05180ef7b913f51d6ce3a4766f1cef59e38b06e0d90bbd1f2d2645"
     },
     "visualization_tools/lsa_tensor_studio/web/avatar2-tissue.js": {
-      "bytes": 31831,
-      "sha256": "98c3f9b15e47c8d5614cbdb038edd2fb4c58133903d513a55d0524fc6cfb3cee"
+      "bytes": 39053,
+      "sha256": "7e99b9ea62dac6b6208b88cb4986314ded68dfa27f910d5cc31c9db1e0be39a1"
     },
     "visualization_tools/lsa_tensor_studio/web/avatar2-wardrobe.js": {
       "bytes": 15386,
@@ -501,8 +501,8 @@
       "sha256": "150f7e8c972b4c49833c2560c2da54dbd1fc23f36704766d2825831549c551f6"
     },
     "visualization_tools/lsa_tensor_studio/web/hand-continuity.js": {
-      "bytes": 6247,
-      "sha256": "60e0b5e4a8d8ede1bd7381539b4f56d50e53e3cec1a3db3659fce9f4e9c683ac"
+      "bytes": 7214,
+      "sha256": "fe29e9f91c6b949b2086812eab2bebdd1f6648fcde6ae49dfc8cfca470af3401"
     },
     "visualization_tools/lsa_tensor_studio/web/hand-kinematics.js": {
       "bytes": 6698,
@@ -569,8 +569,8 @@
       "sha256": "ace5ae0253c020f49d8d8ecca51fb688f564a9caf09585a5c440b5a2883a86e1"
     },
     "visualization_tools/lsa_tensor_studio/web/manus-estudio/signing-contact.js": {
-      "bytes": 12111,
-      "sha256": "0d7c7e1c30b4cee2dc87f342bb5f575167b9be53ee09193fb1428009a4403893"
+      "bytes": 13629,
+      "sha256": "b3568ea7c7acca6e1a05cc4289d89dc78c57e9ebb8e8fefda7fbdef87af239a0"
     },
     "visualization_tools/lsa_tensor_studio/web/manus-estudio/vendor/LICENSE-three.txt": {
       "bytes": 1081,
@@ -601,8 +601,8 @@
       "sha256": "a0ec7c01be3b19c5424f5417e084b0857f8a46dba1efba7cfd33a9accc8dab5e"
     },
     "visualization_tools/lsa_tensor_studio/web/model3d.js": {
-      "bytes": 124874,
-      "sha256": "5b8a21e31927a46aa7a7bdd99a41c25322f994f7d467a715b6f5729b2f2bed6b"
+      "bytes": 124897,
+      "sha256": "e7e369441362ca95d898cc55450270c3a450dd4277edb76580a3589261f73685"
     },
     "visualization_tools/lsa_tensor_studio/web/pose-derivatives.js": {
       "bytes": 6465,
@@ -638,5 +638,5 @@
     }
   },
   "schema": "lsa-pages-release/1",
-  "source_revision": "1c69719164bfca85f157a45c07a05778db5e8d99"
+  "source_revision": "6d665c07d1a5a9b664f3bf73480a878d7ab2cdfd"
 }

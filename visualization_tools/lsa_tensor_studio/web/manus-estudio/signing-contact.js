@@ -39,27 +39,31 @@ function chestSupport(points) {
   }};
 }
 
-function armParts(points, side, span, motion) {
+function armParts(points, side, span, motion, support) {
   const start = HAND_STARTS[side], elbow = points[ELBOWS[side]];
   const wrist = points[start] ?? points[WRISTS[side]], knuckleA = points[start+5], knuckleB = points[start+17];
   const palm = knuckleA && knuckleB && knuckleA.distanceTo(knuckleB);
   const width = clamp(motion?.width || palm || .24*span,.13*span,.40*span);
+  const wristSupported = !points[start] || support?.[0]!==false;
   const segments = [];
-  function add(a,b,ta,tb,radius) {
-    if (a && b) segments.push({a,b,ta,tb,radius,
+  function add(a,b,ta,tb,radius,supported) {
+    if (a && b) segments.push({a,b,ta,tb,radius,supported,
       left:Math.min(a.x,b.x)-radius,right:Math.max(a.x,b.x)+radius,
       bottom:Math.min(a.y,b.y)-radius,top:Math.max(a.y,b.y)+radius});
   }
   if (elbow && wrist) {
     const half = elbow.clone().lerp(wrist,.5);
-    add(elbow,half,0,.5,.080*span);
-    add(half,wrist,.5,1,.062*span);
+    add(elbow,half,0,.5,.080*span,wristSupported);
+    add(half,wrist,.5,1,.062*span,wristSupported);
   }
   if (points[start]) {
-    for (const index of [5,9,17]) add(wrist,points[start+index],1,1,.142*width);
+    for (const index of [5,9,17]) add(wrist,points[start+index],1,1,.142*width,
+      wristSupported && support?.[index]!==false);
     for (let root=1; root<21; root+=4) {
       for (let joint=0; joint<3; joint++) {
-        add(points[start+root+joint],points[start+root+joint+1],1,1,width*(.091-.012*joint));
+        const index=root+joint;
+        add(points[start+index],points[start+index+1],1,1,width*(.091-.012*joint),
+          support?.[index]!==false && support?.[index+1]!==false);
       }
     }
   }
@@ -88,17 +92,19 @@ function opposingConstraints(left, right, previousOrder) {
     const ux=a.b.x-a.a.x, uy=a.b.y-a.a.y, vx=b.b.x-b.a.x, vy=b.b.y-b.a.y;
     const x=b.a.x-a.a.x,y=b.a.y-a.a.y,cross=ux*vy-uy*vx;
     const u2=ux*ux+uy*uy, v2=vx*vx+vy*vy, radius=a.radius+b.radius;
+    const observed=a.supported && b.supported;
+    const estimatedSide=a.supported===b.supported ? null : (a.supported ? 1 : 0);
     function sample(s,t) {
       const dx=s*ux-t*vx-x, dy=s*uy-t*vy-y;
       const needed=radius*radius-dx*dx-dy*dy;
       if (needed<=0) return;
       const gap=Math.sqrt(needed), dz=mix(a.a.z,a.b.z,s)-mix(b.a.z,b.b.z,t);
       const score=Math.min(Math.abs(dz),gap);
-      if (!previousOrder && Math.abs(dz)<gap*1.45 && score>best) {
+      if (observed && !previousOrder && Math.abs(dz)<gap*1.45 && score>best) {
         best=score;
         front=Math.sign(dz);
       }
-      rows.push({a:mix(a.ta,a.tb,s),b:mix(b.ta,b.tb,t),gap,dz});
+      rows.push({a:mix(a.ta,a.tb,s),b:mix(b.ta,b.tb,t),gap,dz,observed,estimatedSide});
     }
     if (Math.abs(cross)>1e-10) {
       const s=(x*vy-y*vx)/cross,t=(x*uy-y*ux)/cross;
@@ -129,12 +135,16 @@ function opposingConstraints(left, right, previousOrder) {
     if (u2<=1e-10 && v2<=1e-10) sample(0,0);
   }
   front ||= Math.sign((left.wrist?.z ?? 0)-(right.wrist?.z ?? 0)) || 1;
-  const observedOrder=Math.sign(rows[0]?.dz ?? 0);
-  if (observedOrder && rows.every(row=>observedOrder*row.dz>=row.gap)) front=observedOrder;
+  const witness=rows.find(row=>row.observed);
+  const observedOrder=Math.sign(witness?.dz ?? 0);
+  if (observedOrder && rows.every(row=>!row.observed || observedOrder*row.dz>=row.gap)) front=observedOrder;
   // A clearly separated pair keeps its own ordering, even while another
   // finger or the opposite forearm imposes a constraint in the same pose.
-  for (const row of rows) row.order = Math.abs(row.dz)>=row.gap*.82 ? Math.sign(row.dz) : front;
-  return {rows,front:rows.length ? front : 0};
+  for (const row of rows) {
+    const useDepth = row.estimatedSide!==null ? row.dz!==0 : Math.abs(row.dz)>=row.gap*.82;
+    row.order = useDepth ? Math.sign(row.dz) : front;
+  }
+  return {rows,front:witness ? front : 0};
 }
 
 function advance(offsets, side, fraction, amount, bounds, increase) {
@@ -160,14 +170,22 @@ function leftMinusRight(row, offsets) {
 }
 
 function safeCrossingScale(rows, offsets, span) {
+  const tolerance=.002*span;
   for (const scale of [1,.75,.5,.25,0]) {
+    const uncertainBefore=[0,0], uncertainAfter=[0,0];
     const safe=rows.every(row=>{
       const delta=mix(offsets[0],offsets[1],row.a)-mix(offsets[2],offsets[3],row.b);
       const before=Math.max(0,row.gap-Math.abs(row.dz));
-      const after=row.gap-Math.abs(row.dz+delta*scale);
-      return after<=before+.002*span;
+      const after=Math.max(0,row.gap-Math.abs(row.dz+delta*scale));
+      if (row.estimatedSide===null) return after<=before+tolerance;
+      const side=row.estimatedSide;
+      // A rigid estimated hand can overlap several rails on opposite sides.
+      // Constrain its worst penetration without requiring every speculative pair to clear at once.
+      uncertainBefore[side]=Math.max(uncertainBefore[side],before);
+      uncertainAfter[side]=Math.max(uncertainAfter[side],after);
+      return true;
     });
-    if (safe) return scale;
+    if (safe && uncertainAfter.every((overlap,side)=>overlap<=uncertainBefore[side]+tolerance)) return scale;
   }
   return 0;
 }
@@ -193,11 +211,11 @@ function lengthLimit(a,b,change,span) {
   return clamp((change>0 ? upper-dz : dz-lower)/Math.abs(change),0,1);
 }
 
-function solve(points, motion, oldOffsets, priorOrder, previousOffsets, elapsed) {
+function solve(points, motion, support, oldOffsets, priorOrder, previousOffsets, elapsed) {
   const chest=chestSupport(points);
   if (!chest) return null;
   const {span}=chest;
-  const arms=[0,1].map(side=>armParts(points,side,span,motion?.[side]));
+  const arms=[0,1].map(side=>armParts(points,side,span,motion?.[side],support?.[side]));
   const body=torsoConstraints(chest,arms);
   const {rows,front}=opposingConstraints(...arms,priorOrder);
   const upper=[.17*span,.22*span,.17*span,.22*span];
@@ -218,6 +236,13 @@ function solve(points, motion, oldOffsets, priorOrder, previousOffsets, elapsed)
       if (need<=1e-9) continue;
       const ahead=row.order===1 ? 0 : 1, behind=1-ahead;
       const near=ahead===0 ? row.a : row.b, far=ahead===0 ? row.b : row.a;
+      if (row.estimatedSide!==null) {
+        // Protect a supported rail from displacements demanded by estimated geometry.
+        const estimateAhead=row.estimatedSide===ahead;
+        advance(offsets,row.estimatedSide,estimateAhead ? near : far,need,
+          estimateAhead ? upper : floor,estimateAhead);
+        continue;
+      }
       const pushed=advance(offsets,ahead,near,.56*need,upper,true);
       const pulled=advance(offsets,behind,far,need-pushed,floor,false);
       advance(offsets,ahead,near,need-pushed-pulled,upper,true);
@@ -249,7 +274,7 @@ export function createSigningContact() {
   let previous;
   return {
     reset() { previous=undefined; },
-    update(frame, points, motion) {
+    update(frame, points, motion, support) {
       const time=frame?.timestamp_us, slot=frame?.index??frame?.frame_index;
       const dt=time-(previous?.time??time), step=slot-previous?.slot;
       const sequential=frame?.playbackOnly && frame.time_valid!==false && dt>0 && dt<=135_000 && frame.segment_id===previous?.segment
@@ -257,7 +282,7 @@ export function createSigningContact() {
       const residual=sequential ? previous.offsets.map(v=>v*Math.exp(-dt/74_000)) : ZERO;
       const repeated=previous && (frame===previous.frame ||
         dt===0 && slot===previous.slot && frame.segment_id===previous.segment && frame.xy && frame.xy===previous.frame.xy);
-      const fit=repeated ? previous : solve(points,motion,residual,sequential?previous.front:0,
+      const fit=repeated ? previous : solve(points,motion,support,residual,sequential?previous.front:0,
         sequential?previous.offsets:null,dt/1e6);
       previous=fit && Number.isFinite(time) && frame.time_valid!==false
         ? {...fit,frame,time,slot,segment:frame.segment_id} : undefined;

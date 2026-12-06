@@ -6,6 +6,7 @@ const PALM = [0,5,9,17];
 const ARM_ANCHORS = ['wrist','elbow','shoulder'];
 const RESUME_US = 180_000;
 const IDENTITY = new Quaternion();
+const HELD_SUPPORT = Object.freeze(Array(21).fill(false));
 
 function armSample(points, side) {
   const wrist = points[15+side];
@@ -60,6 +61,11 @@ function resumeWrist(from, onto, fraction) {
     ?? from[index]?.clone().add(heldOffset) ?? null);
 }
 
+function contactLandmarkSupport(shape,observations,offset,inferred) {
+  const observed=i=>Boolean(observations[offset+i]) && !inferred?.[i];
+  return shape.some((point,i)=>point && !observed(i)) ? shape.map((_,i)=>observed(i)) : null;
+}
+
 /** Visual continuity only. Return the original points while both hands are tracked. */
 export function createHandContinuity() {
   const tracks = [null,null];
@@ -75,7 +81,9 @@ export function createHandContinuity() {
     update(frame, positions, observations, motion) {
       if (!frame || !Number.isFinite(frame.timestamp_us)) {
         reset();
-        return {positions,motion,status:['absent','absent']};
+        const contactSupport=HAND_STARTS.map((offset,side)=>
+          contactLandmarkSupport(positions.slice(offset,offset+21),observations,offset,motion[side]?.inferred));
+        return {positions,motion,status:['absent','absent'],contactSupport};
       }
       const time = frame.timestamp_us;
       const slot = frame.index ?? frame.frame_index;
@@ -92,6 +100,7 @@ export function createHandContinuity() {
       let visual;
       const status = ['absent','absent'];
       const handMotion = [...motion];
+      const contactSupport = [null,null];
       for (const [side, offset] of HAND_STARTS.entries()) {
         const sample = positions.slice(offset,offset+21);
         const supported = PALM.every(i=>observations[offset+i] && sample[i]) && palmBasis(sample);
@@ -133,8 +142,15 @@ export function createHandContinuity() {
           // Keep the fitted proportions, without claiming contact on an unobserved surface.
           handMotion[side] = dimensions ? {...dimensions,contacts:[],pressure:[0,0,0,0,0],inferred:[]} : null;
         }
+        // A rendered joint may be held, blended back to the wrist, or reconstructed.
+        // Those rails can be moved for clearance without treating them as measurements.
+        if (status[side]==='held' || status[side]==='recovering') {
+          contactSupport[side] = HELD_SUPPORT;
+        } else {
+          contactSupport[side] = contactLandmarkSupport(shape,observations,offset,motion[side]?.inferred);
+        }
       }
-      return cached = {positions:visual ?? positions,motion:visual ? handMotion : motion,status};
+      return cached = {positions:visual ?? positions,motion:visual ? handMotion : motion,status,contactSupport};
     },
   };
 }

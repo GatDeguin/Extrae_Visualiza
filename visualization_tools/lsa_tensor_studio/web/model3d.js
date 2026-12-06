@@ -1632,7 +1632,7 @@ export async function createModel3D(container, {takeSource = () => null} = {}) {
   function signingPose(frame, projected, track, contact) {
     const motion = applyHandMotion({...frame, hand_motion:frame.avatar_derivative.hands}, projected);
     const visual = track.update(frame, motion.positions, projected, motion.hands);
-    return {visual, fitted:contact.update(frame, visual.positions, visual.motion)};
+    return {visual, fitted:contact.update(frame, visual.positions, visual.motion, visual.contactSupport)};
   }
 
   controls.fitTake.addEventListener('click', async () => {
