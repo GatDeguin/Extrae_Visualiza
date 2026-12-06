@@ -78,7 +78,7 @@ export function readRgbHandEvidence(data,sequence) {
       const marks={};
       for (const name of points.keys()) {
         const mark=hand[name];
-        require(object(mark) && typeof mark.status==='string' && Object.hasOwn(states,mark.status) && mark.status!=='unreviewed',
+        require(object(mark) && typeof mark.status==='string' && Object.hasOwn(states,mark.status),
           'La evidencia RGB contiene un estado de revisión desconocido.');
         const {status,xy}=mark;
         if (status==='accepted') {
@@ -90,6 +90,8 @@ export function readRgbHandEvidence(data,sequence) {
         }
         marks[name]={status,xy:xy?.slice() ?? null};
       }
+      require(Object.values(marks).some(mark=>mark.status!=='unreviewed'),
+        'Cada mano de la evidencia RGB requiere al menos un punto revisado.');
       acceptedHands[side]=marks;
     }
     reviewed.set(slot,{frame_index:row.frame_index,timestamp_us:row.timestamp_us,pts:row.pts,

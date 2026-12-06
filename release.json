@@ -165,8 +165,8 @@
       "sha256": "c5bceeb60e04b037598de9525f3d70f16cf02d6c1f9342fe66610f7bba2b2be3"
     },
     "pages/rgb-hand-evidence.mjs": {
-      "bytes": 10443,
-      "sha256": "2d80644b1a5daa30fc228b6304a69b3ec4efc4f755347a5547f4040a34e19126"
+      "bytes": 10567,
+      "sha256": "399780bb37f48944ea96ca564c338a17af33cfec10fc9c2de12014d8689768a2"
     },
     "pages/signer-asr-worker.mjs": {
       "bytes": 1817,
@@ -638,5 +638,5 @@
     }
   },
   "schema": "lsa-pages-release/1",
-  "source_revision": "cb9feef84af84b3e952deff702ea963b14ab62e2"
+  "source_revision": "1c69719164bfca85f157a45c07a05778db5e8d99"
 }
