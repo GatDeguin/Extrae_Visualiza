@@ -41,9 +41,12 @@ def archive_browser_capture(capture_path, output_path, *, proof=None, progress=l
 
         progress("archive", index["frames"])
         packages.atomic_bytes(output, write)
+        source = package.data["source"]
         return {"name": package.data["name"], "file_name": f"{package.data['id']}.zip", "frames": index["frames"],
                 "blocks": len(index["chunks"]), "spaces_sha256": index["spaces_sha256"],
                 "space_version": index["space_version"], "points_sha256": index["points_sha256"],
                 "tensor_index_sha256": packages.sha256(folder / "derived.json"),
-                "native_clock_verified": package.data["source"].get("native_clock_verifier") == "webcodecs_browser",
+                "native_clock_verified": source.get("native_clock_verifier") == "webcodecs_browser",
+                "clock_sources": package.data["clock_sources"],
+                "identity_status": source.get("identity", {}).get("status"),
                 "coverage": index["coverage"]}

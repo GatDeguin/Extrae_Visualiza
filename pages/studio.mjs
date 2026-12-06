@@ -21,6 +21,7 @@ import {setupBodyMotion} from './body-motion-panel.mjs';
 import {setupPooledMotion} from './pooled-motion-panel.mjs';
 import {setupRgbHandEvidence} from './rgb-hand-evidence.mjs';
 import {setupWorldTransition,validateWorldTransitions} from './world-transition.mjs';
+import {createLiveAvatarClock} from './live-avatar-clock.mjs';
 
 const byId = id => document.getElementById(id);
 const showPrediction=predictionPanel(byId('prediction'));
@@ -79,6 +80,11 @@ let externalCues=false;
 let clockWait, stopSequenceClock;
 let pointRecording, completedCapture, captureName;
 let mediaFile, offlineRun, batchControl, batchEpoch;
+const sampleObservers=new Set();
+const liveAvatar=createLiveAvatarClock({
+  targetHz:()=>model?.presentationRate?.() ?? 60,
+  draw:(visual,observation)=>model?.update(visual,topology,observation),
+});
 
 const captureMessages = {
   limit:'Se alcanzó el límite de cuadros.',
@@ -120,8 +126,8 @@ function finishPointRecording(reason) {
 captureButton.onclick=async()=>{
   if (batchControl) return;
   if (pointRecording) {finishPointRecording();return;}
-  if (!ready || (mode!=='video' && mode!=='camera')) return;
-  const active={capture:createBrowserCapture(captureName,mode),mode,
+  if (!ready || !tracker || (mode!=='video' && mode!=='camera')) return;
+  const active={capture:createBrowserCapture(captureName,mode,tracker.recipe),mode,
     previousRate:mode==='video' ? tryCaptureRate(video) : null};
   pointRecording=active;
   captureStatus.textContent=mode==='camera' ? 'Capturando puntos en este dispositivo…'
@@ -285,6 +291,7 @@ function display(input,{render=true}={}) {
     byId('next-frame').disabled=f.index===sequence.frames.length-1;
   }
   byId('download').disabled=false;
+  return f;
 }
 function paintControls() {
   play.disabled=!ready || Boolean(offlineRun || batchControl) || mode==='camera' || (sequence && sequence.frames.length===1);
@@ -308,7 +315,9 @@ function sampleVideo(force=false, metadata=null) {
     sampledVideo.height=video.videoHeight;
   }
   rgb.drawImage(video,0,0);
+  const detectionStarted=performance.now();
   const result=tracker.detect(sampledVideo,time*1000);
+  const detectionFinished=performance.now();
   const f=detectedFrame(result,sampledVideo.width,sampledVideo.height,time,frameIndex++);
   f.clock_source=Number.isFinite(metadata?.mediaTime) ? 'browser_media_time' : 'browser_current_time';
   f.presented_frames=Number.isInteger(metadata?.presentedFrames) ? metadata.presentedFrames : null;
@@ -321,9 +330,13 @@ function sampleVideo(force=false, metadata=null) {
     if(optical){f.hand_surface=optical.surface;f.optical_sections=optical.profiles;}
     lastOptical=f.timestamp_us;
   }
-  display(f);
+  const smooth=mode==='camera' && playing && !force;
+  const observation=display(f,{render:!smooth});
   sampledVideo.hidden=false;
   const submitted=performance.now();
+  if (smooth) liveAvatar.offer({...observation,time_valid:f.clock_source==='browser_media_time'},submitted);
+  for (const listener of sampleObservers) listener({now:detectionFinished,detectorMs:detectionFinished-detectionStarted,
+    sourceTimestampUs:f.timestamp_us});
   costSamples.push(submitted-began);
   if(mode==='camera' && Number.isFinite(metadata?.captureTime) && metadata.captureTime<=began){
     captureDelay.push(submitted-metadata.captureTime);
@@ -354,6 +367,7 @@ function eachVideoFrame(now, metadata){
   videoCallback=video.requestVideoFrameCallback(eachVideoFrame);
 }
 function stopMedia() {
+  liveAvatar.reset();
   clockWait?.abort();
   clockWait=null;
   stopSequenceClock?.();
@@ -491,6 +505,7 @@ function startSequenceClock(){
 }
 function runClock() {
   if(playing)model?.cancelTakeFit();
+  if (mode!=='camera' || !playing) liveAvatar.reset();
   clockWait?.abort();
   clockWait=null;
   const wasSequencePlaying=Boolean(stopSequenceClock);
@@ -762,6 +777,7 @@ if (initialRoute.get('diagnostico') === '1') {
   import('./mobile-diagnostics.mjs').then(({mountMobileDiagnostics})=>mountMobileDiagnostics({
     anchor:byId('active-viewer').parentElement, video,
     getAvatar:()=>byId('model').querySelector('.model3d-tool'), getState:()=>({mode,playing,epoch}),
+    subscribeSamples(listener){sampleObservers.add(listener);return ()=>sampleObservers.delete(listener);},
   })).catch(error=>{status.textContent='No se pudo abrir el diagnóstico móvil. '+error.message;});
 }
 

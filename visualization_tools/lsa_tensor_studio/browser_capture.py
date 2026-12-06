@@ -28,6 +28,9 @@ CLOCKS = {"browser_media_time": True, "browser_current_time": False}
 MAX_JS_INTEGER = (1 << 53) - 1
 INT64_MIN = -(1 << 63)
 INT64_MAX = (1 << 63) - 1
+DETECTOR_SETTINGS = {"schema": "lsa-mediapipe-web-recipe/1", "delegate": "CPU", "running_mode": "VIDEO",
+                     "face_blendshapes": True, "pose_segmentation": False, "reflected_by_app": False}
+DETECTOR_HASHES = ("model_sha256", "bundle_sha256", "wasm_loader_sha256", "wasm_binary_sha256")
 
 
 def integer(value, minimum=0, maximum=MAX_JS_INTEGER):
@@ -131,6 +134,14 @@ def browser_payload(path: Path) -> tuple[dict, str]:
     if (not isinstance(payload, dict) or payload.get("schema") not in (SCHEMA, NATIVE_FILE_SCHEMA)
             or payload.get("word_sign_alignment") is not None):
         raise ValueError("Elegí una secuencia H553 grabada en el Explorador.")
+    if "detector" in payload:
+        recipe = payload["detector"]
+        if (not isinstance(recipe, dict) or recipe.keys() != DETECTOR_SETTINGS.keys() | set(DETECTOR_HASHES)
+                or any(type(recipe[key]) is not type(value) or recipe[key] != value
+                       for key, value in DETECTOR_SETTINGS.items())
+                or any(not isinstance(recipe[key], str) or re.fullmatch("[a-f0-9]{64}", recipe[key]) is None
+                       for key in DETECTOR_HASHES)):
+            raise ValueError("Receta de MediaPipe inválida.")
     return payload, hashlib.sha256(raw).hexdigest()
 
 
@@ -145,6 +156,7 @@ class _NativeCapture:
     base: tuple[int, int]
     aspect: Fraction
     detector_size: tuple[int, int]
+    detector: dict | None
 
 
 def _native_file_header(data):
@@ -174,7 +186,8 @@ def _native_file_header(data):
                 or not all(integer(value, 1, 16384) for value in detector_size)
                 or tuple(detector_size) != expected_detector):
             raise ValueError("El tamaño de imagen del detector no coincide con el ráster MP4 a píxel cuadrado.")
-    return _NativeCapture(name, source, width, height, frames, rotation, base, aspect, expected_detector)
+    return _NativeCapture(name, source, width, height, frames, rotation, base, aspect, expected_detector,
+                          data.get("detector"))
 
 
 def _native_clock(frame, index, previous_segment):
@@ -214,6 +227,7 @@ def _write_native_file(native, digest, root, verified_frames, progress, *, video
     writer = packages.PointWriter(root, item_id, native.name, source_info, {
         "profile": "holistic_tasks_web", "format": NATIVE_FILE_SCHEMA, "stride": 1,
         "intermediate_support": WORLD_CONTINUITY_RECIPE,
+        **({"detector": native.detector} if native.detector is not None else {}),
     })
     count = 0
     try:
@@ -246,6 +260,7 @@ def _verify_original_file(native, video, before, stop):
 
     count = 0
     previous_segment = 0
+    previous_stamp = None
     verified_track = None
     codec = NATIVE_VIDEO_CODECS[native.source["decoder"]]
     with closing(capture.video_frames(video)) as decoded:
@@ -271,7 +286,11 @@ def _verify_original_file(native, video, before, stop):
                     or (actual.time_base_num, actual.time_base_den) != native.base or actual.sample_aspect != native.aspect
                     or actual.bgr.shape[:2] != (native.height, native.width)):
                 raise ValueError(f"El cuadro {count} no coincide con el PTS, reloj o ráster originales del MP4.")
+            crossed_gap = previous_stamp is not None and stamp - previous_stamp > MAX_GAP_US
+            if segment != previous_segment + crossed_gap:
+                raise ValueError(f"El tramo del cuadro {count} no coincide con el reloj original del MP4.")
             yield frame, (pts, stamp, segment)
+            previous_stamp = stamp
             previous_segment = segment
             count += 1
     if count != len(native.frames):
@@ -369,7 +388,8 @@ def import_capture(path: Path, root: Path, *, video: Path | None = None, progres
         source["browser_source_start_us"] = source_start
     writer = packages.PointWriter(root, item_id, name, source,
                                   {"profile": "holistic_tasks_web", "format": SCHEMA, "stride": 1,
-                                   "intermediate_support": WORLD_CONTINUITY_RECIPE})
+                                   "intermediate_support": WORLD_CONTINUITY_RECIPE,
+                                   **({"detector": data["detector"]} if "detector" in data else {})})
     clocks = Counter()
     previous = None
     segment = 0

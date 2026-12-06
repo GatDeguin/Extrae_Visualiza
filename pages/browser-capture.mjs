@@ -52,6 +52,18 @@ function checkPoseConfidence(frame) {
   }
 }
 
+const detectorSettings = {schema:'lsa-mediapipe-web-recipe/1', delegate:'CPU', running_mode:'VIDEO',
+  face_blendshapes:true, pose_segmentation:false, reflected_by_app:false};
+const detectorHashes = ['model_sha256','bundle_sha256','wasm_loader_sha256','wasm_binary_sha256'];
+
+export function validateDetectorRecipe(recipe) {
+  if (!recipe || typeof recipe!=='object' ||
+      Object.keys(recipe).length!==Object.keys(detectorSettings).length+detectorHashes.length ||
+      !Object.entries(detectorSettings).every(([key,value])=>recipe[key]===value) ||
+      !detectorHashes.every(key=>typeof recipe[key]==='string' && recipe[key].length===64 && /^[a-f0-9]{64}$/u.test(recipe[key])))
+    throw Error('Receta de MediaPipe inválida.');
+}
+
 export function validateBrowserFileCapture(data) {
   const source = data?.source;
   if (data?.schema !== BROWSER_FILE_SCHEMA || data.mode !== 'video' || typeof data.name !== 'string' ||
@@ -61,6 +73,7 @@ export function validateBrowserFileCapture(data) {
     ![source.sample_aspect_num,source.sample_aspect_den].every(n=>Number.isSafeInteger(n) && n>0) ||
     !Array.isArray(data.frames) || data.frames.length<2 || data.frames.length>MAX_BROWSER_FRAMES ||
     source.frame_count!==data.frames.length) throw Error('Identidad de captura de archivo inválida.');
+  if (Object.hasOwn(data,'detector')) validateDetectorRecipe(data.detector);
   if (Object.hasOwn(source,'rotation') && ![0,90,180,270].includes(source.rotation)) throw Error('Rotación de pista inválida.');
   if (source.detector_image_size!=null && (!Array.isArray(source.detector_image_size) || source.detector_image_size.length!==2 ||
     !source.detector_image_size.every(n=>Number.isSafeInteger(n) && n>0 && n<=16384))) throw Error('Ráster de MediaPipe inválido.');
@@ -101,9 +114,10 @@ export function tryCaptureRate(video) {
   return previous;
 }
 
-export function createBrowserCapture(name, mode) {
+export function createBrowserCapture(name, mode, detector) {
   const label = browserCaptureName(name);
   if (!label || !modes.has(mode)) throw Error('Elegí una cámara o un video para capturar.');
+  if (detector!==undefined) validateDetectorRecipe(detector);
   const rows = [];
   let width, height, origin, last;
   let bytes = 0;
@@ -138,6 +152,7 @@ export function createBrowserCapture(name, mode) {
       closed = true;
       if (rows.length < 2) return null;
       const envelope = JSON.stringify({schema:BROWSER_SEQUENCE_SCHEMA, name:label, mode, width, height,
+        ...(detector ? {detector} : {}),
         ...(mode==='video' ? {source_start_us: origin} : {})});
       const parts = [envelope.slice(0, -1), ',"frames":['];
       for (const [index, row] of rows.entries()) {
@@ -154,6 +169,7 @@ export function validateBrowserCapture(data) {
   if (data.schema !== BROWSER_SEQUENCE_SCHEMA || typeof data.name !== 'string'
       || !data.name.trim() || data.name.length > 255 || !modes.has(data.mode)
       || data.word_sign_alignment != null) throw Error('Identidad de captura del navegador inválida.');
+  if (Object.hasOwn(data,'detector')) validateDetectorRecipe(data.detector);
   if (!validDimensions(data))
     throw Error('Las dimensiones de la captura del navegador son inválidas.');
   if (data.source_start_us != null && (data.mode !== 'video' || !nonnegative(data.source_start_us)))

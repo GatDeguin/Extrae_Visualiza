@@ -1731,6 +1731,9 @@ export async function createModel3D(container, {takeSource = () => null} = {}) {
       renderer.render(scene, camera);
     }
     controls.root.dataset.visualRevision=String(1+Number(controls.root.dataset.visualRevision||0));
+    controls.root.dispatchEvent(new CustomEvent('lsa-avatar-draw',{detail:{now:performance.now(),
+      sourceTimestampUs:frame?.source_timestamp_us ?? frame?.timestamp_us ?? null,
+      timestampUs:frame?.timestamp_us ?? null,interpolated:Boolean(frame?.interpolated),policyHz:presentationHz}}));
     if(recording){
       if(recording.width!==canvas.width || recording.height!==canvas.height){
         recording.width=canvas.width;recording.height=canvas.height;

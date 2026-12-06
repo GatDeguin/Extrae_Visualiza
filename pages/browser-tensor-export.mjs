@@ -4,6 +4,47 @@ import {matchBrowserBatchOriginals} from './browser-batch.mjs';
 
 const phases={verify:'Verificando el original',runtime:'Cargando el motor tensorial',points:'Validando los puntos',
   tensors:'Derivando los tensores',archive:'Empaquetando el resultado'};
+const coverageLabels={pose:'Cuerpo',face:'Rostro',hand_left:'Mano izquierda',hand_right:'Mano derecha'};
+const fraction=new Intl.NumberFormat('es-AR',{style:'percent',maximumFractionDigits:1});
+
+function tensorBundleRows(summary) {
+  const {coverage,frames,clock_sources:clocks}=summary;
+  const clockRows=[];
+  if (summary.native_clock_verified) clockRows.push(['PTS originales verificados',`${clocks.pts} de ${frames}`]);
+  if (clocks.browser_media_time) clockRows.push(['Cuadros con reloj de presentación',`${clocks.browser_media_time} de ${frames}`]);
+  if (clocks.browser_current_time) clockRows.push(['Cuadros con tiempo estimado',`${clocks.browser_current_time} de ${frames}`]);
+  return [
+    ...clockRows,
+    ['Intervalos con continuidad temporal',`${coverage.continuous_intervals} de ${frames-1}`],
+    ...Object.entries(coverageLabels).map(([key,label])=>[
+      `Disponibilidad XY · ${label}`,fraction.format(coverage.regions[key].xy_fraction),
+    ]),
+    ['SHA-256 de puntos',summary.points_sha256],
+    ['SHA-256 de espacios',summary.spaces_sha256],
+    ['SHA-256 del índice tensorial',summary.tensor_index_sha256],
+  ];
+}
+
+function tensorBundleDetails(summary) {
+  const details=document.createElement('details');
+  const heading=document.createElement('summary');
+  heading.textContent='Reloj, cobertura y huellas';
+  const list=document.createElement('dl');
+  for (const [label,value] of tensorBundleRows(summary)) {
+    const dt=document.createElement('dt');
+    const dd=document.createElement('dd');
+    dt.textContent=label;
+    dd.textContent=value;
+    list.append(dt,dd);
+  }
+  details.append(heading,list);
+  if (summary.identity_status==='captura_navegador_sin_pista_acreditada') {
+    const next=document.createElement('p');
+    next.textContent='Para usarlo en entrenamiento, acreditá la pista de la persona señante y asociá la referencia a la secuencia completa.';
+    details.append(next);
+  }
+  return details;
+}
 
 async function fromSelection(file,originals,signal) {
   if (!file) throw Error('Elegí una captura H553 o un lote de capturas.');
@@ -57,7 +98,8 @@ export function setupBrowserTensorExport(panel) {
     results.replaceChildren();
   }
   function setBusy(busy) {
-    [input,originals,start].forEach(control=>{control.disabled=busy;});
+    [input,originals].forEach(control=>{control.disabled=busy;});
+    start.disabled=busy || !input.files.length;
     stop.hidden=!busy;
   }
   async function run(prepare) {
@@ -105,7 +147,8 @@ export function setupBrowserTensorExport(panel) {
           link.href=url;
           link.download=summary.file_name;
           link.textContent='Descargar paquete tensorial';
-          row.replaceChildren(`${summary.name} · ${summary.frames} cuadros · ${summary.space_version}`,document.createElement('br'),link);
+          row.replaceChildren(`${summary.name} · ${summary.frames} cuadros · ${summary.space_version}`,
+            document.createElement('br'),link,tensorBundleDetails(summary));
           completed++;
         } catch (error) {
           row.textContent=[entry.name,signal.aborted?'Cancelado':error.message].filter(Boolean).join(' · ');
@@ -128,6 +171,7 @@ export function setupBrowserTensorExport(panel) {
     const capture=input.files[0], sources=[...originals.files];
     void run(signal=>fromSelection(capture,sources,signal));
   };
+  input.addEventListener('change',()=>{start.disabled=Boolean(active) || !input.files.length;});
   stop.onclick=()=>active?.abort();
   window.addEventListener('pagehide',event=>{
     active?.abort();

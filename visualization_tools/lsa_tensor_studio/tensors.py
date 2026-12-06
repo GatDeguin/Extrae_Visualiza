@@ -131,26 +131,30 @@ def _intermediate_xy(points, image_valid, shared):
     return allowed, confirmed, paired & (checked | dense)[:, None]
 
 
-def _world_transition(points, endpoints, shared, intermediate_xy, spaces, save):
-    if "dense_between_world" not in points:
-        return intermediate_xy
-    interior = np.asarray(points["dense_between_world"])
-    if interior.dtype != np.bool_ or interior.shape != endpoints.shape:
-        raise ValueError("La continuidad world requiere una máscara booleana [T,75].")
+def _world_transition(points, endpoints, shared, confirmed_xy, spaces, save):
     count = len(endpoints)
     adjacent = np.broadcast_to(np.asarray(points.get("frame_step", 1)), (count,)) == 1
-    dense = np.asarray(points.get("dense_between_known", np.zeros(count)), dtype=bool)
+    dense = np.zeros(count, dtype=bool)
+    supported = adjacent[:, None]
+    if "dense_between_world" in points:
+        interior = np.asarray(points["dense_between_world"])
+        if interior.dtype != np.bool_ or interior.shape != endpoints.shape:
+            raise ValueError("La continuidad world requiere una máscara booleana [T,75].")
+        if "dense_between_xy" in points:
+            dense = np.asarray(points.get("dense_between_known", np.zeros(count)), dtype=bool)
+            supported = supported | (dense[:, None] & interior)
     checked = shared & (adjacent | dense)
     verified = np.zeros_like(endpoints)
     verified[1:] = endpoints[:-1] & endpoints[1:]
-    verified &= checked[:, None] & intermediate_xy[:, WORLD_SLOTS] & (adjacent[:, None] | interior)
+    verified &= checked[:, None] & confirmed_xy[:, WORLD_SLOTS] & supported
     save("point_transition_world", verified, np.broadcast_to(checked[:, None], verified.shape))
     spaces["point_coordinates"]["point_transition_world"] = {
         "unit": "boolean_indicator", "mask": "point_transition_world_valid", "slots": list(WORLD_SLOTS),
         "meaning": "both endpoints and all processed intermediate frames have usable XY and detector-world XYZ",
+        "checked": "adjacent samples, or dense interior with both XY and WORLD bitmaps",
         "derivatives": "verified transitions only; unknown interiors have no velocity, rotation or energy support",
     }
-    bridge = intermediate_xy.copy()
+    bridge = confirmed_xy.copy()
     bridge[:, WORLD_SLOTS] = verified
     return bridge
 
@@ -461,7 +465,7 @@ def _deformation_frame(region, owner):
     return "signing" if owner == "pose" else owner
 
 
-def _write_world(points, spaces, usable, save, save_plane, shared, elapsed, count, intermediate, body_quality):
+def _write_world(points, spaces, usable, save, save_plane, shared, elapsed, count, confirmed_xy, body_quality):
     pose = np.asarray(points.get("pose_world_xyz", np.zeros((count, 33, 3))), dtype=np.float32)
     pose_seen = np.asarray(points.get("pose_world_valid", np.zeros_like(pose, dtype=bool)), dtype=bool)
     hand = np.asarray(points.get("hand_world_xyz", np.zeros((count, 2, 21, 3))), dtype=np.float32)
@@ -473,7 +477,7 @@ def _write_world(points, spaces, usable, save, save_plane, shared, elapsed, coun
     pose_seen = pose_seen & np.isfinite(pose) & usable[:, :33, None]
     hand_seen = hand_seen & np.isfinite(hand) & usable[:, OFFSETS["hand_left"]:, None].reshape(count, 2, 21, 1)
     endpoints = np.concatenate((pose_seen.all(-1), hand_seen.all(-1).reshape(count, 42)), axis=1)
-    bridge_world = _world_transition(points, endpoints, shared, intermediate, spaces, save)
+    bridge_world = _world_transition(points, endpoints, shared, confirmed_xy, spaces, save)
     save("pose_world_xyz", pose, pose_seen)
     pose = np.where(pose_seen, pose, 0)
     body = _world_pose_frame(pose, pose_seen, body_quality)
@@ -691,6 +695,7 @@ def _lagged_covariance(timestamp_us, source, target, known, shared):
                                      np.cumsum(statistics, axis=0, dtype=np.float64)))
             for window_index, window in enumerate(WINDOWS_MS):
                 beginning = np.searchsorted(time[matched], time - window * 1000, side="left")
+                beginning = np.minimum(beginning, rows + 1)
                 sums = cumulative[rows + 1] - cumulative[beginning]
                 count = sums[:, :1]
                 means = sums[:, 1:] / np.maximum(count, 1)
@@ -727,7 +732,7 @@ def _write_coordination(arrays, spaces, signing, signing_valid, timestamp_us, sh
         "windows_ms": list(WINDOWS_MS), "lags_ms": list(RETARDS_MS),
         "match_tolerance_ms": RETARD_TOLERANCE_MS, "tie_break": "earlier",
         "unit": "shoulder_width_squared_per_second_squared",
-        "support": "consecutive jointly observed samples; source and destination both in window",
+        "support": "consecutive jointly observed samples; source and destination both in window; zero for an empty window",
         "estimator": "population covariance of right-endpoint signed velocities over matched timestamps",
     }
 
@@ -794,6 +799,11 @@ def convert(points):
     display_size = size * np.column_stack((aspect, np.ones(n, dtype=np.float32)))
     xy = native_xy * display_size[:, None, :]
     image = xy / display_size[:, None, :1]
+    spaces["image_geometry"] = {
+        "source_size": "image_size", "sample_aspect": ["sample_aspect_num", "sample_aspect_den"],
+        "raster_to_display": "[x * sample_aspect_ratio, y]", "display_to_raster": "[x / sample_aspect_ratio, y]",
+        "default_sample_aspect_ratio": 1,
+    }
     save("point_source_pixels", native_xy * size[:, None, :], image_valid)
     save("point_image_xy", image, image_valid)
     arrays["point_image_valid"] = arrays.pop("point_image_xy_valid")
@@ -828,7 +838,7 @@ def convert(points):
 
     for name, plane in planes.items():
         axes = ["forward", "transverse_toward_index"] if name.startswith("hand_") else ["anatomical_left", "up"]
-        save_plane(name, plane, "source_pixel", axes)
+        save_plane(name, plane, "display_pixel", axes)
     spaces["point_coordinates"] = {
         "point_source_pixels": {"unit": "source_raster_pixel", "axes": ["image_right", "image_down"],
                                 "mask": "point_source_pixels_valid"},
@@ -856,7 +866,7 @@ def convert(points):
             local[name] = np.where(mask, coordinates, 0), mask
 
     _write_face_extras(points, spaces, native, valid, planes["face"], local["face"], aspect, usable, save)
-    world_bridge = _write_world(points, spaces, usable, save, save_plane, shared, elapsed, n, intermediate, body_quality)
+    world_bridge = _write_world(points, spaces, usable, save, save_plane, shared, elapsed, n, confirmed, body_quality)
     _write_relations(spaces, image, image_valid, signing, signing_valid, planes, save, shared, elapsed, bridges)
     _write_regions(arrays, spaces, image, image_valid, local, vel, vel_valid, save, elapsed, shared,
                    timestamp_us, sections, bridges)

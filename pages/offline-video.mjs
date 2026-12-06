@@ -81,7 +81,7 @@ function displayAspectMatches(frame, source) {
   return 2n*(error<0n ? -error : error)<=vertical+horizontal;
 }
 
-/** Decode in file order and expose each frame in presentation order while its raster is alive. */
+/** Decode in file order and process each frame in presentation order while its raster is alive. */
 export async function decodeOfflineVideo(file, source, onFrame, {signal} = {}) {
   signal?.throwIfAborted();
   if (!canDecodeLocalMp4()) throw Error('Este navegador necesita WebCodecs para extraer el archivo completo.');
@@ -94,25 +94,28 @@ export async function decodeOfflineVideo(file, source, onFrame, {signal} = {}) {
   signal?.throwIfAborted();
   if (!support.supported) throw Error(`WebCodecs no admite el perfil ${hevc ? 'HEVC' : 'AVC'} de este archivo en el dispositivo.`);
   const wake=()=>{unblock?.();unblock=undefined;};
+  let processed=Promise.resolve();
   const decoder=new VideoDecoder({output(frame) {
-    try {
-      if (failure || signal?.aborted) return;
-      const expected=frames[decoded];
-      if (!expected || frame.timestamp!==expected.timestampUs || frame.visibleRect.width!==source.width || frame.visibleRect.height!==source.height
-        || (frame.rotation ?? 0)!==0 || frame.flip===true)
-        throw Error('El decodificador entregó un cuadro con reloj, orden o ráster distinto al índice MP4.');
-      if (hevc && !displayAspectMatches(frame,source))
-        throw Error('El aspecto de los píxeles HEVC decodificados difiere del índice del archivo.');
-      onFrame(frame,expected);
-      decoded++;
-    } catch (error) {
-      failure=error;
-      wake();
-    } finally {
-      frame.close();
-      wake();
-    }
-  },error(error) {failure=error;wake();}});
+    // WebCodecs does not await its output callback. Serialize any asynchronous graph reset.
+    processed=processed.then(async()=>{
+      try {
+        if (failure || signal?.aborted) return;
+        const expected=frames[decoded];
+        if (!expected || frame.timestamp!==expected.timestampUs || frame.visibleRect.width!==source.width || frame.visibleRect.height!==source.height
+          || (frame.rotation ?? 0)!==0 || frame.flip===true)
+          throw Error('El decodificador entregó un cuadro con reloj, orden o ráster distinto al índice MP4.');
+        if (hevc && !displayAspectMatches(frame,source))
+          throw Error('El aspecto de los píxeles HEVC decodificados difiere del índice del archivo.');
+        await onFrame(frame,expected);
+        decoded++;
+      } catch (error) {
+        failure??=error;
+      } finally {
+        frame.close();
+        wake();
+      }
+    });
+  },error(error) {failure??=error;wake();}});
   const abort=()=>{if (decoder.state!=='closed') decoder.close();wake();};
   decoder.addEventListener('dequeue',wake);
   signal?.addEventListener('abort',abort,{once:true});
@@ -136,12 +139,13 @@ export async function decodeOfflineVideo(file, source, onFrame, {signal} = {}) {
       submitted++;
     }
     await decoder.flush();
+    await processed;
     check();
     if (decoded!==frames.length) throw Error('El decodificador omitió uno o más cuadros del archivo.');
     return decoded;
   } catch (error) {
     signal?.throwIfAborted();
-    const cause=failure ?? error;
+    const cause=failure??=error;
     if (hevc && (cause.name==='NotSupportedError' || /unsupported configuration/i.test(cause.message)))
       throw Error('El dispositivo no pudo decodificar el perfil HEVC de este archivo.',{cause});
     throw cause;
@@ -149,6 +153,7 @@ export async function decodeOfflineVideo(file, source, onFrame, {signal} = {}) {
     signal?.removeEventListener('abort',abort);
     decoder.removeEventListener('dequeue',wake);
     if (decoder.state!=='closed') decoder.close();
+    await processed;
   }
 }
 
@@ -198,12 +203,23 @@ export async function extractOfflineH553(file,{createDetector,onProgress=()=>{},
   const {canvas,geometry,draw}=detectorRaster(source);
   const {width,height}=geometry;
   const rows=[];
-  let tracker, length=0;
+  let tracker, length=0, segment=0;
   try {
     tracker=await createDetector();
+    const recipe=tracker.recipe;
+    const recipeIdentity=JSON.stringify(recipe);
     signal?.throwIfAborted();
     onProgress(0,source.frameCount);
-    await decodeOfflineVideo(file,source,(decoded,clock)=>{
+    await decodeOfflineVideo(file,source,async(decoded,clock)=>{
+      if (clock.segment!==segment) {
+        tracker.close();
+        tracker=null;
+        tracker=await createDetector();
+        signal?.throwIfAborted();
+        if (JSON.stringify(tracker.recipe)!==recipeIdentity)
+          throw Error('La receta MediaPipe cambió al reiniciar el seguimiento.');
+        segment=clock.segment;
+      }
       draw(decoded);
       const detected=detectedFrame(tracker.detect(canvas,clock.timestampUs/1000),width,height,clock.timestampUs/1e6,clock.index);
       const row=JSON.stringify({index:clock.index,timestamp_us:clock.timestampUs,segment_id:clock.segment,pts:clock.pts,
@@ -215,7 +231,7 @@ export async function extractOfflineH553(file,{createDetector,onProgress=()=>{},
     },{signal});
     const name=browserCaptureName(file.name || '') || 'Video local';
     const header=JSON.stringify({schema:BROWSER_FILE_SCHEMA,mode:'video',name,
-      width,height,source:sourceMetadata(file,source,sha256,geometry)});
+      width,height,source:sourceMetadata(file,source,sha256,geometry),...(recipe ? {detector:recipe} : {})});
     const parts=[header.slice(0,-1),',"frames":['];
     for (const [index,row] of rows.entries()) {
       if (index) parts.push(',');

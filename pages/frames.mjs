@@ -1,8 +1,18 @@
 const slots = 553;
 const regions = [
-  ['poseLandmarks', 0, 33], ['faceLandmarks', 33, 478],
+  ['poseLandmarks', 0, 33], ['faceLandmarks', 33, 478, 468],
   ['leftHandLandmarks', 511, 21], ['rightHandLandmarks', 532, 21],
 ];
+
+function landmarks(result, name, count, alternateCount) {
+  const groups=result[name];
+  if (groups==null || (Array.isArray(groups) && groups.length===0)) return [];
+  const points=groups[0];
+  if (!Array.isArray(groups) || groups.length!==1 || !Array.isArray(points) ||
+      (points.length!==0 && points.length!==count && points.length!==alternateCount))
+    throw Error(`MediaPipe devolvió un bloque incompatible para ${name}.`);
+  return points;
+}
 
 function frameFromPoints(native, width, height, time, index, world, usable) {
   return {index, frame_index: index, timestamp_us: Math.round(time * 1e6), width, height,
@@ -14,21 +24,21 @@ export function detectedFrame(result, width, height, time, index) {
   const usable = Array(slots).fill(false);
   const pointUsable = Array(slots).fill(false);
   const finite = value => Number.isFinite(value) ? value : null;
-  const xyz = p => [finite(p.x), finite(p.y), finite(p.z)];
+  const xyz = p => [finite(p?.x), finite(p?.y), finite(p?.z)];
   const within = value => value !== null && value >= 0 && value <= 1;
-  for (const [name, offset, count] of regions) {
-    (result[name]?.[0] || []).slice(0, count).forEach((p, i) => {
+  for (const [name, offset, count, alternateCount] of regions) {
+    landmarks(result,name,count,alternateCount).forEach((p, i) => {
       const coordinates = xyz(p);
       if (coordinates.every(value => value === null)) return;
       const slot = offset + i;
       native[slot] = coordinates;
       pointUsable[slot] = coordinates.slice(0, 2).every(within);
-      usable[slot] = pointUsable[slot] && (name !== 'poseLandmarks' || (p.visibility ?? 1) >= .5);
+      usable[slot] = pointUsable[slot] && (name !== 'poseLandmarks' || (p?.visibility ?? 1) >= .5);
     });
   }
-  const world = name => (result[name]?.[0] || []).map(xyz);
+  const world = (name,count) => landmarks(result,name,count).map(xyz);
   const frame=frameFromPoints(native, width, height, time, index, {
-    pose: world('poseWorldLandmarks'), hands: [world('leftHandWorldLandmarks'), world('rightHandWorldLandmarks')],
+    pose: world('poseWorldLandmarks',33), hands: [world('leftHandWorldLandmarks',21), world('rightHandWorldLandmarks',21)],
   }, usable);
   frame.xy = native.map((p, slot) => pointUsable[slot] ? p.slice(0, 2) : null);
   frame.point_usable = pointUsable;
@@ -125,9 +135,14 @@ export function demoFrame(canonical, time, poseLibrary, exercise='sequence') {
   return f;
 }
 
-// Covariance of the observed positions in the image plane, in squared image-height units.
+function displayedAspect(frame) {
+  return frame.width / frame.height * ((frame.sample_aspect_num ?? 1) / (frame.sample_aspect_den ?? 1));
+}
+
+// Covariance in the aspect-corrected image plane, in squared image-height units.
 export function regionTensor(frame, ids) {
-  const points = ids.filter(i => frame.usable[i]).map(i => [frame.xy[i][0]*frame.width/frame.height,frame.xy[i][1]]);
+  const aspect = displayedAspect(frame);
+  const points = ids.filter(i => frame.usable[i]).map(i => [frame.xy[i][0]*aspect,frame.xy[i][1]]);
   if (points.length < 2) return {count: points.length, covariance: null};
   const mean = [0,0];
   for (const p of points) { mean[0]+=p[0]/points.length; mean[1]+=p[1]/points.length; }
@@ -138,7 +153,7 @@ export function regionTensor(frame, ids) {
 }
 
 export function relationsFor(frame, edges) {
-  const aspect = frame.width/frame.height;
+  const aspect = displayedAspect(frame);
   return edges.flatMap(({kind,source,target}) => {
     if (!frame.usable[source] || !frame.usable[target]) return [];
     const a=frame.xy[source], b=frame.xy[target];

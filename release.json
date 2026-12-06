@@ -5,8 +5,8 @@
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "index.html": {
-      "bytes": 26063,
-      "sha256": "bd6bb564ac0f61e43d76ea28e26264e62406164edb40a48967010d9b871d3b0e"
+      "bytes": 26073,
+      "sha256": "31970ba0490c5c4387efeb3bde7a6a759e8f5af437ce523cb09d8f15ab102bdd"
     },
     "pages/body-motion-panel.mjs": {
       "bytes": 8179,
@@ -25,12 +25,12 @@
       "sha256": "e279b891985e01560d986131540a597713f867ecb2980209038c25d7c1ed0785"
     },
     "pages/browser-capture.mjs": {
-      "bytes": 9147,
-      "sha256": "119246c2b961163769b6d1808986c54fa32757448241f1036bfd89c8c258bca8"
+      "bytes": 10151,
+      "sha256": "c7760def2adda384a9dd1dbd041661526db7a3b59c13b6c748e7c20f0fd0dea7"
     },
     "pages/browser-tensor-export.mjs": {
-      "bytes": 6198,
-      "sha256": "be1aea416014bbd2a01ce0113bc9dad31afb6441a145a8b90483bc25e92b56eb"
+      "bytes": 8331,
+      "sha256": "bf6c91c30d9d90ae21296a823154030fd31299981c33ca929768d7a5a6aa2913"
     },
     "pages/browser-tensor-worker.mjs": {
       "bytes": 3191,
@@ -89,8 +89,8 @@
       "sha256": "96916d086155696b4cd462affb9371b0d336b279879a3010d658c0bf1751246f"
     },
     "pages/frames.mjs": {
-      "bytes": 7414,
-      "sha256": "2afbc8d3fbc1db22e8dfcd304e0bc003fd1608c3fe6c13309670c80c93181d1a"
+      "bytes": 8069,
+      "sha256": "572d86080050c3f8de91787994981a086aa9e62bf0f2093a53fe87e2c3da9552"
     },
     "pages/lectura-ciega.html": {
       "bytes": 1922,
@@ -99,6 +99,10 @@
     "pages/lectura-ciega.mjs": {
       "bytes": 4960,
       "sha256": "2fa4a05acf4b2455340c9a84bc4c26f89891ed9430ea68a1605cda94d6e2f7ad"
+    },
+    "pages/live-avatar-clock.mjs": {
+      "bytes": 3925,
+      "sha256": "b1d601adc1dc00f09a9ddd6b98d5aecec157b2fe65d7f0515bb35aa159497658"
     },
     "pages/local-digest.mjs": {
       "bytes": 3371,
@@ -113,16 +117,16 @@
       "sha256": "6a4104b3a2e090608a6f6d19a75ae9ea6763e52b1ff43b453b51683e4c2ccf8f"
     },
     "pages/mobile-diagnostics.mjs": {
-      "bytes": 9880,
-      "sha256": "e3dbf05e77f88b660c56ce9562aab5cd11ed2db236066584ca3afc800861065c"
+      "bytes": 15288,
+      "sha256": "f871eaeb7ec05447a50cebc15b6a5ec2a22c9d573c079bbc2841a1201fc35096"
     },
     "pages/mp4-source.mjs": {
       "bytes": 20401,
       "sha256": "8b27e54a9e98ce88493fcb4c89b25e7a56a3d6d6ae4521a37d77aec4b8d1407e"
     },
     "pages/offline-video.mjs": {
-      "bytes": 11550,
-      "sha256": "7ae02d9d3c802f881a59541b0f927fe570db0ebf8b0cda459bb1d173e12d9c6c"
+      "bytes": 12272,
+      "sha256": "043a941d7866347c9316ae4fc3c95758db7eec2525edbd47c700ee291ba3fe4f"
     },
     "pages/pooled-motion-panel.mjs": {
       "bytes": 14508,
@@ -177,8 +181,8 @@
       "sha256": "cfed1a7970fbe4368ba276445cd946cf7597c17edb060f15b8ef8b5565c7c664"
     },
     "pages/studio.mjs": {
-      "bytes": 38182,
-      "sha256": "62db43765c4369e58d3418db4e693a8f769a3ce0a180e2f507e6317353a3b2d5"
+      "bytes": 39117,
+      "sha256": "d3a890ba33183a5281069ed4131895898db7e23d7d451bad311942f0d3ba1511"
     },
     "pages/subtitulos.mjs": {
       "bytes": 1323,
@@ -321,8 +325,8 @@
       "sha256": "3fe36bf07987e23926aca0845d260a710e3220bc66bc8c95e51097db01a9b4f2"
     },
     "safari_prototype/site/landmarker.mjs": {
-      "bytes": 2406,
-      "sha256": "c2237855a878d7ba2800d9bb6dfb8873ebb5f80b3ee66ceac70fb7343c2a8c4a"
+      "bytes": 3974,
+      "sha256": "153b20467b38d2cc2f0912561c37d8c19c6e1fffb8080ed829cae0a1d3dfc94f"
     },
     "safari_prototype/site/vendor/mediapipe/LICENSE": {
       "bytes": 12331,
@@ -349,12 +353,12 @@
       "sha256": "3dff00b35d38ed668765cccb148b69353f338cb824aafeba77b4c2f6682a8310"
     },
     "visualization_tools/lsa_tensor_studio/browser_capture.py": {
-      "bytes": 24015,
-      "sha256": "ae31add27c2d70e0bf1de586ae00bd9c06e13297cad0f62eefe530dc74b0efb1"
+      "bytes": 25448,
+      "sha256": "801e122be703266d13ff33d9b595615d7145572275d90fc5d8afe51b201a4fa3"
     },
     "visualization_tools/lsa_tensor_studio/browser_tensor_export.py": {
-      "bytes": 2581,
-      "sha256": "ed62af8b7deeafa7931dab88cc84d8da15d95a9a5952d5d1bdc8cb6992c94747"
+      "bytes": 2746,
+      "sha256": "134e9f111dbe2eff56c49c274a13a0ce003a711419511313af222bd5c66015c0"
     },
     "visualization_tools/lsa_tensor_studio/capture_geometry.py": {
       "bytes": 719,
@@ -377,8 +381,8 @@
       "sha256": "2671fe1f297f20121de751cf6888d7bc6f4efa789a00b6f73ac2b5ae5240b204"
     },
     "visualization_tools/lsa_tensor_studio/tensors.py": {
-      "bytes": 49940,
-      "sha256": "5a673cbea9d1d4c76b26ec0686f58540faf3ca3e7d217b093a495070477d7b38"
+      "bytes": 50540,
+      "sha256": "9a7411127011dc3b7a0992259ca8e33a206dd58c5331bb2d38268f99aef7511e"
     },
     "visualization_tools/lsa_tensor_studio/web/anthropometry.js": {
       "bytes": 5141,
@@ -585,8 +589,8 @@
       "sha256": "a0ec7c01be3b19c5424f5417e084b0857f8a46dba1efba7cfd33a9accc8dab5e"
     },
     "visualization_tools/lsa_tensor_studio/web/model3d.js": {
-      "bytes": 124576,
-      "sha256": "165494ef7cb8e5376e658e71263db27fe2345cee4bd31054d9a62b5ba581a336"
+      "bytes": 124874,
+      "sha256": "5b8a21e31927a46aa7a7bdd99a41c25322f994f7d467a715b6f5729b2f2bed6b"
     },
     "visualization_tools/lsa_tensor_studio/web/pose-derivatives.js": {
       "bytes": 6465,
@@ -622,5 +626,5 @@
     }
   },
   "schema": "lsa-pages-release/1",
-  "source_revision": "affe712597d549393503e1488e78b61bdf6d211a"
+  "source_revision": "bef6b4f8491984188ebd273e515c39296bcc414e"
 }
