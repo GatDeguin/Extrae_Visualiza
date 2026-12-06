@@ -1,4 +1,4 @@
-import {provenance} from './corpus.mjs';
+import {provenance,videoVariants} from './corpus.mjs';
 import {openNativePose} from './corpus-native.mjs';
 import {readSequence} from './corpus-sequence.mjs';
 import {localDigest} from './local-digest.mjs';
@@ -98,6 +98,34 @@ function publishedPhrase(text,entries) {
   return id ? {byDigest:true,row:{id,text,dataset:'lsat',local_role:'ajuste',split:'train'}} : null;
 }
 
+function verifiedFitRole(row,data,published) {
+  const hash=phraseDigest(data.text);
+  for (const [expected,id] of published) {
+    if (id===row.id && expected!==hash) throw Error('El texto difiere de la referencia de ajuste verificada.');
+  }
+  if (published.get(hash)===row.id) return row.local_role ?? 'ajuste';
+  const indexedPair=row.point_sources?.find(source=>source.sha256===data.points_sha256 &&
+    source.video===data.source_video_sha256 && fitRole(source.local_role));
+  if (row.text && indexedPair) return indexedPair.local_role;
+  throw Error('Incorporá primero un índice H553 de ajuste que acredite la referencia y sus huellas.');
+}
+
+function requirePlayableFrames(row,data) {
+  const {frames}=data;
+  let observed=0;
+  for (const frame of frames) {
+    if (frame.points.some(([, , , ,usable=1])=>usable) && ++observed===2) break;
+  }
+  if (observed<2) throw Error('El H553 debe tener al menos dos cuadros con puntos observados.');
+  const count=row.dataset==='lsat' ? row.catalog_frames : null;
+  const original=videoVariants(row).some(v=>v.origin==='catalog' && v.sha256===data.source_video_sha256);
+  if (!original || !Number.isSafeInteger(count) || count<2) return;
+  const step=frames[1].index-frames[0].index;
+  const last=frames.at(-1).index;
+  if (last>=count || last+step<count || frames.some((frame,offset)=>frame.index!==offset*step))
+    throw Error('El H553 debe cubrir la referencia completa con su cadencia de extracción.');
+}
+
 export function createRepertoire(catalog, localStudio) {
   const imported=new Map(), local=[], published=new Map();
   let warning='';
@@ -171,14 +199,16 @@ export function createRepertoire(catalog, localStudio) {
       throw Error('Elegí una secuencia H553 exportada de LSA64 o LSA-T con su referencia.');
     const row=(await catalog.bank(raw.dataset)).get(raw.id);
     const data=readSequence(raw,row);
-    for (const [hash,id] of published) {
-      if (id===row.id && hash!==phraseDigest(data.text)) throw Error('El texto difiere de la referencia de ajuste verificada.');
-    }
-    const reference={...row,text:data.text,local_role:data.local_role};
+    if (row.split!=='train') throw Error('Se requiere una referencia de Train.');
     if (row.local_role && raw.local_role && row.local_role!==raw.local_role &&
         !(fitRole(row.local_role) && fitRole(raw.local_role)))
       throw Error('La partición local difiere del índice.');
+    if (raw.dataset==='lsat' && [row.local_role,raw.local_role].some(role=>role!=null && !fitRole(role)))
+      throw Error('La partición local debe pertenecer al ajuste.');
+    const role=raw.dataset==='lsat' ? verifiedFitRole(row,data,published) : data.local_role;
+    const reference={...row,text:data.text,local_role:role};
     if (!eligibleSign(reference)) throw Error('Se requiere una referencia de Train. En LSA-T también debe pertenecer al ajuste local.');
+    requirePlayableFrames(row,data);
     signal.throwIfAborted();
     imported.set(reference.dataset+'/'+reference.id,{row:reference,data});
     return data.text;

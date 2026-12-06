@@ -1,6 +1,7 @@
 import {validDigest} from './repos-train.mjs';
 import {videoVariants} from './corpus.mjs';
 import {BROWSER_FILE_SCHEMA,BROWSER_SEQUENCE_SCHEMA,validateBrowserCapture,validateBrowserFileCapture} from './browser-capture.mjs';
+import {poseVisible} from './frames.mjs';
 
 const nonnegative = n => Number.isSafeInteger(n) && n >= 0;
 const positive = n => Number.isSafeInteger(n) && n > 0;
@@ -59,7 +60,8 @@ function validPoint(point,browser) {
 function readFrames(data,row,browser=false) {
   if (![data.width,data.height].every(n=>Number.isSafeInteger(n) && n>0) || !Array.isArray(data.frames) || !data.frames.length)
     throw Error('La secuencia debe indicar sus dimensiones y cuadros.');
-  const fromBrowser = browser || (!row && data.capture_origin==='browser');
+  const verifiedBrowserFile = !browser && data.capture_origin==='browser_file';
+  const fromBrowser = browser || verifiedBrowserFile || (!row && data.capture_origin==='browser');
   if (fromBrowser && data.source_start_us!=null && !nonnegative(data.source_start_us))
     throw Error('El origen temporal del video es inválido.');
   let lastIndex=-1, lastStamp=-1;
@@ -107,7 +109,8 @@ function readFrames(data,row,browser=false) {
   const cues = data.cues ?? [];
   if (!Array.isArray(cues) || cues.some(c=>!c || !Number.isSafeInteger(c.start_us) || !Number.isSafeInteger(c.end_us)
       || c.end_us<=c.start_us || typeof c.text!=='string')) throw Error('La pista de subtítulos tiene intervalos inválidos.');
-  return {frames:data.frames,width:data.width,height:data.height,browser:fromBrowser,source_video_sha256:data.source_video_sha256,
+  return {frames:data.frames,width:data.width,height:data.height,browser:fromBrowser,verifiedBrowserFile,
+    source_video_sha256:data.source_video_sha256,
     independentWorld:data.world_support==='native_independent',
     package_id:data.package_id, points_sha256:data.points_sha256,tensor_index_sha256:data.tensor_index_sha256,
     tensor_spaces_sha256:data.tensor_spaces_sha256,
@@ -137,7 +140,7 @@ export function sequenceFrame(sequence, offset) {
     if (sequence.browser) {
       point_usable[slot]=Boolean(observed);
       if (point_usable[slot]) xy[slot]=[x,y];
-      usable[slot]=point_usable[slot];
+      usable[slot]=point_usable[slot] && (slot>=33 || poseVisible(original.pose_visibility?.[slot]));
     } else {
       xy[slot]=[x,y];
       usable[slot]=Boolean(observed);
@@ -148,7 +151,8 @@ export function sequenceFrame(sequence, offset) {
   const nativeWorld=original.world ?? {pose:[],hands:[[],[]]};
   // Keep the portable viewer's supported rendering input identical to older
   // exports, while exposing the raw independently observed components.
-  const maskWorld=(group,start)=>group.map((point,i)=>usable[start+i] ? point : [null,null,null]);
+  const imageSupport=point_usable ?? usable;
+  const maskWorld=(group,start)=>group.map((point,i)=>imageSupport[start+i] ? point : [null,null,null]);
   const world=sequence.independentWorld ? {pose:maskWorld(nativeWorld.pose,0),
     hands:nativeWorld.hands.map((group,side)=>maskWorld(group,511+21*side))} : nativeWorld;
   return {index:offset,frame_index:index,timestamp_us,width:sequence.width,height:sequence.height,
@@ -157,7 +161,8 @@ export function sequenceFrame(sequence, offset) {
     ...(sequence.browser ? {clock_source:original.clock_source,presented_frames:original.presented_frames,
       native_valid:xyz.map(point=>point?.map(value=>value!==null) ?? [false,false,false]),
       point_usable,pose_visibility:original.pose_visibility,pose_presence:original.pose_presence} : {}),
-    segment_id:original.segment_id ?? 0,time_valid:original.time_valid ?? true,pts_valid:!sequence.browser && (original.pts_valid ?? false),
+    segment_id:original.segment_id ?? 0,time_valid:original.time_valid ?? true,
+    pts_valid:(!sequence.browser || sequence.verifiedBrowserFile===true) && (original.pts_valid ?? false),
     sample_aspect_num:original.sample_aspect_num ?? sequence.sample_aspect_num ?? 1,
     sample_aspect_den:original.sample_aspect_den ?? sequence.sample_aspect_den ?? 1,roi:original.roi};
 }

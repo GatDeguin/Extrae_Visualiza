@@ -543,6 +543,30 @@ def _write_face_extras(points, spaces, native, valid, face, face_xy, aspect, usa
     }
 
 
+def _write_expression_motion(arrays, spaces, save, shared, elapsed, timestamp_us, sections, frame_step):
+    scores = arrays["face_blendshapes"]
+    usable = arrays["face_blendshapes_valid"] & (scores >= 0) & (scores <= 1)
+    # XY bridge masks do not tell us whether the coefficients were present inside a stride.
+    velocity, known = _difference(scores, usable, shared & (frame_step == 1), elapsed)
+    save("face_blendshape_velocity", velocity, known)
+    output = _pack_window(np.square(velocity, dtype=np.float64), known.astype(np.float64),
+                          np.ones(scores.shape[1], dtype=np.float64), timestamp_us, elapsed, sections)
+    for suffix, value in zip(("", "_integral", "_coverage", "_valid"), output):
+        arrays[f"face_blendshape_energy{suffix}"] = value
+    spaces["face_expression_motion"] = {
+        "version": "lsa-face-expression-motion/1",
+        "channels": list(BLENDSHAPES), "windows_ms": list(WINDOWS_MS),
+        "velocity": "face_blendshape_velocity", "velocity_unit": "detector_score_per_second",
+        "energy": "face_blendshape_energy", "energy_unit": "detector_score_squared_per_second_squared",
+        "integral_unit": "detector_score_squared_per_second",
+        "axes": ["time", "window", "blendshape"],
+        "support": "same continuous segment, consecutive source frames, in-range scores at both endpoints",
+        "energy_support": "integral over observed intervals; mean divided by observed seconds",
+        "coverage": "observed seconds / nominal window seconds",
+        "boundary": "[t-window,t); complete or clipped intervals, causal without interpolation",
+    }
+
+
 def _write_relations(spaces, image, image_valid, signing, signing_valid, planes, save, shared, elapsed, bridges):
     edges = relationship_edges()
     endpoints = np.array([(e["source"], e["target"]) for e in edges])
@@ -866,6 +890,8 @@ def convert(points):
             local[name] = np.where(mask, coordinates, 0), mask
 
     _write_face_extras(points, spaces, native, valid, planes["face"], local["face"], aspect, usable, save)
+    _write_expression_motion(arrays, spaces, save, shared, elapsed, timestamp_us, sections,
+                             np.asarray(points.get("frame_step", 1), dtype=np.int64))
     world_bridge = _write_world(points, spaces, usable, save, save_plane, shared, elapsed, n, confirmed, body_quality)
     _write_relations(spaces, image, image_valid, signing, signing_valid, planes, save, shared, elapsed, bridges)
     _write_regions(arrays, spaces, image, image_valid, local, vel, vel_valid, save, elapsed, shared,

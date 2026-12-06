@@ -4,6 +4,11 @@ const regions = [
   ['leftHandLandmarks', 511, 21], ['rightHandLandmarks', 532, 21],
 ];
 
+// Visibility gates display, while in-frame coordinates retain their raw mask.
+export function poseVisible(visibility) {
+  return !Number.isFinite(visibility) || visibility >= .5;
+}
+
 function landmarks(result, name, count, alternateCount) {
   const groups=result[name];
   if (groups==null || (Array.isArray(groups) && groups.length===0)) return [];
@@ -33,7 +38,7 @@ export function detectedFrame(result, width, height, time, index) {
       const slot = offset + i;
       native[slot] = coordinates;
       pointUsable[slot] = coordinates.slice(0, 2).every(within);
-      usable[slot] = pointUsable[slot] && (name !== 'poseLandmarks' || (p?.visibility ?? 1) >= .5);
+      usable[slot] = pointUsable[slot] && (name !== 'poseLandmarks' || poseVisible(p?.visibility));
     });
   }
   const world = (name,count) => landmarks(result,name,count).map(xyz);

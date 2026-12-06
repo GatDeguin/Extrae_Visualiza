@@ -5,7 +5,10 @@ import {matchBrowserBatchOriginals} from './browser-batch.mjs';
 const phases={verify:'Verificando el original',runtime:'Cargando el motor tensorial',points:'Validando los puntos',
   tensors:'Derivando los tensores',archive:'Empaquetando el resultado'};
 const coverageLabels={pose:'Cuerpo',face:'Rostro',hand_left:'Mano izquierda',hand_right:'Mano derecha'};
+const faceLabels={browInnerUp:'Elevación interna de cejas',eyeBlinkLeft:'Parpadeo izquierdo',
+  eyeBlinkRight:'Parpadeo derecho',jawOpen:'Apertura de mandíbula'};
 const fraction=new Intl.NumberFormat('es-AR',{style:'percent',maximumFractionDigits:1});
+const integer=new Intl.NumberFormat('es-AR');
 
 function tensorBundleRows(summary) {
   const {coverage,frames,clock_sources:clocks}=summary;
@@ -13,12 +16,24 @@ function tensorBundleRows(summary) {
   if (summary.native_clock_verified) clockRows.push(['PTS originales verificados',`${clocks.pts} de ${frames}`]);
   if (clocks.browser_media_time) clockRows.push(['Cuadros con reloj de presentación',`${clocks.browser_media_time} de ${frames}`]);
   if (clocks.browser_current_time) clockRows.push(['Cuadros con tiempo estimado',`${clocks.browser_current_time} de ${frames}`]);
+  const expressions=coverage.face_expression;
+  const faceRows=expressions ? [
+    ['Expresiones faciales · coeficientes disponibles',
+      `${integer.format(expressions.coefficient_samples)} de ${integer.format(frames*expressions.coefficient_count)}`],
+    ['Expresiones faciales · intervalos de coeficiente con soporte',
+      `${integer.format(expressions.coefficient_intervals)} de ${integer.format((frames-1)*expressions.coefficient_count)}`],
+    ...Object.entries(faceLabels).flatMap(([key,label])=>{
+      const support=expressions.selected?.[key];
+      return support ? [[label,`${support.samples} de ${frames} cuadros · ${support.intervals} de ${frames-1} intervalos`]] : [];
+    }),
+  ] : [];
   return [
     ...clockRows,
     ['Intervalos con continuidad temporal',`${coverage.continuous_intervals} de ${frames-1}`],
     ...Object.entries(coverageLabels).map(([key,label])=>[
       `Disponibilidad XY · ${label}`,fraction.format(coverage.regions[key].xy_fraction),
     ]),
+    ...faceRows,
     ['SHA-256 de puntos',summary.points_sha256],
     ['SHA-256 de espacios',summary.spaces_sha256],
     ['SHA-256 del índice tensorial',summary.tensor_index_sha256],

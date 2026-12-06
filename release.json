@@ -29,8 +29,8 @@
       "sha256": "c7760def2adda384a9dd1dbd041661526db7a3b59c13b6c748e7c20f0fd0dea7"
     },
     "pages/browser-tensor-export.mjs": {
-      "bytes": 8331,
-      "sha256": "bf6c91c30d9d90ae21296a823154030fd31299981c33ca929768d7a5a6aa2913"
+      "bytes": 9268,
+      "sha256": "51afc4aaa4502257fd0e41b09c2592daedc5af44d59ad91b2a6d9f0b945c76d5"
     },
     "pages/browser-tensor-worker.mjs": {
       "bytes": 3191,
@@ -73,8 +73,8 @@
       "sha256": "30b83369f044eeff3ab52b7fec79c8b7c84b37837db2ea5a524690b8484c5680"
     },
     "pages/corpus-sequence.mjs": {
-      "bytes": 10128,
-      "sha256": "eed79a3fa2736a7c5c1770fd032f8415a32acd8b98a7abae08cd3025ace39084"
+      "bytes": 10458,
+      "sha256": "e55c969652670c221cc0c02fa5aa07319c714309a3da8c166d59c7a2f7c3b41c"
     },
     "pages/corpus.mjs": {
       "bytes": 7092,
@@ -101,8 +101,8 @@
       "sha256": "96916d086155696b4cd462affb9371b0d336b279879a3010d658c0bf1751246f"
     },
     "pages/frames.mjs": {
-      "bytes": 8069,
-      "sha256": "572d86080050c3f8de91787994981a086aa9e62bf0f2093a53fe87e2c3da9552"
+      "bytes": 8252,
+      "sha256": "9a1c1a134cadc27d20505f68528c890c1182ca4894acc974f2aec4f6a17acd8e"
     },
     "pages/lectura-ciega.html": {
       "bytes": 1922,
@@ -177,8 +177,8 @@
       "sha256": "edadddac3f31e26953963c04792d3dddacb546fb984721db0ce8d5feba543f09"
     },
     "pages/signer-repertoire.mjs": {
-      "bytes": 10248,
-      "sha256": "9dbd039d84d9f03c62828a362309d561277b20eb6b19204dff975e760f68b2a0"
+      "bytes": 11923,
+      "sha256": "48d7a3b62b10e39bde50801e3462d5a58464bf66e83ecf120e4884a5d0295723"
     },
     "pages/signer-retrieval.mjs": {
       "bytes": 5190,
@@ -385,16 +385,16 @@
       "sha256": "bd8d98af8d3e4e6fcd00f6882ce19fa6e85188cc6399c6b3e3b6ca815da31437"
     },
     "visualization_tools/lsa_tensor_studio/tensor_generation.py": {
-      "bytes": 7542,
-      "sha256": "de5ff932e9be2b0604e664716fe0ed1c4fbf9d63891368645546950755b7d591"
+      "bytes": 8979,
+      "sha256": "e72db6ca6374891838b1cf85b113f5affc8d11ec1cd73faec3d4d7bbbfd1abb2"
     },
     "visualization_tools/lsa_tensor_studio/tensor_topology.py": {
       "bytes": 7299,
       "sha256": "2671fe1f297f20121de751cf6888d7bc6f4efa789a00b6f73ac2b5ae5240b204"
     },
     "visualization_tools/lsa_tensor_studio/tensors.py": {
-      "bytes": 50540,
-      "sha256": "9a7411127011dc3b7a0992259ca8e33a206dd58c5331bb2d38268f99aef7511e"
+      "bytes": 52353,
+      "sha256": "4e15d1c53a3735e3276ce12b2fccdba589b4223096b0fc87ac3b21f253295084"
     },
     "visualization_tools/lsa_tensor_studio/web/anthropometry.js": {
       "bytes": 5141,
@@ -638,5 +638,5 @@
     }
   },
   "schema": "lsa-pages-release/1",
-  "source_revision": "9dc8b619158668b19a2201a8b9fb69c159f04c7b"
+  "source_revision": "cb9feef84af84b3e952deff702ea963b14ab62e2"
 }
