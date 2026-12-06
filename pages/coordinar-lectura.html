@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Coordinación de lectura ciega</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./studio.css">
+</head>
+<body>
+  <header><div class="bar"><a href="../" class="brand">Extrae / Visualiza</a><span>Coordinación</span></div></header>
+  <main class="study">
+    <h1>Revisar lecturas ciegas</h1>
+    <form id="review-upload" class="panel">
+      <p>Reuní las claves, los videos y las respuestas. La revisión se hace en este dispositivo.</p>
+      <label>Claves de coordinación <input id="review-keys" type="file" accept=".json,application/json" multiple required></label>
+      <label>Respuestas de los lectores <input id="review-answers" type="file" accept=".json,application/json" multiple required></label>
+      <label>Videos para cotejar las huellas <input id="review-videos" type="file" accept=".webm,.mp4,video/webm,video/mp4" multiple></label>
+      <button id="review-verify">Cotejar evidencia</button>
+    </form>
+    <p id="review-status" role="status"></p>
+    <section id="review-results" hidden aria-labelledby="review-title">
+      <h2 id="review-title" tabindex="-1">Respuestas cotejadas</h2>
+      <div id="review-stimuli" class="review-stimuli"></div>
+      <details id="review-incidents" class="panel" hidden>
+        <summary>Incidencias</summary>
+        <ul id="review-incidents-list"></ul>
+      </details>
+      <button id="review-save" type="button">Descargar cotejo JSON</button>
+    </section>
+  </main>
+  <script type="module" src="./coordinar-lectura.mjs"></script>
+</body>
+</html>

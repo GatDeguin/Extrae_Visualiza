@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Lectura ciega de LSA</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./studio.css">
+</head>
+<body>
+  <header><div class="bar"><a href="../" class="brand">Extrae / Visualiza</a><span>Lectura ciega</span></div></header>
+  <main class="study">
+    <h1>Lectura ciega de señas</h1>
+    <form id="session-select">
+      <p>Cargá los videos de estímulo que recibiste. Se presentan en orden sorteado. Los videos y tus respuestas se procesan en este dispositivo.</p>
+      <label>Código de lector, si te lo asignaron <input id="reader-code" type="text" pattern="[A-Za-z0-9_\-]{1,32}" maxlength="32" autocomplete="off" spellcheck="false"></label>
+      <label>Videos de estímulo <input id="stimulus-files" type="file" accept="video/webm,video/mp4,.webm,.mp4" multiple required></label>
+      <button id="session-start">Iniciar lectura</button>
+    </form>
+    <section id="reading" hidden>
+      <h2 id="reading-position" tabindex="-1"></h2>
+      <video id="reading-video" controls playsinline muted aria-label="Video del estímulo"></video>
+      <form id="reading-response">
+        <label>¿Qué entendiste? <textarea id="reading-answer" maxlength="4000" required></textarea></label>
+        <button>Guardar respuesta</button>
+      </form>
+    </section>
+    <section id="reading-done" hidden>
+      <h2 id="reading-finished" tabindex="-1">Lectura terminada</h2>
+      <p>Descargá el archivo de respuestas para la persona que coordina la lectura.</p>
+      <button id="reading-save" type="button">Descargar respuestas JSON</button>
+      <button id="reading-again" type="button">Nueva lectura</button>
+    </section>
+    <p id="reading-status" role="status"></p>
+  </main>
+  <script type="module" src="./lectura-ciega.mjs"></script>
+</body>
+</html>

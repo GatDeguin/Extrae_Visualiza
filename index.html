@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102828">
+  <meta name="description" content="Explorá el movimiento de manos, rostro y cuerpo con MediaPipe y el avatar 3D del extractor LSA.">
+  <link rel="icon" href="data:,">
+  <title>Explorador de señas · Extrae Visualiza</title>
+  <link rel="stylesheet" href="./visualization_tools/lsa_tensor_studio/web/model3d.css">
+  <link rel="stylesheet" href="./pages/studio.css">
+</head>
+<body>
+  <header><div class="bar"><a class="brand" href="./" aria-label="Extrae Visualiza, inicio"><span class="logomark" aria-hidden="true"></span>Extrae<span class="slash">/</span>Visualiza</a><a class="repo" href="https://github.com/GatDeguin/Extrae_Visualiza">Repositorio <span aria-hidden="true">↗</span></a></div></header>
+  <main>
+    <div class="intro"><div><p class="eyebrow">Lengua de Señas Argentina</p><h1>Explorador de señas</h1></div><p>Explorá LSA-T y LSA64, abrí una captura o seguí tus movimientos en el avatar.</p></div>
+    <section class="source-workflow" aria-labelledby="sources-title">
+      <h2 id="sources-title">Fuentes</h2>
+      <div class="sources">
+        <div class="source-sample" role="group" aria-label="Ejemplo de movimiento">
+          <button id="demo" type="button" aria-pressed="true">Ejemplo</button>
+          <select id="exercise" aria-label="Movimiento del ejemplo"><option value="sequence">Secuencia de manos</option><option value="pinch">Oposición y pinza</option><option value="wrist">Muñeca y base del pulgar</option><option value="curl">Palma y puño</option><option value="point">Índice y dos dedos</option><option value="stance">Cuerpo entero y apoyos</option></select>
+        </div>
+        <div class="source-actions" role="group" aria-label="Abrir una fuente">
+          <button id="open" type="button" aria-pressed="false">Abrir video</button><input id="file" type="file" accept="video/*" hidden>
+          <button id="camera" type="button" aria-pressed="false">Usar cámara</button>
+          <button id="open-sequence" type="button" disabled>Abrir secuencia H553</button><input id="sequence-file" type="file" accept=".json,application/json" hidden>
+          <button id="source-signer" type="button" aria-expanded="false" aria-controls="signer-panel" disabled>Voz a señas</button>
+        </div>
+      </div>
+      <span id="status" role="status">Cargando el ejemplo…</span>
+    <section id="signer-panel" class="signer-panel" aria-labelledby="signer-title" hidden>
+      <div class="signer-heading">
+        <h3 id="signer-title">Del español al avatar</h3>
+        <button id="signer-back" type="button">Volver a las fuentes</button>
+      </div>
+      <p>Dictá o escribí en español. El avatar reproduce una secuencia completa de LSA-T o una seña aislada de LSA64 si la entrada coincide con una referencia del repertorio.</p>
+      <div class="signer-actions">
+        <button id="signer-mic" type="button" disabled>Dictar con micrófono</button>
+        <label>O elegir un audio <input id="signer-audio" type="file" accept="audio/*,.mp3,.wav,.m4a,.webm,.ogg" disabled></label>
+      </div>
+      <p id="signer-asr-note">La transcripción corre en este dispositivo. El primer uso de voz carga unos 55 MB. Podés dictar hasta 30 segundos por vez.</p>
+      <label for="signer-text">Texto en español</label>
+      <textarea id="signer-text" rows="2" placeholder="Por ejemplo, agua" aria-describedby="signer-asr-note"></textarea>
+      <div class="signer-actions">
+        <button id="signer-play" type="button" disabled>Reproducir señas</button>
+        <button id="signer-stop" type="button" disabled>Detener</button>
+        <label>Probar una referencia <select id="signer-example" disabled><option value="">Elegí una seña o frase</option></select></label>
+      </div>
+      <p id="signer-status" role="status"></p>
+      <button id="signer-recover" type="button" aria-controls="signer-repertoire" hidden>Abrir H553 de la referencia</button>
+      <ol id="signer-matches" aria-label="Cobertura de la transcripción"></ol>
+      <details id="signer-repertoire"><summary>Repertorio y secuencias locales</summary>
+        <p id="signer-sources"></p>
+        <label>Agregar secuencias H553 de Train <input id="signer-files" type="file" accept=".json,application/json" multiple disabled></label>
+      </details>
+    </section>
+    <details id="corpus-panel" class="library">
+      <summary>Explorar los corpus <span>LSA-T y LSA64</span></summary>
+      <div class="filters">
+        <label>Corpus<select id="corpus"><option value="lsat">LSA-T · frases</option><option value="lsa64">LSA64 · señas aisladas</option></select></label>
+        <label>Partición del catálogo<select id="corpus-split"><option value="">Todas</option><option>train</option><option>dev</option><option>test</option></select></label>
+        <label class="wide">Buscar por ID, texto o grabación<input type="search" id="corpus-query" autocomplete="off"></label>
+        <label id="class-filter" hidden>Clase<select id="corpus-class"></select></label>
+        <label id="signer-filter" hidden>Participante<select id="corpus-signer"></select></label>
+        <label>Material<select id="corpus-material"><option value="">Todo el catálogo</option><option value="points">Con referencia H553</option><option value="video">Con huella de video</option></select></label>
+      </div>
+      <div class="library-results">
+        <div>
+          <p id="corpus-count" role="status"></p>
+          <ul id="corpus-rows" aria-label="Resultados del catálogo"></ul>
+          <div class="paging"><button id="corpus-prev" type="button">Anterior</button><output id="corpus-page"></output><button id="corpus-next" type="button">Siguiente</button></div>
+        </div>
+        <article id="corpus-card" aria-label="Material de la referencia" hidden>
+          <h3 id="corpus-title"></h3><p id="corpus-id"></p><p id="corpus-meta"></p><p id="corpus-text"></p>
+          <button id="corpus-native" type="button">Ver pose desde la fuente</button>
+          <label class="file-action">Abrir secuencia H553 local <input id="corpus-sequence" type="file" accept=".json,application/json"></label>
+          <label class="file-action">Abrir video local <input id="corpus-video" type="file" accept="video/*,.mp4,.mov,.webm"></label>
+          <p id="corpus-availability"></p><p id="corpus-links"></p><output id="corpus-file-status" role="status"></output>
+        </article>
+      </div>
+      <details class="imports"><summary>Incorporar textos, índices o manifiestos locales</summary>
+        <p>Con el <code>meta.csv</code> de LSA-T podés buscar por subtítulo. Los índices H553 identifican paquetes de puntos y los manifiestos RGB permiten cotejar un video por SHA-256. Estos archivos se leen en tu dispositivo.</p>
+        <label>Textos de LSA-T <input type="file" id="corpus-csv" accept=".csv,text/csv"></label>
+        <label>Índice H553 o manifiesto de videos <input type="file" id="hub-manifest" accept=".jsonl,.ndjson" multiple></label>
+        <label>Buscar un video importado por huella <input type="file" id="hub-video" accept="video/*" disabled></label>
+        <output id="hub-status" role="status"></output>
+        <p><a href="https://github.com/GatDeguin/repos_train">Catálogo y preparación de material en repos_train</a></p>
+      </details>
+    </details>
+    </section>
+    <div class="workspace">
+      <section id="active-viewer" class="viewer" aria-labelledby="viewer-title" tabindex="-1"><div class="viewer-head">
+        <h2 id="viewer-title">Visualización</h2>
+        <div class="transport"><button id="play" disabled>Reproducir</button><input id="seek" type="range" aria-label="Tiempo de reproducción" min="0" max="6" step=".01" value="0" disabled><output id="clock">0:00</output></div></div>
+        <div id="avatar-workspace" class="avatar-workspace">
+          <section id="avatar-source" aria-label="Avatar 2.0"><div id="model"></div></section>
+        </div>
+        <div id="sequence-controls" class="paging" hidden><button id="prior-frame" type="button">Cuadro anterior</button><output id="sequence-position"></output><button id="next-frame" type="button">Cuadro siguiente</button></div>
+        <p id="caption" hidden></p><p id="clip-reference" hidden></p>
+        <div class="avatar-record">
+          <label>Modo de grabación <select id="record-mode"><option value="captioned">Con subtítulos</option><option value="blind">Estímulo para lectura ciega</option></select></label>
+          <button id="record-avatar" type="button">Grabar avatar</button>
+          <button id="record-key" type="button" hidden disabled>Descargar clave privada del estímulo</button>
+          <output id="record-status" role="status"></output>
+        </div>
+      </section>
+      <aside class="results" aria-labelledby="results-title">
+        <h2 id="results-title">Resultados</h2>
+        <section class="panel"><h3>Puntos de la captura</h3>
+          <div class="scan"><video id="source" muted playsinline aria-hidden="true" hidden></video><canvas id="sampled-video" aria-hidden="true" hidden></canvas><canvas id="overlay" width="640" height="480" tabindex="0" aria-label="Puntos de captura. Al medir, seleccioná dos extremos con puntero o flechas y Enter."></canvas></div>
+          <dl class="counts"><div><dt>Cuerpo</dt><dd id="n0">—</dd></div><div><dt>Rostro</dt><dd id="n1">—</dd></div><div><dt>Mano izq.</dt><dd id="n2">—</dd></div><div><dt>Mano der.</dt><dd id="n3">—</dd></div></dl>
+          <div id="browser-capture" hidden>
+            <div class="source-actions">
+              <button id="capture-points" type="button" disabled>Capturar puntos H553</button>
+              <button id="extract-mp4" type="button" hidden>Extraer MP4 completo</button>
+              <button id="capture-points-download" type="button" disabled>Descargar secuencia</button>
+              <button id="capture-points-tensors" type="button" disabled>Generar tensores v3</button>
+            </div>
+            <p id="capture-points-status" role="status"></p>
+          </div>
+        </section>
+        <details id="browser-batch" class="panel help">
+          <summary>Extraer un lote de videos</summary>
+          <p>Procesá hasta 12 MP4 o MOV en este dispositivo. Conservá los originales para verificar el ZIP H553 en el Estudio y generar los tensores.</p>
+          <label for="browser-batch-files">Videos del lote</label>
+          <input id="browser-batch-files" type="file" accept=".mp4,.mov,video/mp4,video/quicktime" multiple>
+          <div class="source-actions">
+            <button id="browser-batch-start" type="button" disabled>Extraer lote</button>
+            <button id="browser-batch-stop" type="button" hidden>Cancelar lote</button>
+            <a id="browser-batch-download" download="lsa-lote-h553.zip" hidden>Descargar ZIP H553</a>
+            <button id="browser-batch-tensors" type="button" hidden>Generar tensores del lote</button>
+          </div>
+          <progress id="browser-batch-progress" aria-label="Avance del lote" hidden></progress>
+          <p id="browser-batch-status" role="status"></p>
+          <ul id="browser-batch-results" aria-label="Resultados por video" hidden></ul>
+        </details>
+        <details id="browser-tensor-export" class="panel help">
+          <summary>Generar tensores v3 en este dispositivo</summary>
+          <p>El motor tensorial se carga al generar el primer paquete. Cada ZIP incluye los puntos H553, los tensores y su manifiesto.</p>
+          <form id="browser-tensor-form" class="tensor-export-form">
+            <label for="browser-tensor-input">Captura JSON H553 o ZIP de capturas</label>
+            <input id="browser-tensor-input" type="file" accept=".json,.zip,application/json,application/zip" required>
+            <label for="browser-tensor-originals">Originales MP4 o MOV para los archivos con PTS del contenedor</label>
+            <input id="browser-tensor-originals" type="file" accept=".mp4,.mov,video/mp4,video/quicktime" multiple>
+            <div class="source-actions">
+              <button id="browser-tensor-start" type="submit" disabled>Generar paquetes</button>
+              <button id="browser-tensor-stop" type="button" hidden>Cancelar conversión</button>
+            </div>
+          </form>
+          <p id="browser-tensor-status" role="status"></p>
+          <ul id="browser-tensor-results" aria-label="Paquetes tensoriales generados"></ul>
+        </details>
+        <section class="panel tensor"><h3>Tensor del cuadro</h3><label for="region">Región</label><select id="region"></select><p>Covarianza de las posiciones 2D, en unidades de altura de imagen al cuadrado.</p><output id="matrix" aria-label="Matriz de covarianza 2 por 2">—</output>
+          <button id="download" disabled>Descargar cuadro JSON ↓</button>
+        </section>
+        <details id="world-transition" class="panel help" hidden>
+          <summary>Continuidad 3D WORLD</summary>
+          <p id="world-transition-status"></p>
+          <table id="world-transition-table" class="body-motion-table" hidden>
+            <caption>Disponibilidad de puntos 3D estimados por MediaPipe</caption>
+            <thead><tr><th scope="col">Región</th><th scope="col">Sin comprobar</th><th scope="col">Con pérdida</th><th scope="col">Disponible</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Pose</th><td id="world-transition-pose-unchecked">—</td><td id="world-transition-pose-loss">—</td><td id="world-transition-pose-complete">—</td></tr>
+              <tr><th scope="row">Mano izq.</th><td id="world-transition-left-unchecked">—</td><td id="world-transition-left-loss">—</td><td id="world-transition-left-complete">—</td></tr>
+              <tr><th scope="row">Mano der.</th><td id="world-transition-right-unchecked">—</td><td id="world-transition-right-loss">—</td><td id="world-transition-right-complete">—</td></tr>
+            </tbody>
+          </table>
+          <label>Índice H553 de pose o mano <input id="world-transition-point" type="number" min="0" max="552" step="1" value="511" disabled></label>
+          <output id="world-transition-point-state" for="world-transition-point">—</output>
+        </details>
+        <details id="body-motion" class="panel help body-motion">
+          <summary>Movimiento y marco corporal</summary>
+          <label for="body-motion-file">ZIP de movimiento corporal</label>
+          <input id="body-motion-file" type="file" accept=".zip,application/zip" aria-describedby="body-motion-status" disabled>
+          <p id="body-motion-status" role="status" data-state="unavailable">Abrí una secuencia H553 exportada desde el Estudio y su ZIP de movimiento corporal.</p>
+          <div id="body-motion-data" hidden>
+            <p id="body-motion-clock"></p>
+            <fieldset class="body-motion-controls">
+              <legend>Punto de referencia</legend>
+              <label>Punto anatómico <select id="body-motion-shortcut"></select></label>
+              <label>Índice H553 (0–552) <input id="body-motion-point" type="number" min="0" max="552" step="1" inputmode="numeric" value="511"></label>
+            </fieldset>
+            <dl class="body-motion-clock">
+              <div><dt>Cuadro fuente</dt><dd id="body-motion-frame">—</dd></div>
+              <div><dt>Tiempo al final</dt><dd id="body-motion-time">—</dd></div>
+              <div><dt>Intervalo anterior</dt><dd id="body-motion-interval">—</dd></div>
+              <div><dt>PTS nativo</dt><dd id="body-motion-pts">—</dd></div>
+            </dl>
+            <p id="body-motion-support" data-state="pending"></p>
+            <table class="body-motion-table">
+              <caption>Velocidad en anchos de hombros por segundo</caption>
+              <thead><tr><th scope="col">Contribución</th><th scope="col">X</th><th scope="col">Y</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Punto en la imagen</th><td id="body-motion-image-x">—</td><td id="body-motion-image-y">—</td></tr>
+                <tr><th scope="row">Centro de hombros</th><td id="body-motion-origin-x">—</td><td id="body-motion-origin-y">—</td></tr>
+                <tr><th scope="row">Giro de los ejes</th><td id="body-motion-basis-x">—</td><td id="body-motion-basis-y">—</td></tr>
+                <tr><th scope="row">Cambio de escala</th><td id="body-motion-scale-x">—</td><td id="body-motion-scale-y">—</td></tr>
+              </tbody>
+              <tfoot><tr><th scope="row">Suma</th><td id="body-motion-sum-x">—</td><td id="body-motion-sum-y">—</td></tr></tfoot>
+            </table>
+            <p>X positivo hacia la izquierda anatómica, Y positivo hacia arriba.</p>
+          </div>
+        </details>
+        <details id="pooled-motion" class="panel help body-motion">
+          <summary>Movimiento agrupado</summary>
+          <label for="pooled-motion-file">ZIP de movimiento agrupado</label>
+          <input id="pooled-motion-file" type="file" accept=".zip,application/zip" aria-describedby="pooled-motion-status" disabled>
+          <p id="pooled-motion-status" role="status" data-state="unavailable">Abrí una secuencia H553 del Estudio con huellas de puntos y tensores.</p>
+          <div id="pooled-motion-data" hidden>
+            <p id="pooled-motion-clock"></p>
+            <p id="pooled-motion-provenance"></p>
+            <fieldset class="body-motion-controls">
+              <legend>Componente tensorial</legend>
+              <label>Familia <select id="pooled-motion-family"></select></label>
+              <div id="pooled-motion-point-controls" class="pooled-motion-point-controls">
+                <label>Punto anatómico <select id="pooled-motion-point-shortcut"></select></label>
+                <label>Índice H553 <input id="pooled-motion-point" type="number" min="0" max="552" step="1" inputmode="numeric" value="540"></label>
+              </div>
+              <label id="pooled-motion-channel-label" hidden>Canal o punto <select id="pooled-motion-channel"></select></label>
+              <label id="pooled-motion-axis-label" hidden>Eje <select id="pooled-motion-axis"></select></label>
+            </fieldset>
+            <dl class="body-motion-clock">
+              <div><dt>Cuadros de frontera</dt><dd id="pooled-motion-frame-range">—</dd></div>
+              <div><dt>Tiempo relativo</dt><dd id="pooled-motion-time">—</dd></div>
+              <div><dt>PTS nativos</dt><dd id="pooled-motion-pts">—</dd></div>
+            </dl>
+            <p id="pooled-motion-support" data-state="pending"></p>
+            <div id="pooled-motion-metrics" hidden>
+              <dl class="body-motion-clock">
+                <div><dt id="pooled-motion-displacement-label">Desplazamiento</dt><dd id="pooled-motion-displacement">—</dd></div>
+                <div><dt>Integral de velocidad al cuadrado</dt><dd id="pooled-motion-energy">—</dd></div>
+                <div><dt>Tiempo observado</dt><dd>
+                  <span id="pooled-motion-coverage">—</span>
+                  <meter id="pooled-motion-meter" min="0" max="1" value="0" aria-label="Proporción de tiempo observado" hidden></meter>
+                </dd></div>
+              </dl>
+              <p class="pooled-motion-intervals">Intervalos nativos en orden · 1 observado, 0 sin observación
+                <code id="pooled-motion-bits">—</code>
+              </p>
+            </div>
+          </div>
+        </details>
+        <details id="rgb-hand-evidence" class="panel help rgb-hand-evidence">
+          <summary>Referencia RGB de manos</summary>
+          <p>Compará H553 con marcas independientes de dos revisiones automatizadas. El JSON se lee en este navegador.</p>
+          <label for="rgb-hand-evidence-file">JSON de evidencia RGB</label>
+          <input id="rgb-hand-evidence-file" type="file" accept=".json,application/json" aria-describedby="rgb-hand-evidence-status" disabled>
+          <p id="rgb-hand-evidence-status" role="status" data-state="unavailable">Abrí una secuencia H553 del Estudio con video de origen, huellas y PTS nativos.</p>
+          <div id="rgb-hand-evidence-data" hidden>
+            <label for="rgb-hand-evidence-side">Mano anatómica</label>
+            <select id="rgb-hand-evidence-side">
+              <option value="left">Izquierda</option>
+              <option value="right">Derecha</option>
+            </select>
+            <dl class="rgb-hand-evidence-clock">
+              <div><dt>Cuadro fuente</dt><dd id="rgb-hand-evidence-frame">—</dd></div>
+              <div><dt>Tiempo relativo</dt><dd id="rgb-hand-evidence-time">—</dd></div>
+              <div><dt>PTS de la secuencia</dt><dd id="rgb-hand-evidence-pts">—</dd></div>
+            </dl>
+            <p id="rgb-hand-evidence-frame-status" data-state="pending"></p>
+            <table id="rgb-hand-evidence-table">
+              <caption>Distancia entre la marca concordante y H553 en el ráster original</caption>
+              <thead><tr><th scope="col">Punto</th><th scope="col">H553</th><th scope="col">Revisión RGB</th><th scope="col">Distancia</th></tr></thead>
+              <tbody>
+                <tr data-point="wrist"><th scope="row">Muñeca</th><td data-source="h553">—</td><td data-source="rgb">—</td><td data-source="distance">—</td></tr>
+                <tr data-point="thumb_tip"><th scope="row">Pulgar</th><td data-source="h553">—</td><td data-source="rgb">—</td><td data-source="distance">—</td></tr>
+                <tr data-point="index_tip"><th scope="row">Índice</th><td data-source="h553">—</td><td data-source="rgb">—</td><td data-source="distance">—</td></tr>
+                <tr data-point="middle_tip"><th scope="row">Medio</th><td data-source="h553">—</td><td data-source="rgb">—</td><td data-source="distance">—</td></tr>
+                <tr data-point="ring_tip"><th scope="row">Anular</th><td data-source="h553">—</td><td data-source="rgb">—</td><td data-source="distance">—</td></tr>
+                <tr data-point="pinky_tip"><th scope="row">Meñique</th><td data-source="h553">—</td><td data-source="rgb">—</td><td data-source="distance">—</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+        <details id="prediction" class="panel help" hidden><summary>Resultado del modelo</summary>
+          <label>Predicción de esta secuencia <input type="file" accept=".json,application/json"></label>
+          <p role="status"></p>
+        </details>
+        <details id="rsi-panel" class="panel help">
+          <summary>Estado del bucle RSI</summary>
+          <label for="rsi-receipt">Recibo de la campaña <input id="rsi-receipt" type="file" accept=".json,application/json"></label>
+          <p role="status">Abrí el archivo ultimo.json generado por el bucle.</p>
+        </details>
+      </aside>
+    </div>
+    <details class="help"><summary>Calibración y rendimiento</summary>
+      <p>Con una referencia visible en el mismo plano que la mano, indicá su longitud y marcá ambos extremos sobre la imagen. La escala en milímetros vale para ese plano y distancia de cámara.</p>
+      <label>Longitud conocida (mm) <input id="reference-mm" type="number" min=".1" max="10000" step=".1" value="85.6" required></label>
+      <button id="set-scale" type="button" aria-pressed="false">Marcar referencia</button> <button id="clear-scale" type="button">Borrar escala</button>
+      <p><output id="scale-status"></output> <output id="measurement"></output></p><output id="timing">Las mediciones de tiempo empiezan al abrir la cámara o un video.</output>
+      <p>Guardá un perfil de proporciones para probarlo en otra toma de la misma persona. Las longitudes se expresan respecto del ancho de hombros.</p>
+      <button id="save-profile">Guardar perfil</button> <label>Aplicar perfil <input id="load-profile" type="file" accept=".json"></label>
+      <button id="clear-profile">Usar medidas de la toma</button> <output id="profile-status" role="status"></output>
+    </details>
+    <details class="help"><summary>Subtítulos y herramientas de escritorio</summary>
+      <p>Cargá un archivo SRT o VTT para leer los subtítulos en el tiempo del video. Las capturas se procesan en tu dispositivo.</p>
+      <label for="subs">Archivo de subtítulos</label> <input id="subs" type="file" accept=".srt,.vtt,text/vtt"><output id="subStatus" role="status"></output>
+      <label id="original-caption-clock" hidden><input id="subs-original-time" type="checkbox"> El archivo usa los tiempos del video original</label>
+      <p>Podés guardar hasta 1.800 cuadros H553 por captura y generar el paquete tensorial en el Explorador. La extracción completa de MP4 o MOV conserva los PTS del contenedor. La captura desde cámara o reproducción usa el reloj disponible en el navegador y registra los cortes. El Estudio de escritorio también permite importar y verificar esas capturas. <a href="https://github.com/GatDeguin/Extrae_Visualiza/blob/main/docs/flujo-lsa-espanol.md">Guía del flujo completo</a></p>
+      <p>Para registrar un estímulo, elegí la vista del avatar, iniciá la grabación y reproducí la seña. Detené la grabación para descargar el video de esa vista.</p>
+      <p><a href="./pages/lectura-ciega.html">Responder a estímulos sin ver la referencia</a></p>
+      <p><a href="./pages/coordinar-lectura.html">Cotejar lecturas y claves de coordinación</a></p>
+      <p><a href="./pages/evaluacion.html">Comparar tres videos con referencia</a></p>
+    </details>
+    <p><a href="./visualization_tools/lsa_tensor_studio/web/manus-estudio/assets/CREDITOS-AVATAR.md">Créditos del avatar</a> · <a href="./visualization_tools/lsa_tensor_studio/web/assets/manus/CREDITOS.md">Créditos de las manos</a></p>
+    <noscript>Activá JavaScript para usar el explorador.</noscript>
+  </main>
+  <script type="module" src="./pages/studio.mjs"></script>
+</body></html>

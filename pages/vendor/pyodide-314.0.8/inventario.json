@@ -1,0 +1,98 @@
+{
+  "schema": "lsa-pyodide-offline-inventory/1",
+  "pyodide": "314.0.8",
+  "numpy": "2.4.6",
+  "platform": {
+    "abi_version": "2026_0",
+    "arch": "wasm32",
+    "platform": "emscripten_5_0_3",
+    "python": "3.14.2"
+  },
+  "totalBytes": 16491104,
+  "files": [
+    {
+      "name": "pyodide.mjs",
+      "bytes": 17758,
+      "sha256": "1bb8cc14f9405aaa7cd4e00c12edd0a8539de9cc026618d6ee5a9663f367dc70"
+    },
+    {
+      "name": "pyodide.asm.mjs",
+      "bytes": 1250259,
+      "sha256": "22514b8be6980e28a02c8b1d6387ce8dfe666fc4edf8d547cff5dce29ff4d972"
+    },
+    {
+      "name": "pyodide.asm.wasm",
+      "bytes": 9597892,
+      "sha256": "e14d49ceca9b4a0e274ea918f3a898de2d3880b6e5573a6cfe1a2267ecc70329"
+    },
+    {
+      "name": "python_stdlib.zip",
+      "bytes": 2545550,
+      "sha256": "2bd3394a145bfbbe5bbc9d9d6ab9136abbb986c6fef6c142b3a2962227aa5c28"
+    },
+    {
+      "name": "pyodide-lock.json",
+      "bytes": 119077,
+      "sha256": "5dc2fc119108bc148c7457dc86e7675b5c87e1cafd420b9c34c1eaef7b36c010"
+    },
+    {
+      "name": "numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+      "bytes": 2960568,
+      "sha256": "a292c1f5d7d8a2208cd5e94fc467604c131cabcd2fc14fed6eefde121e7fabdf"
+    }
+  ],
+  "core": {
+    "name": "pyodide-core-314.0.8.tar.bz2",
+    "bytes": 6759200,
+    "sha256": "ff3e5f9d9bc8e98ff30b99515535fc24d375994f47a978c61975d653e162ca37",
+    "url": "https://github.com/pyodide/pyodide/releases/download/314.0.8/pyodide-core-314.0.8.tar.bz2"
+  },
+  "numpyUrl": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+  "notices": [
+    {
+      "name": "Pyodide-LICENSE",
+      "bytes": 16725,
+      "sha256": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5"
+    },
+    {
+      "name": "CPython-LICENSE",
+      "bytes": 13804,
+      "sha256": "b0e25a78cffb43f4d92de8b61ccfa1f1f98ecbc22330b54b5251e7b6ba010231"
+    },
+    {
+      "name": "Emscripten-LICENSE",
+      "bytes": 5093,
+      "sha256": "620a78084fc7ca97c0b5dea9abf891f3ffcadfdbf305276f099c9c4e12fc1d86"
+    },
+    {
+      "name": "musl-COPYRIGHT",
+      "bytes": 6204,
+      "sha256": "f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af"
+    },
+    {
+      "name": "libcxx-LICENSE",
+      "bytes": 16703,
+      "sha256": "539dd7aed86e8a4f12cbdd0e6c50c189c7d74847e4fecc64ce2c6ee3a01da38b"
+    }
+  ],
+  "numpyLicense": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0",
+  "numpyNoticesInWheel": [
+    "numpy-2.4.6.dist-info/licenses/LICENSE.txt",
+    "numpy-2.4.6.dist-info/licenses/numpy/_core/include/numpy/libdivide/LICENSE.txt",
+    "numpy-2.4.6.dist-info/licenses/numpy/_core/src/common/pythoncapi-compat/COPYING",
+    "numpy-2.4.6.dist-info/licenses/numpy/_core/src/highway/LICENSE",
+    "numpy-2.4.6.dist-info/licenses/numpy/_core/src/multiarray/dragon4_LICENSE.txt",
+    "numpy-2.4.6.dist-info/licenses/numpy/_core/src/npysort/x86-simd-sort/LICENSE.md",
+    "numpy-2.4.6.dist-info/licenses/numpy/_core/src/umath/svml/LICENSE",
+    "numpy-2.4.6.dist-info/licenses/numpy/fft/pocketfft/LICENSE.md",
+    "numpy-2.4.6.dist-info/licenses/numpy/linalg/lapack_lite/LICENSE.txt",
+    "numpy-2.4.6.dist-info/licenses/numpy/ma/LICENSE",
+    "numpy-2.4.6.dist-info/licenses/numpy/random/LICENSE.md",
+    "numpy-2.4.6.dist-info/licenses/numpy/random/src/distributions/LICENSE.md",
+    "numpy-2.4.6.dist-info/licenses/numpy/random/src/mt19937/LICENSE.md",
+    "numpy-2.4.6.dist-info/licenses/numpy/random/src/pcg64/LICENSE.md",
+    "numpy-2.4.6.dist-info/licenses/numpy/random/src/philox/LICENSE.md",
+    "numpy-2.4.6.dist-info/licenses/numpy/random/src/sfc64/LICENSE.md",
+    "numpy-2.4.6.dist-info/licenses/numpy/random/src/splitmix64/LICENSE.md"
+  ]
+}

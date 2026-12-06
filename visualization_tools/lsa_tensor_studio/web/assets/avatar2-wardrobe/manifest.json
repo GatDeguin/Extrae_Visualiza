@@ -1,0 +1,61 @@
+{
+  "license": "CC0-1.0",
+  "authors": "Data Collection AB, Joel Palmius, Jonas Hauquier",
+  "credits": "../../manus-estudio/assets/CREDITOS-VESTUARIO.md",
+  "assets": {
+    "camisa.png": {
+      "sha256": "5ca38a55a24919e32beb0e31e12c90a3d3c556aa553d0ced14b428a5c48bdfc9",
+      "bytes": 114896,
+      "size": [
+        256,
+        256
+      ],
+      "format": "RGBA8 PNG; RGB linear diffuse and alpha bounded textile relief",
+      "source": "manus-estudio/assets/wardrobe-male.glb",
+      "source_sha256": "457ba728b14cddf30fdc03b7ec0ded64c29a6c59619c6580bfa0797e95e88f97",
+      "source_material": "Camisa · tejido",
+      "crop_xyxy_normalized": [
+        0.797,
+        0.279,
+        0.873,
+        0.397
+      ],
+      "source_base_color": {
+        "image": "Sarga_y_punto",
+        "embedded_sha256": "c804da1b6593ebde7beca9f4e3d703adb73fcbaaa35b94458d375e52b3a02f39"
+      },
+      "source_tangent_normal": {
+        "image": "Pliegues_y_urdimbre",
+        "embedded_sha256": "06640490632df58f186bd3ece7385c6d7370a77da0f39f880db5460c7d705703"
+      },
+      "adaptation": "Garment swatch, local linear-luminance normalization, bounded relief, mirrored seamless edges"
+    },
+    "remera.png": {
+      "sha256": "65f41065aa96de105c1db1ebf84641cf62da9c0cf0a943a3c639d1733f9f6359",
+      "bytes": 84213,
+      "size": [
+        256,
+        256
+      ],
+      "format": "RGBA8 PNG; RGB linear diffuse and alpha bounded textile relief",
+      "source": "manus-estudio/assets/wardrobe-female.glb",
+      "source_sha256": "bbd382dcf0eb19ef184183dfa9e8be46d5c443ef40e68c6dd731bce905337477",
+      "source_material": "Camiseta · tejido",
+      "crop_xyxy_normalized": [
+        0.121,
+        0.134,
+        0.359,
+        0.3
+      ],
+      "source_base_color": {
+        "image": "Sarga_y_punto",
+        "embedded_sha256": "ee3709aa131326ada15c6dd1b8470d0973c2967176a30f168a196a2c7219b9d8"
+      },
+      "source_tangent_normal": {
+        "image": "Pliegues_y_urdimbre",
+        "embedded_sha256": "0cfe4cb1a8427a2743dd0b9f8ad2ce690a57bd35351ace06c4bdf609b6bc1553"
+      },
+      "adaptation": "Garment swatch, local linear-luminance normalization, bounded relief, mirrored seamless edges"
+    }
+  }
+}

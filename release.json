@@ -1,0 +1,626 @@
+{
+  "files": {
+    ".nojekyll": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "index.html": {
+      "bytes": 26063,
+      "sha256": "bd6bb564ac0f61e43d76ea28e26264e62406164edb40a48967010d9b871d3b0e"
+    },
+    "pages/body-motion-panel.mjs": {
+      "bytes": 8179,
+      "sha256": "97913109a2b0e3e0a188ef82a033d0b7701de08d4efa2b81da6dfe1556afb2d6"
+    },
+    "pages/body-motion-reader.mjs": {
+      "bytes": 10894,
+      "sha256": "d548ec40bdd1313c998cb0c534dbf2d158011ed71b9cc3cd9e1ea2e2aeb40a6d"
+    },
+    "pages/browser-batch-archive.mjs": {
+      "bytes": 7326,
+      "sha256": "bdd75265947e0ae60dc46b71da24f1da0657cb1325e9e99211ed72e596bd22ed"
+    },
+    "pages/browser-batch.mjs": {
+      "bytes": 6426,
+      "sha256": "e279b891985e01560d986131540a597713f867ecb2980209038c25d7c1ed0785"
+    },
+    "pages/browser-capture.mjs": {
+      "bytes": 9147,
+      "sha256": "119246c2b961163769b6d1808986c54fa32757448241f1036bfd89c8c258bca8"
+    },
+    "pages/browser-tensor-export.mjs": {
+      "bytes": 6198,
+      "sha256": "be1aea416014bbd2a01ce0113bc9dad31afb6441a145a8b90483bc25e92b56eb"
+    },
+    "pages/browser-tensor-worker.mjs": {
+      "bytes": 3191,
+      "sha256": "3c91b54926770c3d4be8353fb2d842877686ed4cd033b251cd3d5e0fc5134341"
+    },
+    "pages/calibration.mjs": {
+      "bytes": 3091,
+      "sha256": "04b6d7333ab6a3290b0e498e3bbce92f2dbbb07fdfaa1f2bad4f4ca00eaa58d7"
+    },
+    "pages/canonical-face.json": {
+      "bytes": 13761,
+      "sha256": "026de2049949617a89291ac6d66d2bada719d9a8dbb12ac072d195e8c12132cc"
+    },
+    "pages/coordinar-lectura.html": {
+      "bytes": 1678,
+      "sha256": "6945acbe0207828e57bb388372a43d7a6c9eb8ebe3484eb1af688393c485fc6c"
+    },
+    "pages/coordinar-lectura.mjs": {
+      "bytes": 10996,
+      "sha256": "b10670e0d262407ed97a9762da3d5574ed0cff97132d71c1e95c0c94f624d138"
+    },
+    "pages/corpus-browser.mjs": {
+      "bytes": 13704,
+      "sha256": "3c8fe2c9af9bc3db7fecdbdae7fa47b6fe697609c4e8eb35c19477240debc4cf"
+    },
+    "pages/corpus-native.mjs": {
+      "bytes": 6009,
+      "sha256": "30b83369f044eeff3ab52b7fec79c8b7c84b37837db2ea5a524690b8484c5680"
+    },
+    "pages/corpus-sequence.mjs": {
+      "bytes": 10128,
+      "sha256": "eed79a3fa2736a7c5c1770fd032f8415a32acd8b98a7abae08cd3025ace39084"
+    },
+    "pages/corpus.mjs": {
+      "bytes": 7092,
+      "sha256": "0e0b84de0b05f2a3b78af802fd4d327b063f74b995aede87151bfe55203adb10"
+    },
+    "pages/datasets/lsa64.json": {
+      "bytes": 986683,
+      "sha256": "a72a4aea1d507529fce836b880b4617ae5489075338d41f45027ee2b6998d0bf"
+    },
+    "pages/datasets/lsat.json": {
+      "bytes": 7188191,
+      "sha256": "ef9579a26604a1512b47beb2897933b3739d302016acdfb95d9e7707f98042a5"
+    },
+    "pages/datasets/signer-lsat.json": {
+      "bytes": 12195,
+      "sha256": "a0266c1dedaa7b6d293bd5a3de7e9ba0f7b7afff4fca4f3e23f1c7dd055e99b5"
+    },
+    "pages/evaluacion.html": {
+      "bytes": 2030,
+      "sha256": "159a777c340014cbd2174e4b9dc37d1fd6fdc9844109cf8b50f5a35ebd943c34"
+    },
+    "pages/evaluacion.mjs": {
+      "bytes": 4288,
+      "sha256": "96916d086155696b4cd462affb9371b0d336b279879a3010d658c0bf1751246f"
+    },
+    "pages/frames.mjs": {
+      "bytes": 7414,
+      "sha256": "2afbc8d3fbc1db22e8dfcd304e0bc003fd1608c3fe6c13309670c80c93181d1a"
+    },
+    "pages/lectura-ciega.html": {
+      "bytes": 1922,
+      "sha256": "3e188f584d699667425548e1d90a4a3ea46076e4e55d694edc28c2b6005aed75"
+    },
+    "pages/lectura-ciega.mjs": {
+      "bytes": 4960,
+      "sha256": "2fa4a05acf4b2455340c9a84bc4c26f89891ed9430ea68a1605cda94d6e2f7ad"
+    },
+    "pages/local-digest.mjs": {
+      "bytes": 3371,
+      "sha256": "8cc218dc1932e2e548fe3740a054e402dcdec0b7a0990fced36b23a98053fb87"
+    },
+    "pages/manus-poses.json": {
+      "bytes": 16741,
+      "sha256": "c668d12bfbdf10d9e0e9dce1da850744829dc615b80f7331793dd20856500b3d"
+    },
+    "pages/manus-poses.mjs": {
+      "bytes": 1493,
+      "sha256": "6a4104b3a2e090608a6f6d19a75ae9ea6763e52b1ff43b453b51683e4c2ccf8f"
+    },
+    "pages/mobile-diagnostics.mjs": {
+      "bytes": 9880,
+      "sha256": "e3dbf05e77f88b660c56ce9562aab5cd11ed2db236066584ca3afc800861065c"
+    },
+    "pages/mp4-source.mjs": {
+      "bytes": 20401,
+      "sha256": "8b27e54a9e98ce88493fcb4c89b25e7a56a3d6d6ae4521a37d77aec4b8d1407e"
+    },
+    "pages/offline-video.mjs": {
+      "bytes": 11550,
+      "sha256": "7ae02d9d3c802f881a59541b0f927fe570db0ebf8b0cda459bb1d173e12d9c6c"
+    },
+    "pages/pooled-motion-panel.mjs": {
+      "bytes": 14508,
+      "sha256": "42767e636b7ab7c947433f1c24be87590a31912c7e9d1ec3ccfe6cf1d1a23ada"
+    },
+    "pages/pooled-motion-reader.mjs": {
+      "bytes": 23287,
+      "sha256": "928c3ab991e067a61dd17ca4665a1abee15a7d1ab1f47b366d22b3982d830702"
+    },
+    "pages/prediction.mjs": {
+      "bytes": 10471,
+      "sha256": "cb98bb0d5aee539aef302fff1375016b02a15c027a8f332e35f3ab38ae5f393d"
+    },
+    "pages/profiles.mjs": {
+      "bytes": 3159,
+      "sha256": "71caedd52d2a48e6971ba44897d2312e980a2b501d1e5dc931cb5bd26e4f49db"
+    },
+    "pages/record-viewport.mjs": {
+      "bytes": 9729,
+      "sha256": "60f72551f01e7c1e8f1c62d5a8fd376c673e34952c6403597f45096d458d283f"
+    },
+    "pages/repos-train.mjs": {
+      "bytes": 2515,
+      "sha256": "c5bceeb60e04b037598de9525f3d70f16cf02d6c1f9342fe66610f7bba2b2be3"
+    },
+    "pages/rgb-hand-evidence.mjs": {
+      "bytes": 10443,
+      "sha256": "2d80644b1a5daa30fc228b6304a69b3ec4efc4f755347a5547f4040a34e19126"
+    },
+    "pages/signer-asr-worker.mjs": {
+      "bytes": 1817,
+      "sha256": "3b7418edb5448f85f69ee8b2ca73d1d113240f44e7717b1756b2e266aa672fe5"
+    },
+    "pages/signer-asr.mjs": {
+      "bytes": 6625,
+      "sha256": "edadddac3f31e26953963c04792d3dddacb546fb984721db0ce8d5feba543f09"
+    },
+    "pages/signer-repertoire.mjs": {
+      "bytes": 10248,
+      "sha256": "9dbd039d84d9f03c62828a362309d561277b20eb6b19204dff975e760f68b2a0"
+    },
+    "pages/signer-retrieval.mjs": {
+      "bytes": 5190,
+      "sha256": "fb64db3050c3ffe6287d59cadc92220760accbc6c3ea1eafb1aa671d81eadc6a"
+    },
+    "pages/signer.mjs": {
+      "bytes": 8740,
+      "sha256": "e5022f88f72f6a04426a8ae263def3c540477d019e975a9093da6105ecbb445b"
+    },
+    "pages/studio.css": {
+      "bytes": 15019,
+      "sha256": "cfed1a7970fbe4368ba276445cd946cf7597c17edb060f15b8ef8b5565c7c664"
+    },
+    "pages/studio.mjs": {
+      "bytes": 38182,
+      "sha256": "62db43765c4369e58d3418db4e693a8f769a3ce0a180e2f507e6317353a3b2d5"
+    },
+    "pages/subtitulos.mjs": {
+      "bytes": 1323,
+      "sha256": "fe0568ecb96a18042973d25407332bf044b1d746d9a91cf3d32bdc263e095e0f"
+    },
+    "pages/tensor-archive.mjs": {
+      "bytes": 9053,
+      "sha256": "8ee405d8cb14c14d6f555cf90200d3da507d0f1828bed5ba8f2ab15f63698273"
+    },
+    "pages/topology.json": {
+      "bytes": 55269,
+      "sha256": "f3562135d5722ea05eea98a8705d5d8d5c8fe991930a5a2b3c5fddd4f4baf9fa"
+    },
+    "pages/vendor/asr/LICENSE-onnxruntime.txt": {
+      "bytes": 1073,
+      "sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c"
+    },
+    "pages/vendor/asr/LICENSE-transformers.txt": {
+      "bytes": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    "pages/vendor/asr/LICENSE-whisper.txt": {
+      "bytes": 1063,
+      "sha256": "b5d65a59060e68c4ff940e1eddfa6f94b2d68fdf58ed7f4dd57721c997e35e9d"
+    },
+    "pages/vendor/asr/README.md": {
+      "bytes": 2137,
+      "sha256": "c4635b998b35c80450dd471a39d0b562e90f8dd2e5f32bb528ae74872c834027"
+    },
+    "pages/vendor/asr/ThirdPartyNotices-onnxruntime.txt": {
+      "bytes": 299762,
+      "sha256": "cc63920441c5681cfb1663caf1de1858349b517fc1bed9ca669a85bc526cd13e"
+    },
+    "pages/vendor/asr/ort-wasm-simd.wasm": {
+      "bytes": 10014674,
+      "sha256": "9bd07bababc65f53d061f457233eeae501be7ceb8a2adb9eef52d87fe776d865"
+    },
+    "pages/vendor/asr/transformers.min.js": {
+      "bytes": 897938,
+      "sha256": "bcf7cf304e51f470ed59409622b9d6ffbad80dfcf5baf6a40c919e4b9c4ff812"
+    },
+    "pages/vendor/asr/whisper-tiny/config.json": {
+      "bytes": 2248,
+      "sha256": "2b2e4e519084e0ea028b19b153f95202735a971870d6844aa26e559edd292e94"
+    },
+    "pages/vendor/asr/whisper-tiny/generation_config.json": {
+      "bytes": 3716,
+      "sha256": "68ac791fcb4999461a313472125042934656240ba1cba7d1c2627fcbb19ac24c"
+    },
+    "pages/vendor/asr/whisper-tiny/onnx/decoder_model_merged_quantized.onnx": {
+      "bytes": 30727765,
+      "sha256": "6c0c125986b007d2e3734bec84c18bda0152071b90b87fadac6d7764499927a0"
+    },
+    "pages/vendor/asr/whisper-tiny/onnx/encoder_model_quantized.onnx": {
+      "bytes": 10124910,
+      "sha256": "fd9d995b9dcb0520f0dbf6cf68651af639fc385f594d9d876e69ca2802dc438e"
+    },
+    "pages/vendor/asr/whisper-tiny/preprocessor_config.json": {
+      "bytes": 339,
+      "sha256": "a6a76d28c93edb273669eb9e0b0636a2bddbb1272c3261e47b7ca6dfdbac1b8d"
+    },
+    "pages/vendor/asr/whisper-tiny/tokenizer.json": {
+      "bytes": 2480466,
+      "sha256": "27fc476bfe7f17299480be2273fc0608e4d5a99aba2ab5dec5374b4482d1a566"
+    },
+    "pages/vendor/asr/whisper-tiny/tokenizer_config.json": {
+      "bytes": 282683,
+      "sha256": "2a4c4281cf9f51ac6ccc406fdc711a087afe6530f671fa7b80953edc498275ce"
+    },
+    "pages/vendor/mp4box/LICENSE": {
+      "bytes": 1534,
+      "sha256": "ebad0332150a08f37389158289d93ab2f70b0ee8717d1db9b3d002febc6c5047"
+    },
+    "pages/vendor/mp4box/UPSTREAM.md": {
+      "bytes": 587,
+      "sha256": "a8cc85d47c90661c338d2545d3b549ccf0fff518bb9c56883da8e0738fb6655c"
+    },
+    "pages/vendor/mp4box/mp4box.all.mjs": {
+      "bytes": 91813,
+      "sha256": "34fa8fd681e8b63998ca9e4c3b477830dd11310c8aaedc37ecb8f49c5452d259"
+    },
+    "pages/vendor/mp4box/rolldown-runtime-w6R9maHv.mjs": {
+      "bytes": 377,
+      "sha256": "183552fe973134bce551888434b581d5a2cb695a82d8907e2cd9d2b61e12ce24"
+    },
+    "pages/vendor/mp4box/styp-9TIZZDLN.mjs": {
+      "bytes": 236007,
+      "sha256": "ae15acb79233251b72af7f7cc9f47e7f47cadb209206753b7000b502a2391049"
+    },
+    "pages/vendor/pyodide-314.0.8/CPython-LICENSE": {
+      "bytes": 13804,
+      "sha256": "b0e25a78cffb43f4d92de8b61ccfa1f1f98ecbc22330b54b5251e7b6ba010231"
+    },
+    "pages/vendor/pyodide-314.0.8/Emscripten-LICENSE": {
+      "bytes": 5093,
+      "sha256": "620a78084fc7ca97c0b5dea9abf891f3ffcadfdbf305276f099c9c4e12fc1d86"
+    },
+    "pages/vendor/pyodide-314.0.8/Pyodide-LICENSE": {
+      "bytes": 16725,
+      "sha256": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5"
+    },
+    "pages/vendor/pyodide-314.0.8/inventario.json": {
+      "bytes": 3831,
+      "sha256": "a90f23427ada09e52a643c9f0dfa64cd833e65bae87e0e3859d568acd98c14d2"
+    },
+    "pages/vendor/pyodide-314.0.8/libcxx-LICENSE": {
+      "bytes": 16703,
+      "sha256": "539dd7aed86e8a4f12cbdd0e6c50c189c7d74847e4fecc64ce2c6ee3a01da38b"
+    },
+    "pages/vendor/pyodide-314.0.8/musl-COPYRIGHT": {
+      "bytes": 6204,
+      "sha256": "f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af"
+    },
+    "pages/vendor/pyodide-314.0.8/numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl": {
+      "bytes": 2960568,
+      "sha256": "a292c1f5d7d8a2208cd5e94fc467604c131cabcd2fc14fed6eefde121e7fabdf"
+    },
+    "pages/vendor/pyodide-314.0.8/pyodide-lock.json": {
+      "bytes": 119077,
+      "sha256": "5dc2fc119108bc148c7457dc86e7675b5c87e1cafd420b9c34c1eaef7b36c010"
+    },
+    "pages/vendor/pyodide-314.0.8/pyodide.asm.mjs": {
+      "bytes": 1250259,
+      "sha256": "22514b8be6980e28a02c8b1d6387ce8dfe666fc4edf8d547cff5dce29ff4d972"
+    },
+    "pages/vendor/pyodide-314.0.8/pyodide.asm.wasm": {
+      "bytes": 9597892,
+      "sha256": "e14d49ceca9b4a0e274ea918f3a898de2d3880b6e5573a6cfe1a2267ecc70329"
+    },
+    "pages/vendor/pyodide-314.0.8/pyodide.mjs": {
+      "bytes": 17758,
+      "sha256": "1bb8cc14f9405aaa7cd4e00c12edd0a8539de9cc026618d6ee5a9663f367dc70"
+    },
+    "pages/vendor/pyodide-314.0.8/python_stdlib.zip": {
+      "bytes": 2545550,
+      "sha256": "2bd3394a145bfbbe5bbc9d9d6ab9136abbb986c6fef6c142b3a2962227aa5c28"
+    },
+    "pages/world-transition.mjs": {
+      "bytes": 2797,
+      "sha256": "3fe36bf07987e23926aca0845d260a710e3220bc66bc8c95e51097db01a9b4f2"
+    },
+    "safari_prototype/site/landmarker.mjs": {
+      "bytes": 2406,
+      "sha256": "c2237855a878d7ba2800d9bb6dfb8873ebb5f80b3ee66ceac70fb7343c2a8c4a"
+    },
+    "safari_prototype/site/vendor/mediapipe/LICENSE": {
+      "bytes": 12331,
+      "sha256": "8707eef0533987efc5b155d64761eeb6e20793f50b9bd1a68dad1cf4719d0ed8"
+    },
+    "safari_prototype/site/vendor/mediapipe/holistic_landmarker.task": {
+      "bytes": 13683609,
+      "sha256": "e2dab61191e2dcd0a15f943d8e3ed1dce13c82dfa597b9dd39f562975a50c3f8"
+    },
+    "safari_prototype/site/vendor/mediapipe/vision_bundle.mjs": {
+      "bytes": 156055,
+      "sha256": "a2a949bbaaae3b3de25c12172f2bbd39a703482c8103399a15edebb09e3f72a3"
+    },
+    "safari_prototype/site/vendor/mediapipe/wasm/vision_wasm_internal.js": {
+      "bytes": 336624,
+      "sha256": "2aa5fd3fdd3d8208cd7587df0bb19fb6925c4ea16a76dd025aedc1f64d6a6309"
+    },
+    "safari_prototype/site/vendor/mediapipe/wasm/vision_wasm_internal.wasm": {
+      "bytes": 14665716,
+      "sha256": "225bc06c0f51a9cf31fea0e9e0b0243e9e01fb5ef332cc1a7fa6656dbdfdaabf"
+    },
+    "visualization_tools/lsa_tensor_studio/__init__.py": {
+      "bytes": 67,
+      "sha256": "3dff00b35d38ed668765cccb148b69353f338cb824aafeba77b4c2f6682a8310"
+    },
+    "visualization_tools/lsa_tensor_studio/browser_capture.py": {
+      "bytes": 24015,
+      "sha256": "ae31add27c2d70e0bf1de586ae00bd9c06e13297cad0f62eefe530dc74b0efb1"
+    },
+    "visualization_tools/lsa_tensor_studio/browser_tensor_export.py": {
+      "bytes": 2581,
+      "sha256": "ed62af8b7deeafa7931dab88cc84d8da15d95a9a5952d5d1bdc8cb6992c94747"
+    },
+    "visualization_tools/lsa_tensor_studio/capture_geometry.py": {
+      "bytes": 719,
+      "sha256": "361eb4c024a649456b7174c7adc6ba3e06e965c8cbe575081502634ab5867012"
+    },
+    "visualization_tools/lsa_tensor_studio/mediapipe_edges.json": {
+      "bytes": 17109,
+      "sha256": "cb1ad331b2590dbdce12c0fe963227c45c4c6c5fb630757cb1178291ead521ad"
+    },
+    "visualization_tools/lsa_tensor_studio/packages.py": {
+      "bytes": 13940,
+      "sha256": "bd8d98af8d3e4e6fcd00f6882ce19fa6e85188cc6399c6b3e3b6ca815da31437"
+    },
+    "visualization_tools/lsa_tensor_studio/tensor_generation.py": {
+      "bytes": 7542,
+      "sha256": "de5ff932e9be2b0604e664716fe0ed1c4fbf9d63891368645546950755b7d591"
+    },
+    "visualization_tools/lsa_tensor_studio/tensor_topology.py": {
+      "bytes": 7299,
+      "sha256": "2671fe1f297f20121de751cf6888d7bc6f4efa789a00b6f73ac2b5ae5240b204"
+    },
+    "visualization_tools/lsa_tensor_studio/tensors.py": {
+      "bytes": 49940,
+      "sha256": "5a673cbea9d1d4c76b26ec0686f58540faf3ca3e7d217b093a495070477d7b38"
+    },
+    "visualization_tools/lsa_tensor_studio/web/anthropometry.js": {
+      "bytes": 5141,
+      "sha256": "c2b03fc74dd435366b18f4e0e1ccb7cbac482ad67ec06745b29ce6e82064215a"
+    },
+    "visualization_tools/lsa_tensor_studio/web/assets/avatar-blender.glb": {
+      "bytes": 1211268,
+      "sha256": "5200f2b68e8dba1424fc8ccbe329e2f63d97a867f9b651a0a73a2e9f9252108b"
+    },
+    "visualization_tools/lsa_tensor_studio/web/assets/avatar-wardrobe.glb": {
+      "bytes": 210660,
+      "sha256": "45ff2ad2bc037fd5dcc114e27c6393c0b6a9e49adc67dbb2324a7d975918230d"
+    },
+    "visualization_tools/lsa_tensor_studio/web/assets/avatar2-wardrobe/camisa.png": {
+      "bytes": 114896,
+      "sha256": "5ca38a55a24919e32beb0e31e12c90a3d3c556aa553d0ced14b428a5c48bdfc9"
+    },
+    "visualization_tools/lsa_tensor_studio/web/assets/avatar2-wardrobe/manifest.json": {
+      "bytes": 2212,
+      "sha256": "66eaa1c09c72389013ff8c12b4c8bf98f8d38c85e25db96b2e3007e3a920baad"
+    },
+    "visualization_tools/lsa_tensor_studio/web/assets/avatar2-wardrobe/remera.png": {
+      "bytes": 84213,
+      "sha256": "65f41065aa96de105c1db1ebf84641cf62da9c0cf0a943a3c639d1733f9f6359"
+    },
+    "visualization_tools/lsa_tensor_studio/web/assets/knit-blender.png": {
+      "bytes": 33132,
+      "sha256": "64803bdd7ba972dfede8431fb74fa70e4831458c41a330e9fd2800b0ac81cf8c"
+    },
+    "visualization_tools/lsa_tensor_studio/web/assets/manus/CREDITOS.md": {
+      "bytes": 1317,
+      "sha256": "e9c1efc589fcc702be039d481e6a2eed6533fc5b28f34eb8252fea81e9389ba1"
+    },
+    "visualization_tools/lsa_tensor_studio/web/assets/manus/LICENSE-hands.md": {
+      "bytes": 7275,
+      "sha256": "cbe5dc22b073664e9f4412904c40de66dbc6742c9e7b8c2a8b82ecde54034c10"
+    },
+    "visualization_tools/lsa_tensor_studio/web/assets/manus/left-thickness.bin": {
+      "bytes": 25362,
+      "sha256": "90c07d3c5721046dcb62b320794f37368104e5d6f8938012c1ad453770a198e2"
+    },
+    "visualization_tools/lsa_tensor_studio/web/assets/manus/left.glb": {
+      "bytes": 3176512,
+      "sha256": "e01948c1786d589282758d25463ed5585938856f1f158763844943e538abf499"
+    },
+    "visualization_tools/lsa_tensor_studio/web/assets/manus/right-thickness.bin": {
+      "bytes": 25362,
+      "sha256": "82dfcfae246c74167dd256a3a39902fae317f96e5cdfbecb2dc5aa83b9e9846d"
+    },
+    "visualization_tools/lsa_tensor_studio/web/assets/manus/right.glb": {
+      "bytes": 3176504,
+      "sha256": "5b55c541c4a552c88c3d4a9905dfd32bedf4faab0d5e8e53738bbac4d491571e"
+    },
+    "visualization_tools/lsa_tensor_studio/web/assets/manus/skin-dark.jpg": {
+      "bytes": 287822,
+      "sha256": "445e346129706fb01c625ca13c5de4f388747104eacefa20bd89d51145c1519d"
+    },
+    "visualization_tools/lsa_tensor_studio/web/assets/referencias-mano/canto.png": {
+      "bytes": 1752845,
+      "sha256": "b195b8b6eb345e8b5714f913eb943607dfc42b6f48484458aa55909ab8460ea1"
+    },
+    "visualization_tools/lsa_tensor_studio/web/assets/referencias-mano/dorso.png": {
+      "bytes": 1901896,
+      "sha256": "c8ba38c0b8105626b5614b1af27c4603f8cbab8c488ed1820af8c7aee115cffa"
+    },
+    "visualization_tools/lsa_tensor_studio/web/assets/referencias-mano/palma.png": {
+      "bytes": 1935938,
+      "sha256": "3fba9b565533242b9456f6fdaff470fe835ad295729381c0c759bcdfdaf923b6"
+    },
+    "visualization_tools/lsa_tensor_studio/web/assets/referencias-mano/pinza.png": {
+      "bytes": 1823922,
+      "sha256": "f0e59d707b0b7d9843fd5903164181c755a47348330b1cc6bc994a065380d04e"
+    },
+    "visualization_tools/lsa_tensor_studio/web/avatar-blender.js": {
+      "bytes": 32338,
+      "sha256": "7165bc6c3c22e886841f74224a979c97a83e8746d43818e433b0a053953a49e9"
+    },
+    "visualization_tools/lsa_tensor_studio/web/avatar-collar.js": {
+      "bytes": 9483,
+      "sha256": "ed97c29db40cfcd154d0a61108b4879b73b54b1f2f687cca3c95e71b374a5e1b"
+    },
+    "visualization_tools/lsa_tensor_studio/web/avatar-materials.js": {
+      "bytes": 22839,
+      "sha256": "c5d803bd325d74a752019f898159e14ddfa254b27eaa8307b6a09f611067c923"
+    },
+    "visualization_tools/lsa_tensor_studio/web/avatar-motion.js": {
+      "bytes": 10502,
+      "sha256": "fc16dd26ce05180ef7b913f51d6ce3a4766f1cef59e38b06e0d90bbd1f2d2645"
+    },
+    "visualization_tools/lsa_tensor_studio/web/avatar2-tissue.js": {
+      "bytes": 31831,
+      "sha256": "98c3f9b15e47c8d5614cbdb038edd2fb4c58133903d513a55d0524fc6cfb3cee"
+    },
+    "visualization_tools/lsa_tensor_studio/web/avatar2-wardrobe.js": {
+      "bytes": 15386,
+      "sha256": "aef2067ed87e3db5f0e24b4e30bfff277c88960e4e46e282e9b7777c7b83c9a4"
+    },
+    "visualization_tools/lsa_tensor_studio/web/body-anatomy.js": {
+      "bytes": 51169,
+      "sha256": "732b0e59f5643474b1a060c6039e2dca8550b6a4f436875bb1870401bbd60456"
+    },
+    "visualization_tools/lsa_tensor_studio/web/face-anatomy.js": {
+      "bytes": 6842,
+      "sha256": "150f7e8c972b4c49833c2560c2da54dbd1fc23f36704766d2825831549c551f6"
+    },
+    "visualization_tools/lsa_tensor_studio/web/hand-continuity.js": {
+      "bytes": 6247,
+      "sha256": "60e0b5e4a8d8ede1bd7381539b4f56d50e53e3cec1a3db3659fce9f4e9c683ac"
+    },
+    "visualization_tools/lsa_tensor_studio/web/hand-kinematics.js": {
+      "bytes": 6698,
+      "sha256": "2f8d3f826c102c6bd80d380d00a30cd4286a800a61f57667268ddc546cc88180"
+    },
+    "visualization_tools/lsa_tensor_studio/web/hand-optics.js": {
+      "bytes": 5314,
+      "sha256": "1c6fbf4f6e06d5553294bd93823c7113fba57e897b28afb2d963a4925952470c"
+    },
+    "visualization_tools/lsa_tensor_studio/web/hand-reconstruction.js": {
+      "bytes": 41214,
+      "sha256": "08a5bafaf7a0fd0cde4fdade53faafb3ecc8a0f03cf241359176c9920419e622"
+    },
+    "visualization_tools/lsa_tensor_studio/web/hand-surface.js": {
+      "bytes": 29272,
+      "sha256": "752cc15ec90839e19c0ac9977b6441d6ebaea908978ebef7f085a4350b0b03e4"
+    },
+    "visualization_tools/lsa_tensor_studio/web/hand-tissue.js": {
+      "bytes": 9060,
+      "sha256": "82a33def8523c573bbe8b883753b13e699dda2520e737435f63fc2bd748321b2"
+    },
+    "visualization_tools/lsa_tensor_studio/web/manus-estudio/assets/CREDITOS-AVATAR.md": {
+      "bytes": 2709,
+      "sha256": "50083bd7a248e766c00cc36078d66cbff8920949aa6b52311dd1240d7695e3a6"
+    },
+    "visualization_tools/lsa_tensor_studio/web/manus-estudio/assets/CREDITOS-VESTUARIO.md": {
+      "bytes": 910,
+      "sha256": "965a1b52f0239c254884c9062fc8ad6f96e5377e6770def24127e9339c01506f"
+    },
+    "visualization_tools/lsa_tensor_studio/web/manus-estudio/assets/rostro-albedo.webp": {
+      "bytes": 151234,
+      "sha256": "eb9999d4a4179fe1082a015ebc2d9bb723a6bc2a6ad26b9fb7f1c3ad2ea94aea"
+    },
+    "visualization_tools/lsa_tensor_studio/web/manus-estudio/assets/rostro-relieve.webp": {
+      "bytes": 91692,
+      "sha256": "a11bbe49e9a501425d9cd46fe8eb4185dee15cf0fc95198c55fad517e0f259aa"
+    },
+    "visualization_tools/lsa_tensor_studio/web/manus-estudio/assets/rostro-uv.bin": {
+      "bytes": 1872,
+      "sha256": "973853392b071fd5d846347be379207670c004ae081de00ed762196f8933878e"
+    },
+    "visualization_tools/lsa_tensor_studio/web/manus-estudio/avatar-raster.js": {
+      "bytes": 28383,
+      "sha256": "868764b2526f065c1251382c6579b60ce0e21634142d09f3c73dfbbdbf90fd34"
+    },
+    "visualization_tools/lsa_tensor_studio/web/manus-estudio/face-photo.js": {
+      "bytes": 7805,
+      "sha256": "690955ebdf3e627c34b2e819aa1e5cbdd2a9e58bb51efcd667ac04b3e7154bd3"
+    },
+    "visualization_tools/lsa_tensor_studio/web/manus-estudio/face-projection.js": {
+      "bytes": 2060,
+      "sha256": "ed57af3767175f03daece8b78e6b7949a746d45686a2bddef75ac0de57200cbc"
+    },
+    "visualization_tools/lsa_tensor_studio/web/manus-estudio/h553-observations.js": {
+      "bytes": 2532,
+      "sha256": "eaa65ed2ab73e838a458d7894284d51d7dec6e9979c7a151e421d9ad075e97f6"
+    },
+    "visualization_tools/lsa_tensor_studio/web/manus-estudio/manus-tone.js": {
+      "bytes": 467,
+      "sha256": "f0366bbf219ce688f62122aa64954172e3069070b248d3abc5be23b79a3bdc3c"
+    },
+    "visualization_tools/lsa_tensor_studio/web/manus-estudio/palm-motion.js": {
+      "bytes": 1539,
+      "sha256": "ace5ae0253c020f49d8d8ecca51fb688f564a9caf09585a5c440b5a2883a86e1"
+    },
+    "visualization_tools/lsa_tensor_studio/web/manus-estudio/signing-contact.js": {
+      "bytes": 12111,
+      "sha256": "0d7c7e1c30b4cee2dc87f342bb5f575167b9be53ee09193fb1428009a4403893"
+    },
+    "visualization_tools/lsa_tensor_studio/web/manus-estudio/vendor/LICENSE-three.txt": {
+      "bytes": 1081,
+      "sha256": "bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601"
+    },
+    "visualization_tools/lsa_tensor_studio/web/manus-estudio/vendor/three.core.min.js": {
+      "bytes": 381124,
+      "sha256": "61ba0df005b05991361d040d8ff670e1aadfd0ce7aeebd1fdb0725957a8957de"
+    },
+    "visualization_tools/lsa_tensor_studio/web/manus-estudio/vendor/three.module.min.js": {
+      "bytes": 338908,
+      "sha256": "e2b5ee6bccd38fd6d8a2428546b83c5f2426d84b152ef82be8055556e3b40eb6"
+    },
+    "visualization_tools/lsa_tensor_studio/web/manus-hand.js": {
+      "bytes": 20463,
+      "sha256": "5df78e763865f1d49337c53b5e2345c7defad4cf483379c196e4e0da75292746"
+    },
+    "visualization_tools/lsa_tensor_studio/web/manus-lod.js": {
+      "bytes": 9227,
+      "sha256": "04ba4e1fe27b6ed4736433afe804339baf37054f08cc3c5c9e3f7f8c29320dd5"
+    },
+    "visualization_tools/lsa_tensor_studio/web/manus-skin.js": {
+      "bytes": 16392,
+      "sha256": "d06bc47bdc48e7cfd7e355510861d4f3766e05b33da508433a86d9581f5fcf3f"
+    },
+    "visualization_tools/lsa_tensor_studio/web/model3d.css": {
+      "bytes": 5767,
+      "sha256": "a0ec7c01be3b19c5424f5417e084b0857f8a46dba1efba7cfd33a9accc8dab5e"
+    },
+    "visualization_tools/lsa_tensor_studio/web/model3d.js": {
+      "bytes": 124576,
+      "sha256": "165494ef7cb8e5376e658e71263db27fe2345cee4bd31054d9a62b5ba581a336"
+    },
+    "visualization_tools/lsa_tensor_studio/web/pose-derivatives.js": {
+      "bytes": 6465,
+      "sha256": "c30db301be9686409d9a06f784b085fc5b7f1444f6b2900e057fc27050c51103"
+    },
+    "visualization_tools/lsa_tensor_studio/web/rsi-panel.js": {
+      "bytes": 2540,
+      "sha256": "2787810459dc1263c28621c6b24e18673f9b34260f5cd6bf231372008738364e"
+    },
+    "visualization_tools/lsa_tensor_studio/web/studio-bridge.js": {
+      "bytes": 2600,
+      "sha256": "3f6ef01e2551d0cc9a31d4c566c31b74aa2dc8a552b09bff85f58e5fe9f78ebd"
+    },
+    "visualization_tools/lsa_tensor_studio/web/vendor/three/BufferGeometryUtils.js": {
+      "bytes": 35555,
+      "sha256": "018b6ec0dcbbaea7d68b02d8d1162ab37783b9dbd4cc85fdbc35506690a993ea"
+    },
+    "visualization_tools/lsa_tensor_studio/web/vendor/three/GLTFLoader.js": {
+      "bytes": 114748,
+      "sha256": "30531ae54b775554ef082d5e7621db4b04511c05b95b7aa5c539db5cbb7698ad"
+    },
+    "visualization_tools/lsa_tensor_studio/web/vendor/three/LICENSE": {
+      "bytes": 1081,
+      "sha256": "bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601"
+    },
+    "visualization_tools/lsa_tensor_studio/web/vendor/three/three.core.min.js": {
+      "bytes": 381124,
+      "sha256": "61ba0df005b05991361d040d8ff670e1aadfd0ce7aeebd1fdb0725957a8957de"
+    },
+    "visualization_tools/lsa_tensor_studio/web/vendor/three/three.module.min.js": {
+      "bytes": 338908,
+      "sha256": "e2b5ee6bccd38fd6d8a2428546b83c5f2426d84b152ef82be8055556e3b40eb6"
+    }
+  },
+  "schema": "lsa-pages-release/1",
+  "source_revision": "affe712597d549393503e1488e78b61bdf6d211a"
+}
