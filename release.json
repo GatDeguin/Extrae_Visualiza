@@ -5,8 +5,8 @@
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "index.html": {
-      "bytes": 36685,
-      "sha256": "54cb1ed1c9af2e56977fefcbbc2a946ee9f560f8efb5cde46667a1c507e7f85e"
+      "bytes": 36869,
+      "sha256": "916b7b210374ff84d725c58693757ee67ff079577e82e4b9c733eaecced5b967"
     },
     "pages/body-motion-panel.mjs": {
       "bytes": 8179,
@@ -213,12 +213,12 @@
       "sha256": "797e3f9be1f55729dd27f3fc2dd62e24babc5233452cdc797ea7666cb8587c5d"
     },
     "pages/studio.css": {
-      "bytes": 34566,
-      "sha256": "67a1994c2dcee8d6e3e3b731dc38210ba1d3ddc8e25aab9e72722a93969ec390"
+      "bytes": 34808,
+      "sha256": "02ab6c6e7ecdc2aa14ba80b005edd03216027e9df1045b3c6d6c49bbd41ca352"
     },
     "pages/studio.mjs": {
-      "bytes": 54771,
-      "sha256": "45cd0ee5b3b910d675744f1019cfc1601876df083ef31c73d6590afbb283eef8"
+      "bytes": 55274,
+      "sha256": "a8fca1a1d68bf49e7dd9cc6bed41008c7725ee5c0a52af43d3ffba6bc5722100"
     },
     "pages/subtitulos.mjs": {
       "bytes": 1323,
@@ -662,5 +662,5 @@
     }
   },
   "schema": "lsa-pages-release/1",
-  "source_revision": "4d5fbbf28035e97669121472b5802446c5c4db86"
+  "source_revision": "ed57d1f0b7d5eb86a20089f8f90c7a8a57caabc1"
 }

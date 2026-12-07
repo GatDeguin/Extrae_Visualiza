@@ -133,8 +133,8 @@
           </div>
         </section>
       </aside>
-      <aside class="results" aria-labelledby="results-title">
-        <h2 id="results-title">Resultados</h2>
+      <aside id="explorer-results" class="results" aria-labelledby="results-title">
+        <h2 id="results-title" tabindex="-1">Resultados</h2>
         <section class="panel"><h3>Puntos de la captura</h3>
           <div class="scan"><video id="source" muted playsinline aria-hidden="true" hidden></video><canvas id="sampled-video" aria-hidden="true" hidden></canvas><canvas id="overlay" width="640" height="480" tabindex="0" aria-label="Puntos de captura. Al medir, seleccioná dos extremos con puntero o flechas y Enter."></canvas></div>
           <dl class="counts"><div><dt>Cuerpo</dt><dd id="n0">—</dd></div><div><dt>Rostro</dt><dd id="n1">—</dd></div><div><dt>Mano izq.</dt><dd id="n2">—</dd></div><div><dt>Mano der.</dt><dd id="n3">—</dd></div></dl>
@@ -434,6 +434,7 @@
         </div>
       </section>
       <div class="signer-return">
+        <button id="signer-results-toggle" type="button" aria-expanded="false" aria-controls="explorer-results">Ver datos de la referencia</button>
         <a id="signer-return-lsa" href="/#module-lsa-espanol" hidden>Volver a LSA a Español</a>
         <button id="signer-back" type="button">Volver a las fuentes</button>
       </div>

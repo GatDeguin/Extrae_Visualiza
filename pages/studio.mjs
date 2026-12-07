@@ -932,6 +932,7 @@ async function prepareAvatar(signal, firstClip) {
 }
 const signerMenu=byId('signer-menu');
 const signerNavigation=byId('signer-navigation');
+const signerResultsToggle=byId('signer-results-toggle');
 const signerAvatarOptions=byId('signer-avatar-options');
 const signerCustomize=byId('signer-customize');
 const signerAppearance=byId('signer-appearance');
@@ -1016,6 +1017,12 @@ function setSignerMenu(open) {
   signerMenu.setAttribute('aria-expanded',String(open));
   signerNavigation.classList.toggle('is-open',open);
 }
+function setSignerResults(open) {
+  document.body.classList.toggle('signer-results-open',open);
+  signerResultsToggle.setAttribute('aria-expanded',String(open));
+  signerResultsToggle.textContent=open?'Ocultar datos de la referencia':'Ver datos de la referencia';
+  if (open) byId('results-title').focus();
+}
 function setSignerScreen(active) {
   document.body.classList.toggle('signer-screen',active);
   if (!active && signerCustomizing) setSignerCustomization(false);
@@ -1023,8 +1030,10 @@ function setSignerScreen(active) {
   byId('viewer-title').textContent=active ? 'Avatar 2.0' : 'Visualización';
   placeSignerAvatarControls(active);
   setSignerMenu(false);
+  setSignerResults(false);
 }
 signerMenu.onclick=()=>setSignerMenu(signerMenu.getAttribute('aria-expanded')!=='true');
+signerResultsToggle.onclick=()=>setSignerResults(signerResultsToggle.getAttribute('aria-expanded')!=='true');
 signerNavigation.addEventListener('keydown',event=>{
   if (event.key!=='Escape' || signerMenu.getAttribute('aria-expanded')!=='true') return;
   setSignerMenu(false);
