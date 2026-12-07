@@ -1,4 +1,7 @@
+import {frameAt} from './corpus-sequence.mjs';
+
 const sampleMilliseconds = 10000;
+const longDrawIntervalMs = 250;
 const allowedModes = new Set(['demo', 'sequence', 'video', 'camera']);
 const facingModes = new Set(['user', 'environment', 'left', 'right']);
 const round = value => Math.round(value * 100) / 100;
@@ -78,13 +81,28 @@ export function createVideoCadence() {
   };
 }
 
-export function createAvatarCadence({timestampUs,sourceTimestampUs,policyHz}) {
-  const times = [], poses = [];
+function matchingSourceInterval(frames, fromUs, toUs) {
+  if (!frames?.length || fromUs === null || toUs === null || toUs - fromUs <= longDrawIntervalMs * 1000) return null;
+  const offset = frameAt(frames, fromUs);
+  const from = frames[offset], to = frames[offset + 1];
+  if (from.timestamp_us !== fromUs || to?.timestamp_us !== toUs || from.pts_valid !== true || to.pts_valid !== true
+    || from.time_valid === false || to.time_valid === false) return null;
+  return {duration_us:toUs - fromUs,from_frame:from.index,to_frame:to.index};
+}
+
+export function createAvatarCadence({timestampUs,sourceTimestampUs,policyHz,frames}) {
+  const times = [], poses = [], longIntervals = [];
   let latestTime = timestampUs, latestSource = sourceTimestampUs, lastPolicy = policyHz;
+  let previousDrawUs = null;
   let repeats = 0, exact = 0, interpolations = 0, rewinds = 0;
   return {
     draw(frame) {
       if (!Number.isFinite(frame?.now)) return;
+      const drawUs = Number.isSafeInteger(frame.timestampUs) && frame.timestampUs >= 0 ? frame.timestampUs : null;
+      const interval = frame.now - times.at(-1);
+      if (interval > longDrawIntervalMs) longIntervals.push({wall_ms:round(interval),from_us:previousDrawUs,to_us:drawUs,
+        source_interval:matchingSourceInterval(frames,previousDrawUs,drawUs)});
+      previousDrawUs = drawUs;
       times.push(frame.now);
       if (positive(frame.policyHz)) lastPolicy = frame.policyHz;
       if (!Number.isFinite(frame.timestampUs) || frame.timestampUs === latestTime) {repeats++;return;}
@@ -102,9 +120,45 @@ export function createAvatarCadence({timestampUs,sourceTimestampUs,policyHz}) {
         draw_commits:times.length,draw_commits_hz:hertz(times.length,elapsed),observed_commit_intervals:intervalSummary(times),
         batched_commits:0,pose_updates:poses.length,pose_updates_hz:hertz(poses.length,elapsed),
         observed_pose_intervals:intervalSummary(poses),repeated_or_unidentified_commits:repeats,pose_clock_rewinds:rewinds,
-        exact_source_samples_seen:exact,interpolated_source_samples_seen:interpolations};
+        exact_source_samples_seen:exact,interpolated_source_samples_seen:interpolations,
+        draw_gaps_over_250_ms:times.length>1 ? longIntervals.length : null,long_draw_intervals:longIntervals.slice()};
     },
   };
+}
+
+export function createSequenceClock(initialTimestampUs) {
+  const valid=value=>Number.isSafeInteger(value) && value>=0;
+  let start=valid(initialTimestampUs) ? initialTimestampUs : null, last=start, rewinds=0;
+  return {
+    observe(timestampUs) {
+      if(!valid(timestampUs)) return;
+      if(last!==null && timestampUs<last) rewinds++;
+      start??=timestampUs;
+      last=timestampUs;
+    },
+    summary(elapsed) {
+      const advance=start===null || rewinds>0 ? null : last-start;
+      return {start_us:start,end_us:last,elapsed_source_us:advance,
+        pace_ratio:advance!==null && positive(elapsed) ? round(advance/(elapsed*1000)) : null,rewinds};
+    },
+  };
+}
+
+export function describeDiagnosticSequence(sequence) {
+  if (!sequence?.frames || sequence.frames.length<2) return null;
+  const first=sequence.frames[0].timestamp_us, last=sequence.frames.at(-1).timestamp_us;
+  if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last) || first<0 || last<=first) return null;
+  const identity={frames:sequence.frames.length,first_us:first,last_us:last};
+  for (const field of ['points_sha256','tensor_index_sha256','source_video_sha256']) {
+    const value=sequence[field];
+    if (typeof value==='string' && /^[a-f0-9]{64}$/u.test(value)) identity[field]=value;
+  }
+  return identity;
+}
+
+export function sequenceMeasurement(clock, identity) {
+  return {...clock,identity,complete_source_interval:Boolean(identity && clock.rewinds===0 &&
+    clock.start_us===identity.first_us && clock.end_us===identity.last_us)};
 }
 
 function element(tag, text) {
@@ -113,19 +167,21 @@ function element(tag, text) {
   return result;
 }
 
-export function mountMobileDiagnostics({anchor, video, getAvatar, getState, subscribeSamples}) {
+export function mountMobileDiagnostics({anchor, video, getAvatar, getState, getSequence, subscribeSamples, subscribeSequenceStart}) {
   const panel = element('section');
   panel.id = 'mobile-diagnostics';
   panel.className = 'panel';
   const title = element('h3', 'Diagnóstico móvil');
   title.id = 'mobile-diagnostics-title';
   panel.setAttribute('aria-labelledby', title.id);
-  const hint = element('p', 'Reproducí una toma o abrí la cámara. Medí durante diez segundos con el avatar visible. El informe se descarga como métricas JSON.');
+  const hint = element('p', 'Medí diez segundos con el avatar visible o prepará la próxima secuencia para medirla hasta el final.');
   const actions = element('div');
   actions.className = 'sources';
   const measure = element('button', 'Iniciar medición');
+  const nextSequence = element('button', 'Medir próxima secuencia');
   const download = element('button', 'Descargar diagnóstico JSON');
-  measure.type = download.type = 'button';
+  measure.type = nextSequence.type = download.type = 'button';
+  nextSequence.hidden = typeof subscribeSequenceStart!=='function';
   download.disabled = true;
   const origin = element('label', 'Dispositivo declarado ');
   const selection = element('select');
@@ -133,7 +189,7 @@ export function mountMobileDiagnostics({anchor, video, getAvatar, getState, subs
     ['unknown', 'Sin identificar'], ['physical_phone', 'Teléfono físico'], ['desktop_or_emulated', 'PC o emulación'],
   ]) selection.append(new Option(label, value));
   origin.append(selection);
-  actions.append(origin, measure, download);
+  actions.append(origin, measure, nextSequence, download);
   const status = element('p');
   status.setAttribute('role', 'status');
   const capabilities = diagnosticCapabilities(video);
@@ -144,7 +200,15 @@ export function mountMobileDiagnostics({anchor, video, getAvatar, getState, subs
   panel.append(title, hint, element('p', capabilityText), actions, status);
   anchor.before(panel);
 
-  let active, result;
+  let active, result, armed=false;
+  function setArmed(value) {
+    armed=value;
+    nextSequence.textContent=value ? 'Cancelar espera' : 'Medir próxima secuencia';
+    measure.disabled=value;
+    selection.disabled=value;
+    download.disabled=value || !result;
+  }
+
   function stop(reason) {
     if (!active) return;
     const reading = active;
@@ -159,6 +223,11 @@ export function mountMobileDiagnostics({anchor, video, getAvatar, getState, subs
 
     const elapsed = performance.now() - reading.start;
     const avatar = reading.draws.summary(elapsed);
+    const state = reading.sequenceClock && getState();
+    if (state && state.epoch===reading.epoch && state.seekGeneration===reading.seekGeneration)
+      reading.sequenceClock.observe(state.sourceTimestampUs);
+    const sequence = reading.sequenceClock
+      ? sequenceMeasurement(reading.sequenceClock.summary(elapsed),reading.sequenceIdentity) : null;
     const sameSource = reason !== 'source_changed';
     const sourceVideo = reading.videoCadence ? {resolution:reading.resolution,
       resolution_end:sameSource ? [video.videoWidth,video.videoHeight] : null,...reading.videoCadence.summary()} : null;
@@ -176,33 +245,52 @@ export function mountMobileDiagnostics({anchor, video, getAvatar, getState, subs
       p95_detection_ms:detectCosts.p95,max_detection_ms:detectCosts.max} : null;
     result = {schema:'lsa-mobile-diagnostics/2', source:reading.mode, device_declared:reading.device,
       secure_context:capabilities.secure_context,capabilities,viewport:reading.viewport,
-      elapsed_ms:round(elapsed), stop_reason:reason,
+      elapsed_ms:round(elapsed), stop_reason:reason, measurement_trigger:reading.trigger,
+      measurement_scope:reading.fullSequence ? 'full_sequence' : 'timed_window',
       browser_animation:intervalSummary(reading.animationTimes),
-      avatar:{renderer:reading.renderer,...avatar,visibility_samples:reading.visibilitySamples,
+      avatar:{renderer:reading.renderer,render_device:reading.renderDevice,...avatar,visibility_samples:reading.visibilitySamples,
         avatar_half_visible_percent:reading.visibilitySamples ? round(100 * reading.visibleSamples / reading.visibilitySamples) : null},
       camera,file_video:fileVideo,detector};
-    const parts = [reason === 'window_complete' ? 'Medición terminada.' : 'Medición parcial.',
+    if (sequence) result.sequence={...sequence,requested_speed:reading.sequenceSpeed};
+    const parts = [reason === 'window_complete' || sequence?.complete_source_interval
+      ? 'Medición terminada.' : 'Medición parcial.',
       avatar.draw_clock === 'unavailable' ? 'No se observaron dibujos del avatar.'
         : `${avatar.draw_commits_hz} dibujos del avatar por segundo. ${avatar.pose_updates_hz} poses nuevas por segundo.`];
+    if (sequence?.pace_ratio != null) parts.push(`Avance medido ${sequence.pace_ratio.toLocaleString('es-AR')}×. `+
+      `Velocidad elegida ${reading.sequenceSpeed.toLocaleString('es-AR')}×.`);
+    const gaps=avatar.draw_gaps_over_250_ms;
+    if (gaps>0) parts.push(gaps===1 ? 'Un intervalo entre dibujos superó los 250 ms.'
+      : `${gaps} intervalos entre dibujos superaron los 250 ms.`);
+    const sourceGaps=avatar.long_draw_intervals.filter(interval=>interval.source_interval).length;
+    if (sourceGaps>0) parts.push(sourceGaps===1 ? 'Una pausa coincide con un intervalo entre muestras de la secuencia.'
+      : `${sourceGaps} pausas coinciden con intervalos entre muestras de la secuencia.`);
     if (camera) parts.push(`Cámara ${camera.resolution.join(' × ')}. ${camera.samples.samples} muestras del reloj.`);
     status.textContent = parts.join(' ');
     measure.textContent = 'Iniciar medición';
+    nextSequence.disabled = false;
     selection.disabled = false;
     download.disabled = false;
   }
 
-  function start() {
-    const {mode, playing, epoch} = getState();
+  function start(trigger='manual') {
+    const {mode, playing, epoch,seekGeneration,sourceTimestampUs,sequenceSpeed=1} = getState();
     const avatar = getAvatar();
     if (!allowedModes.has(mode) || !playing || !avatar) {
-      status.textContent = 'Reproducí una toma o abrí la cámara y esperá a ver el avatar.';
+      if (trigger==='manual') status.textContent = 'Reproducí una toma o abrí la cámara y esperá a ver el avatar.';
       return;
     }
+    setArmed(false);
     const measuresVideo = mode === 'camera' || mode === 'video';
     const stream = mode === 'camera' ? video.srcObject : null;
-    const reading = {mode, epoch, start:performance.now(), device:selection.value,
+    const sequence = mode === 'sequence' ? getSequence?.() : null;
+    const sequenceIdentity = describeDiagnosticSequence(sequence);
+    const fullSequence = trigger==='next_sequence' && sequenceIdentity!==null;
+    const reading = {mode, epoch, seekGeneration, sequenceSpeed, trigger, fullSequence, start:performance.now(), device:selection.value,
       viewport:[window.innerWidth,window.innerHeight],stream,settings:cameraSettings(stream),avatar,
-      renderer:avatar.dataset.renderer || 'unknown',draws:createAvatarCadence({
+      renderer:avatar.dataset.renderer || 'unknown',renderDevice:avatar.dataset.renderDevice || 'unknown',
+      sequenceClock:mode === 'sequence' ? createSequenceClock(sourceTimestampUs) : null,
+      sequenceIdentity,draws:createAvatarCadence({
+        frames:sequence?.frames,
         policyHz:datasetNumber(avatar.dataset.presentationHz),timestampUs:datasetNumber(avatar.dataset.timestampUs),
         sourceTimestampUs:datasetNumber(avatar.dataset.sourceTimestampUs),
       }),animationTimes:[],visibilitySamples:0,visibleSamples:0,visible:null,
@@ -212,6 +300,7 @@ export function mountMobileDiagnostics({anchor, video, getAvatar, getState, subs
       detectorObserved:measuresVideo && typeof subscribeSamples === 'function'};
     active = reading;
     measure.textContent = 'Detener medición';
+    nextSequence.disabled = true;
     selection.disabled = true;
     download.disabled = true;
     status.textContent = 'Midiendo. Mantené visible el avatar.';
@@ -224,7 +313,11 @@ export function mountMobileDiagnostics({anchor, video, getAvatar, getState, subs
       if (active !== reading) return false;
       const state = getState();
       if (state.epoch !== epoch || mode === 'camera' && reading.stream !== video.srcObject) stop('source_changed');
-      else if (!state.playing) stop('playback_stopped');
+      else if (reading.sequenceClock && state.seekGeneration!==seekGeneration) stop('position_changed');
+      else {
+        reading.sequenceClock?.observe(state.sourceTimestampUs);
+        if (!state.playing) stop('playback_stopped');
+      }
       return active === reading;
     }
 
@@ -270,10 +363,15 @@ export function mountMobileDiagnostics({anchor, video, getAvatar, getState, subs
       reading.animation = requestAnimationFrame(loop);
     }
     reading.animation = requestAnimationFrame(loop);
-    reading.timeout = setTimeout(()=>stop('window_complete'),sampleMilliseconds);
+    if (!fullSequence) reading.timeout = setTimeout(()=>stop('window_complete'),sampleMilliseconds);
   }
 
   measure.addEventListener('click',()=>active ? stop('manual') : start());
+  nextSequence.addEventListener('click',()=>{
+    setArmed(!armed);
+    status.textContent=armed ? 'Medición preparada. Reproducí la secuencia que querés medir.' : 'Se canceló la espera.';
+  });
+  subscribeSequenceStart?.(()=>{if (armed) start('next_sequence');});
   download.addEventListener('click',()=>{
     if (!result) return;
     const url = URL.createObjectURL(new Blob([JSON.stringify(result,null,2)+'\n'],{type:'application/json'}));

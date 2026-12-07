@@ -7,6 +7,12 @@ export function normalizeAvatarRoute(url) {
   return url;
 }
 
+export function packageQuery(item, fields = {}) {
+  const query = { id: item.id, ...fields };
+  if (item.tensor_index_sha256) query.tensor_sha256 = item.tensor_index_sha256;
+  return query;
+}
+
 export function createAvatarWorkspace(root, bridge) {
   const doc=root.ownerDocument;
   const toolbar=doc.createElement('div');

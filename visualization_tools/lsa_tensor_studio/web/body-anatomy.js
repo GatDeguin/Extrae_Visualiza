@@ -15,6 +15,30 @@ export function bodyFrame(across, vertical) {
   return z.lengthSq() > .5 ? {x, y:z.clone().cross(x).normalize(), z} : null;
 }
 
+export const SHOULDER_FIT = Object.freeze({
+  socketLevel:.10, medialInset:.066, verticalFromMarker:-.022, elevationGain:.024,
+  sagittalFromMarker:-.009, reachGain:.014, heightResidual:.063,
+  acromionLateral:.020, acromionVertical:.066, acromionSagittal:-.020,
+  sternalLateral:.044, sternalVertical:.006, sternalSagittal:.112,
+});
+
+export function thoraxFrame(left, right, pelvis) {
+  if (!left || !right) return null;
+  const vertical = pelvis && left.clone().lerp(right,.5).sub(pelvis);
+  const upAxis = vertical && validSize(vertical.length()) ? vertical.normalize() : AXIS_Y;
+  const across = left.clone().sub(right).projectOnPlane(upAxis);
+  return validSize(across.length()) ? bodyFrame(across,upAxis) : null;
+}
+
+function shoulderSocket(marker, center, frame, span, side, girdle) {
+  const sign = side === 0 ? 1 : -1;
+  const relative = marker.clone().sub(center).dot(frame.y)/span;
+  const height = clamp(relative,-SHOULDER_FIT.heightResidual,SHOULDER_FIT.heightResidual);
+  return marker.clone().addScaledVector(frame.x,-sign*span*SHOULDER_FIT.medialInset)
+    .addScaledVector(frame.y,span*(height-relative+SHOULDER_FIT.verticalFromMarker+SHOULDER_FIT.elevationGain*girdle.lift))
+    .addScaledVector(frame.z,span*(SHOULDER_FIT.sagittalFromMarker+SHOULDER_FIT.reachGain*girdle.reach));
+}
+
 // Learn dimensions only through dimensionless ratios. This also works in pose-local units.
 export function bodyProportions(profile, span, observedHip) {
   const ratio = (v, fallback, lo, hi) => validSize(profile?.shoulderSpan) && validSize(v)
@@ -50,6 +74,7 @@ export function spineSection(level, shoulder, collar, waist, chest, pelvis, span
   const ribs=smoothstep(level,.19,.33)*(1-smoothstep(level,.58,.70));
   const capLevel=bell(level,.19,.14), bladeLevel=bell(level,.32,.17);
   const pecLevel=bell(level,.38,.16), flankLevel=bell(level,.51,.18);
+  const shoulderCrown=smoothstep(level,.0667,.145)*(1-smoothstep(level,.23,.42));
   const delta = new Vector3();
   section.warp = (x,z) => {
     const g = girdles[Number(x<0)], side = Math.sign(x);
@@ -58,7 +83,8 @@ export function spineSection(level, shoulder, collar, waist, chest, pelvis, span
     const shoulderCap=shoulderFade*lateral*capLevel, blade=shoulderFade*back*bell(width,.29,.17)*bladeLevel;
     const pectoral=ribs*front*bell(width,.24,.17)*pecLevel;
     const flank=ribs*(.4+.6*back)*bell(width,.37,.12)*flankLevel;
-    return delta.copy(frame.y).multiplyScalar(span*(.039*g.lift*shoulderCap+.025*g.lift*blade
+    const crown=shoulderCrown*lateral*clamp(.032+.013*g.lift+.48*(g.height || 0),0,.045);
+    return delta.copy(frame.y).multiplyScalar(span*(crown+.039*g.lift*shoulderCap+.025*g.lift*blade
         +.017*g.lift*pectoral+.012*g.lift*flank))
       .addScaledVector(frame.z,span*(.042*g.reach*shoulderCap-.026*g.lift*blade
         +(.010*g.reach+.011*g.cross)*pectoral-.008*g.reach*flank))
@@ -577,11 +603,17 @@ export function poseBody(rig, points, faceSize, capture, quality=1, projected=tr
   const shoulder = midpoint(leftShoulder, rightShoulder);
   const pelvis = midpoint(points[23], points[24]);
   const span = leftShoulder && rightShoulder ? leftShoulder.distanceTo(rightShoulder) : 0;
-  const frame = shoulder && axisFrame(leftShoulder, rightShoulder, pelvis ? shoulder.clone().sub(pelvis) : AXIS_Y);
+  const frame = thoraxFrame(leftShoulder,rightShoulder,pelvis);
+  const limbFrame = shoulder && axisFrame(leftShoulder,rightShoulder,pelvis ? shoulder.clone().sub(pelvis) : AXIS_Y);
   const hipDistance=pelvis && points[23].distanceTo(points[24]);
   const proportions=bodyProportions(capture?.anthropometry?.body,span,hipDistance);
-  const hips=pelvis && bodyFrame(points[23].clone().sub(points[24]),frame?.y || AXIS_Y);
-  const girdles=[0,1].map(i=>frame ? shoulderGirdle(points[11+i],points[13+i],frame,i) : {lift:0,reach:0,cross:0});
+  const hips=pelvis && bodyFrame(points[23].clone().sub(points[24]),limbFrame?.y || AXIS_Y);
+  const activeShoulders = frame && span>.001;
+  const girdles=[0,1].map(i=>activeShoulders ? {
+    ...shoulderGirdle(points[11+i],points[13+i],frame,i),
+    height:clamp(points[11+i].clone().sub(shoulder).dot(frame.y)/span,-SHOULDER_FIT.heightResidual,SHOULDER_FIT.heightResidual),
+  } : {lift:0,reach:0,cross:0,height:0});
+  const armGirdles = [0,1].map(i=>limbFrame && shoulderGirdle(points[11+i],points[13+i],limbFrame,i));
   const authored = rig.blenderAnatomy;
   const coveredWaist=Boolean(authored?.torso && hips && frame && span>.001);
   if (authored) {
@@ -598,12 +630,15 @@ export function poseBody(rig, points, faceSize, capture, quality=1, projected=tr
     const collar = shoulder.clone().addScaledVector(frame.y, span * 0.175)
       .addScaledVector(frame.z, -span * 0.023);
     const shoulderLine = shoulder.clone().addScaledVector(frame.y, span * 0.008);
+    const neckFrame = limbFrame || frame;
+    const neckCollar = shoulder.clone().addScaledVector(neckFrame.y, span*.175).addScaledVector(neckFrame.z,-span*.023);
+    const neckShoulderLine = shoulder.clone().addScaledVector(neckFrame.y,span*.008);
     const skinDepth = span * 0.23;
     const centered = ratio => shoulder.clone().lerp(waist, ratio);
     const neckDrop = span * 0.068;
     if (!authored?.torso) {
       const verts = [
-        ...rings(collar, frame, span * 0.152, skinDepth * 0.56, 0, neckDrop),
+        ...rings(neckCollar, neckFrame, span * 0.152, skinDepth * 0.56, 0, neckDrop),
         ...rings(collar.clone().lerp(shoulderLine, 0.48), frame, span * 0.29, skinDepth * 0.68, 0, neckDrop * 0.60),
         ...rings(shoulderLine, frame, span * 0.515, skinDepth * 0.77, 0.018),
         ...rings(centered(0.18), frame, span * 0.527, skinDepth * 0.94, 0.029),
@@ -616,8 +651,18 @@ export function poseBody(rig, points, faceSize, capture, quality=1, projected=tr
     }
     if (authored?.torso) {
       const samples = authored.torso.levels.map(level => {
-        const basis=hips || frame;
-        const section=spineSection(level,shoulderLine,collar,waist,frame,basis,span,proportions.hip,girdles);
+        // Preserve the existing neck seam, then release its orientation below the rim.
+        const neckWeight = 1-smoothstep(level,.067,.19);
+        const upper=neckWeight===1 ? neckFrame : neckWeight===0 ? frame
+          : bodyFrame(frame.x.clone().lerp(neckFrame.x,neckWeight),frame.y.clone().lerp(neckFrame.y,neckWeight)) || frame;
+        const localGirdles=neckWeight && limbFrame ? girdles.map((g,side)=>({
+          lift:lerp(g.lift,armGirdles[side].lift,neckWeight),reach:lerp(g.reach,armGirdles[side].reach,neckWeight),
+          cross:lerp(g.cross,armGirdles[side].cross,neckWeight),height:g.height*(1-neckWeight),
+        })) : girdles;
+        const basis=hips || upper;
+        const line=neckWeight===1 ? neckShoulderLine : neckWeight ? shoulderLine.clone().lerp(neckShoulderLine,neckWeight) : shoulderLine;
+        const rim=neckWeight===1 ? neckCollar : neckWeight ? collar.clone().lerp(neckCollar,neckWeight) : collar;
+        const section=spineSection(level,line,rim,waist,upper,basis,span,proportions.hip,localGirdles);
         if (coveredWaist && level>.82) {
           // Leave ease over the waistband so the hem forms a continuous outer edge.
           const hem=THREE.MathUtils.smoothstep(level,.82,.99);
@@ -630,12 +675,12 @@ export function poseBody(rig, points, faceSize, capture, quality=1, projected=tr
       authored.torso.sync(samples, span);
     }
     if (!authored?.torso) {
-      const innerCollar = collar.clone().addScaledVector(frame.y, span * 0.016);
-      const outerCollar = collar.clone().lerp(shoulderLine, 0.19);
+      const innerCollar = neckCollar.clone().addScaledVector(neckFrame.y, span * 0.016);
+      const outerCollar = neckCollar.clone().lerp(neckShoulderLine, 0.19);
       setSurface(rig.collar.surface, [
-        ...rings(innerCollar, frame, span * 0.144, skinDepth * 0.55, 0, neckDrop),
-        ...rings(collar, frame, span * 0.159, skinDepth * 0.58, 0, neckDrop),
-        ...rings(outerCollar, frame, span * 0.213, skinDepth * 0.64, 0, neckDrop * 0.82),
+        ...rings(innerCollar, neckFrame, span * 0.144, skinDepth * 0.55, 0, neckDrop),
+        ...rings(neckCollar, neckFrame, span * 0.159, skinDepth * 0.58, 0, neckDrop),
+        ...rings(outerCollar, neckFrame, span * 0.213, skinDepth * 0.64, 0, neckDrop * 0.82),
       ], rig.collar.triangles);
       setSurface(rig.hem.surface, [
         ...rings(centered(0.95), frame, waistWidth * 1.025, skinDepth * 0.89, 0.022),
@@ -645,19 +690,19 @@ export function poseBody(rig, points, faceSize, capture, quality=1, projected=tr
       rig.collar.surface.visible = rig.hem.surface.visible = false;
     }
     const throat = faceSize.skullBase || midpoint(points[7], points[8]);
-    const neck = [collar.clone().lerp(shoulderLine, .58), throat];
+    const neck = [neckCollar.clone().lerp(neckShoulderLine, .58), throat];
     const segment = capture?.segment_id;
     const clock=capture?.timestamp_us;
     if (rig.neckSegment!==segment || clock<rig.neckClock || clock-rig.neckClock>300000) rig.neckRatio=null;
     rig.neckSegment=segment;rig.neckClock=clock;
-    const curve=cervicalCurve(neck[0],throat,frame,faceSize.orientation,span,rig.neckRatio,faceSize.neckAttachment);
+    const curve=cervicalCurve(neck[0],throat,neckFrame,faceSize.orientation,span,rig.neckRatio,faceSize.neckAttachment);
     if (curve) rig.neckRatio=curve.neutral;
     if (authored?.neck) {
       authored.neck.sync(curve ? authored.neck.levels.map(t=>curve.at(t)) : [], span);
-      authored.fitCollar?.(frame,span);
+      authored.fitCollar?.(neckFrame,span);
     } else {
       sweep(rig.neck, neck, 0, 1, Math.max(span * .122, faceSize.width * .235),
-        NECK_PROFILE, {normal: frame.z, oval: .83,centerAt:curve ? (_,t)=>curve.at(t) : sampleCenter});
+        NECK_PROFILE, {normal: neckFrame.z, oval: .83,centerAt:curve ? (_,t)=>curve.at(t) : sampleCenter});
     }
   } else {
     for (const object of [rig.torso, rig.collar, rig.hem, rig.neck]) object.surface.visible = false;
@@ -686,18 +731,25 @@ export function poseBody(rig, points, faceSize, capture, quality=1, projected=tr
     const scale = span || faceSize.width * 2.1 || (a && b ? a.distanceTo(b) * 1.18 : 0);
     const joints = [a, b, endpoint];
     if (spec.arm) {
-      const inset = frame && a ? shoulder.clone().sub(a).multiplyScalar(.32)
-        .addScaledVector(frame.y, -span * .075) : null;
       const hand = rig.handModels[side];
       const handAxes = observedWrist && palmAxes(points, HAND_OFFSETS[side]);
       if (handAxes && hand.motion?.width) handAxes.width = hand.motion.width;
       hand.anatomyArm = joints;
-      const controls={side,girdle:girdles[side],armGirth:proportions.armGirth[side],forearmGirth:proportions.forearmGirth[side],
+      const socket = activeShoulders && a ? shoulderSocket(a,shoulder,frame,span,side,girdles[side]) : null;
+      const shoulderFit = socket && b ? {
+        center:socket,
+        root:shoulder.clone().addScaledVector(frame.x,(side===0 ? 1 : -1)*span*.21)
+          .addScaledVector(frame.y,span*(-.006+.12*girdles[side].height)),
+      } : null;
+      const controls={side,shoulderFit,girdle:armGirdles[side],
+        armGirth:proportions.armGirth[side],forearmGirth:proportions.forearmGirth[side],
         tissue:rig.dynamicTissue,
         grip:handClosure(points,HAND_OFFSETS[side]),quality,clock:capture?.timestamp_us,segment:capture?.segment_id};
-      controls.elbow=elbowKinematics(hand.elbowHistory ??= {},joints,frame,side,controls.clock,controls.segment);
-      const wristFrame = fitBlenderArm(authored?.arms[index], joints, span, inset, handAxes, hand.authoredPalm?.wristRadii,0,controls);
+      controls.elbow=elbowKinematics(hand.elbowHistory ??= {},joints,limbFrame,side,controls.clock,controls.segment);
+      const wristFrame = fitBlenderArm(authored?.arms[index], joints, span, null, handAxes, hand.authoredPalm?.wristRadii,0,controls);
       hand.anatomyShoulder=authored?.arms[index]?.shoulderJoint ?? null;
+      const shaderSocket=side===0 ? authored?.shirt.lsaSocketLeft : authored?.shirt.lsaSocketRight;
+      if (socket && shaderSocket) shaderSocket.value.copy(hand.anatomyShoulder || socket);
       if (!authored?.arms[index]?.arm || !span) sweep(shape, joints, .46, 2, scale, ARM_PROFILE, {oval: .82});
       if (!authored?.arms[index]?.sleeve || !span) {
         sweep(sleeve, joints, 0, .62, scale, SLEEVE_PROFILE, {oval: .88, folds: .043});
@@ -829,6 +881,49 @@ function compressElbowSection(section, inward, limit, span, sleeve) {
   return section;
 }
 
+function shoulderCurve(fit, span, seatAt) {
+  const joint = SHOULDER_FIT.socketLevel, join = .36;
+  const end = seatAt(join), near = seatAt(join-.001);
+  if (!end || !near) return null;
+  const fromRoot = fit.center.clone().sub(fit.root), toUpperArm = end.center.clone().sub(fit.center);
+  const incoming = fromRoot.clone().normalize(), outgoing = toUpperArm.clone().normalize();
+  const jointSlope = incoming.clone().add(outgoing).normalize()
+    .multiplyScalar(.85*Math.min(fromRoot.length()/joint,toUpperArm.length()/(join-joint)));
+  const rootSlope = fromRoot.clone().multiplyScalar(.88/joint);
+  const endSlope = end.center.clone().sub(near.center).multiplyScalar(1000);
+  const turn = new Quaternion();
+  const kinematics = level => {
+    const proximal = level < joint;
+    const width = proximal ? joint : join-joint;
+    const t = (level-(proximal ? 0 : joint))/width, t2 = t*t, t3 = t2*t;
+    const a = proximal ? fit.root : fit.center, b = proximal ? fit.center : end.center;
+    const m = proximal ? rootSlope : jointSlope, n = proximal ? jointSlope : endSlope;
+    const center = a.clone().lerp(b,3*t2-2*t3).addScaledVector(m,width*(t3-2*t2+t))
+      .addScaledVector(n,width*(t3-t2));
+    const tangent = b.clone().sub(a).multiplyScalar(6*t*(1-t)/width).addScaledVector(m,3*t2-4*t+1)
+      .addScaledVector(n,3*t2-2*t).normalize();
+    return {center,tangent};
+  };
+  return (pose,level) => {
+    if (!pose || level>=join) return null;
+    const {center,tangent}=kinematics(level);
+    if (tangent.lengthSq()<.5) tangent.copy(pose.tangent);
+    turn.setFromUnitVectors(pose.tangent,tangent);
+    // Estimate the turn across a complete ring interval, including the shoulder knot.
+    const radius=.020;
+    const before=kinematics(Math.max(0,level-radius)).center;
+    const after=kinematics(Math.min(join,level+radius)).center;
+    const incoming=center.clone().sub(before), outgoing=after.sub(center);
+    const step=Math.min(incoming.length(),outgoing.length());
+    const inward=outgoing.normalize().sub(incoming.normalize());
+    const change=inward.length();
+    const fade=smoothstep(level,.03,.057)*(1-smoothstep(level,.23,.36));
+    const limit=Math.max(span*.012,step/Math.max(change,1e-6)*.65)+(1-fade)*span*.25;
+    inward.projectOnPlane(tangent).normalize();
+    return {center,tangent,axis:pose.axis.clone().applyQuaternion(turn),across:pose.across.clone().applyQuaternion(turn),shoulderBend:{inward,limit}};
+  };
+}
+
 export function fitBlenderArm(details, joints, span, shoulderInset, handAxes, palmRadii, startLevel = 0, controls = {}) {
   if (!details) return;
   if (!startLevel) details.shoulderJoint=null;
@@ -853,10 +948,13 @@ export function fitBlenderArm(details, joints, span, shoulderInset, handAxes, pa
     if (inset) center.addScaledVector(shoulderInset,inset);
     return {...pose,center};
   }
+  const proximal = !startLevel && details.sleeve && controls.shoulderFit
+    ? shoulderCurve(controls.shoulderFit,span,level=>seatSleeve(centerAt(joints,level),level)) : null;
   if (!startLevel && details.sleeve && span>.001) {
     // The joint uses the same proximal centreline in every cut of sleeve.
-    const socketLevel=.10;
-    details.shoulderJoint=seatSleeve(centerAt(joints,socketLevel),socketLevel)?.center ?? null;
+    const {socketLevel} = SHOULDER_FIT;
+    details.shoulderJoint=proximal ? controls.shoulderFit.center
+      : seatSleeve(centerAt(joints,socketLevel),socketLevel)?.center ?? null;
   }
   let station=0;
   const sleeveFrames = fitted && !startLevel ? new Map(details.sleeve.levels.map(level => {
@@ -939,13 +1037,14 @@ export function fitBlenderArm(details, joints, span, shoulderInset, handAxes, pa
         axis.multiplyScalar(THREE.MathUtils.lerp(1, radii[1]/(neutralRadii[1]*span), blend));
         pose={...pose, across, axis};
       }
-      if (sleeve) pose=seatSleeve(pose,level);
+      if (sleeve) pose=proximal?.(pose,level) || seatSleeve(pose,level);
       if (!pose || level >= 2) return pose;
       const elbow=round?.(pose,level);
       const section = armSection(elbow?.pose || pose,level,joints,span,twist,controls,sleeve);
       // The round elbow already keeps the inner walls apart. Keep a shallower
       // tissue crease there so the two corrections do not compete for space.
       const shaped=sleeve || !tissue ? section : tissue(section,level,elbow ? .24 : 1);
+      if (pose.shoulderBend) return compressElbowSection(shaped,pose.shoulderBend.inward,pose.shoulderBend.limit,span,sleeve);
       return elbow ? compressElbowSection(shaped,elbow.inward,elbow.limit,span,sleeve) : shaped;
     });
     part.sync(sections, span, false, fit && part===details.arm ? wristNormals(part,{...cuff,radii},true) : null,

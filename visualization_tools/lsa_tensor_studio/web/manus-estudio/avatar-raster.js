@@ -219,6 +219,7 @@ function drawTriangles(r,mat,opts){
   const {indices,projected:s,uv,col,components,shade}=r, map=texData(mat.map);
   const textured=map&&uv, palette=mat.vertexColors&&col, ortho=camera.isOrthographicCamera;
   const gaze=uv && mat.userData.avatarGaze, iris=gaze && texData(mat.userData.avatarIris);
+  const lidLight=mat.userData.avatarLidLight?.value??1;
   const medialSign=mat.userData.avatarEyeMedial??0, smoothstep=THREE.MathUtils.smoothstep;
   const cloth=mat.userData.avatarFabric;
   const tile=Boolean(cloth?.texture);
@@ -372,7 +373,7 @@ function drawTriangles(r,mat,opts){
               blue+=coverage*(.005+(ib-.005)*pupil-blue);
             }
           }
-          R*=unitRGB(red);G*=unitRGB(green);U*=unitRGB(blue);
+          R*=unitRGB(red*lidLight);G*=unitRGB(green*lidLight);U*=unitRGB(blue*lidLight);
         }
         const bright=(A*shade[a3]+B*shade[b3]+C*shade[c3]+detail)*exposure;
         const warmth=(A*shade[a3+2]+B*shade[b3+2]+C*shade[c3+2])*exposure;
@@ -397,7 +398,7 @@ function drawTriangles(r,mat,opts){
           const t=2*(vx*nx+vy*ny+vz*nz),rx=t*nx-vx,ry=t*ny-vy,rz=t*nz-vz;
           const key=rx*lamp.x+ry*lamp.y+rz*lamp.z,fill=rx*fillLamp.x+ry*fillLamp.y+rz*fillLamp.z;
           if(gaze){
-            hi+=exposure*(99*smoothstep(key,.980,.999)+20*smoothstep(key,.94,.995)+38*smoothstep(fill,.980,.999));
+            hi+=exposure*lidLight*(99*smoothstep(key,.980,.999)+20*smoothstep(key,.94,.995)+38*smoothstep(fill,.980,.999));
           }else{
             hi+=exposure*(178*clamp((key-.971)/.017,0,1)+66*clamp((fill-.982)/.011,0,1));
           }

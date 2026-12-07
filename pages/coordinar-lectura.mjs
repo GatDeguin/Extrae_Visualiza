@@ -35,11 +35,14 @@ function readingRows(reading) {
   return reading.responses.map((row,index)=>{
     if (!matches(row?.stimulus_id,idPattern) || seen.has(row.stimulus_id) || !matches(row.video_sha256,shaPattern)
         || row.presentation!==index+1 || typeof row.response!=='string' || !row.response.trim()
-        || row.response.length>4000 || typeof row.playback_observed!=='boolean')
+        || row.response.length>4000 || typeof row.playback_observed!=='boolean'
+        || (Object.hasOwn(row,'playback_complete') && typeof row.playback_complete!=='boolean')
+        || (row.playback_complete===true && !row.playback_observed))
       throw Error('La respuesta tiene un identificador, huella u orden inválido.');
     seen.add(row.stimulus_id);
     return {stimulus_id:row.stimulus_id,video_sha256:row.video_sha256,reader_code:code?.toLowerCase() ?? null,
-      presentation:row.presentation,response:row.response,playback_observed:row.playback_observed};
+      presentation:row.presentation,response:row.response,playback_observed:row.playback_observed,
+      ...(Object.hasOwn(row,'playback_complete')?{playback_complete:row.playback_complete}:{})};
   });
 }
 
@@ -168,7 +171,9 @@ function setupCoordinator() {
           const li=document.createElement('li');
           li.append(text('strong',answer.reader_code || 'Sin código'),
             text('p',answer.response,'review-response'));
-          if (!answer.playback_observed) li.append(text('small','Sin reproducción registrada'));
+          if (answer.playback_complete===true) li.append(text('small','Reproducción completa registrada'));
+          else if (answer.playback_complete===false) li.append(text('small','Reproducción incompleta'));
+          else if (!answer.playback_observed) li.append(text('small','Sin reproducción registrada'));
           list.append(li);
         }
         card.append(item.answers.length ? list : text('p','Todavía no hay respuestas vinculadas.'));

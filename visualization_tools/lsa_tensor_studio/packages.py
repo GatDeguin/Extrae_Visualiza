@@ -9,12 +9,15 @@ import os
 import tempfile
 import zipfile
 from pathlib import Path
+from time import sleep
 
 import numpy as np
 
 from .tensor_topology import WORLD_SLOTS
 
 SCHEMA = "lsa-studio-points/1"
+VIDEO_LINK = "local-video.json"
+VIDEO_LINK_SCHEMA = "slt-lsa-local-video-link/1"
 CHUNK_FRAMES = 256
 ID_PATTERN = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}\Z")
 
@@ -36,6 +39,18 @@ def identity(data) -> str:
     return hashlib.sha256(canonical(data)).hexdigest()
 
 
+def with_windows_sharing_retry(operation):
+    if os.name == "nt":
+        for delay in (.01, .02, .04, .08, .16):
+            try:
+                return operation()
+            except PermissionError as error:
+                if getattr(error, "winerror", None) not in {None, 5, 32, 33}:
+                    raise
+                sleep(delay)
+    return operation()
+
+
 def atomic_bytes(path: Path, write, *, replace=True) -> None:
     fd, name = tempfile.mkstemp(prefix=".pending-", dir=path.parent)
     temp = Path(name)
@@ -45,7 +60,8 @@ def atomic_bytes(path: Path, write, *, replace=True) -> None:
             file.flush()
             os.fsync(file.fileno())
         if replace:
-            temp.replace(path)
+            # A progress poll may briefly hold the destination without delete sharing on Windows.
+            with_windows_sharing_retry(lambda: temp.replace(path))
         elif os.name == "nt":
             temp.rename(path)  # Windows rename fails when the destination exists.
         else:
@@ -64,11 +80,14 @@ def write_npz(path: Path, arrays: dict[str, np.ndarray]) -> str:
 
 
 def read_json(path: Path):
-    return json.loads(path.read_text(encoding="utf-8-sig"))
+    return json.loads(with_windows_sharing_retry(lambda: path.read_text(encoding="utf-8-sig")))
 
 
 def read_npz(path: Path) -> dict[str, np.ndarray]:
-    with np.load(path, allow_pickle=False) as archive:
+    loaded = np.load(path, allow_pickle=False)
+    if not isinstance(loaded, np.lib.npyio.NpzFile):
+        raise ValueError("Se esperaba un archivo NPZ.")
+    with loaded as archive:
         return {name: archive[name] for name in archive.files}
 
 
@@ -90,26 +109,44 @@ def stack_rows(rows: list[dict]) -> dict[str, np.ndarray]:
     return {name: np.stack([row[name] for row in rows]) for name in keys}
 
 
-def validate_points(arrays: dict[str, np.ndarray]) -> None:
-    count = len(arrays["timestamp_us"])
-    if not count:
+def validate_points(arrays: dict[str, np.ndarray], count: int | None = None) -> None:
+    if "timestamp_us" not in arrays or arrays["timestamp_us"].ndim != 1:
+        raise ValueError("Forma inválida en timestamp_us.")
+    actual = arrays["timestamp_us"].size
+    if not actual:
         raise ValueError("No hay cuadros en el paquete.")
-    shapes = {
-        "native_xyz": (count, 553, 3), "native_valid": (count, 553, 3),
-        "point_usable": (count, 553), "image_size": (count, 2),
-        "frame_index": (count,), "timestamp_us": (count,), "segment_id": (count,),
-        "time_valid": (count,),
+    if count is not None and actual != count:
+        raise ValueError("El número de cuadros físicos difiere del índice del bloque.")
+    channels = {
+        "native_xyz": ((553, 3), "f"), "native_valid": ((553, 3), "b"),
+        "point_usable": ((553,), "b"), "image_size": ((2,), "i"),
+        "frame_index": ((), "i"), "timestamp_us": ((), "i"), "segment_id": ((), "i"),
+        "time_valid": ((), "b"),
     }
-    for name, shape in shapes.items():
-        if arrays[name].shape != shape:
-            raise ValueError(f"Forma inválida en {name}.")
-    for name, shape in (("dense_between_known", (count,)), ("dense_between_xy", (count, 553)),
-                        ("dense_between_pose_anchor", (count, 33)),
-                        ("dense_between_world", (count, len(WORLD_SLOTS)))):
-        if name in arrays and (arrays[name].shape != shape or arrays[name].dtype != np.bool_):
-            raise ValueError(f"Máscara de continuidad inválida en {name}.")
-    if np.any(np.diff(arrays["timestamp_us"]) <= 0) or np.any(np.diff(arrays["frame_index"]) <= 0):
+    optional = {
+        "pts": ((), "i"), "pts_valid": ((), "b"), "time_base_num": ((), "i"), "time_base_den": ((), "i"),
+        "dense_between_known": ((), "b"), "dense_between_xy": ((553,), "b"),
+        "dense_between_pose_anchor": ((33,), "b"), "dense_between_world": ((len(WORLD_SLOTS),), "b"),
+    }
+    channels.update({name: signature for name, signature in optional.items() if name in arrays})
+    for name, (shape, kind) in channels.items():
+        if name not in arrays or arrays[name].shape != (actual,) + shape or arrays[name].dtype.kind != kind:
+            raise ValueError(f"Forma o tipo inválido en {name}.")
+    for name, array in arrays.items():
+        if array.shape[:1] != (actual,):
+            raise ValueError(f"El número de cuadros difiere en {name}.")
+        if name.endswith("_valid") and array.dtype != np.bool_:
+            raise ValueError(f"Máscara inválida en {name}.")
+    timestamps, indices = arrays["timestamp_us"], arrays["frame_index"]
+    if np.any(timestamps[1:] <= timestamps[:-1]) or np.any(indices[1:] <= indices[:-1]):
         raise ValueError("El índice y reloj relativos deben avanzar dentro del paquete.")
+    observed_pts = arrays.get("pts_valid")
+    if observed_pts is not None and observed_pts.any():
+        if "pts" not in arrays:
+            raise ValueError("Falta el PTS marcado como observado.")
+        for name in ("time_base_num", "time_base_den"):
+            if name not in arrays or (arrays[name][observed_pts] <= 0).any():
+                raise ValueError(f"Base racional inválida en {name}.")
     if np.any(arrays["image_size"] <= 0) or not np.isfinite(arrays["native_xyz"]).all():
         raise ValueError("Coordenadas o dimensiones inválidas.")
     if np.any(arrays["native_xyz"][~arrays["native_valid"]] != 0):
@@ -159,17 +196,21 @@ class PointWriter:
         self.manifest["image_size"] = arrays["image_size"][0].tolist()
         self.pending.clear()
 
-    def publish(self, **details) -> Path:
+    def publish(self, *, prepare=None, **details) -> Path:
         self.flush()
         if not self.manifest["frames"]:
             raise ValueError("La captura terminó sin cuadros.")
         self.manifest.update(details)
         self.manifest["coverage"] = dict(zip(("pose", "face", "hand_left", "hand_right"), map(int, self.coverage)))
         self.manifest["points_sha256"] = identity(self.manifest["chunks"])
+        if prepare is not None:
+            prepare(self.staging, self.manifest)
         write_json(self.staging / "manifest.json", self.manifest)
         try:
             self.staging.rename(self.target)
         except OSError:
+            if not self.target.is_dir():
+                raise
             existing = Package(self.target, verify=True)
             if existing.data["points_sha256"] != self.manifest["points_sha256"]:
                 raise ValueError("Ya existe una extracción diferente para esa identidad.")
@@ -184,8 +225,11 @@ class PointWriter:
 
 
 class Package:
-    def __init__(self, path: Path, *, verify: bool = False):
+    def __init__(self, path: Path, *, verify: bool = False, tensor_digest: str | None = None):
         self.path = path
+        if tensor_digest is not None and (not isinstance(tensor_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", tensor_digest)):
+            raise ValueError("La huella de la generación tensorial es inválida.")
+        self.tensor_digest = tensor_digest
         self.data = read_json(path / "manifest.json")
         if self.data["schema"] != SCHEMA or self.data["id"] != path.name:
             raise ValueError("Manifiesto de paquete inválido.")
@@ -207,25 +251,74 @@ class Package:
             raise ValueError("El número de cuadros difiere del índice.")
 
     def verify(self) -> None:
+        previous_end = None
         for chunk in self.data["chunks"]:
-            if sha256(self.path / chunk["file"]) != chunk["sha256"]:
+            path = self.path / chunk["file"]
+            if sha256(path) != chunk["sha256"]:
                 raise ValueError(f"Bloque de puntos alterado: {chunk['file']}.")
+            try:
+                block = read_npz(path)
+                validate_points(block, count=chunk["end"] - chunk["start"])
+            except (ValueError, EOFError, zipfile.BadZipFile) as error:
+                raise ValueError(f"Bloque de puntos inválido: {chunk['file']}. {error}") from error
+            indices, timestamps = block["frame_index"], block["timestamp_us"]
+            if previous_end is not None and (indices[0] <= previous_end[0] or timestamps[0] <= previous_end[1]):
+                raise ValueError(f"El índice y reloj retroceden entre bloques: {chunk['file']}.")
+            previous_end = indices[-1], timestamps[-1]
 
     @property
-    def source(self) -> Path | None:
+    def original_source(self) -> Path | None:
         value = self.data["source"].get("path")
         return Path(value) if value else None
 
+    @property
+    def source(self) -> Path | None:
+        link_path = self.path / VIDEO_LINK
+        if not link_path.is_file() or self.data["source"].get("type") != "video":
+            return self.original_source
+        try:
+            link = read_json(link_path)
+            if (isinstance(link, dict) and link.get("schema") == VIDEO_LINK_SCHEMA
+                    and link.get("package_id") == self.data["id"]
+                    and link.get("points_sha256") == self.data["points_sha256"]
+                    and link.get("source_sha256") == self.data["source"].get("sha256")
+                    and isinstance(link.get("path"), str) and (video := Path(link["path"])).is_absolute()):
+                return video
+        except (OSError, ValueError):
+            pass
+        return self.original_source
+
+    def link_video(self, path: Path) -> dict:
+        source = self.data["source"]
+        expected = source.get("sha256")
+        if source.get("type") != "video" or not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected):
+            raise ValueError("El paquete necesita una huella de video original.")
+        video = path.expanduser().resolve(strict=True)
+        if not video.is_file():
+            raise ValueError("Elegí un archivo de video para vincular al paquete.")
+        if sha256(video) != expected:
+            raise ValueError("El video elegido difiere de la huella del original.")
+        self.verify()
+        link = {"schema": VIDEO_LINK_SCHEMA, "package_id": self.data["id"], "points_sha256": self.data["points_sha256"],
+                "source_sha256": expected, "path": str(video)}
+        write_json(self.path / VIDEO_LINK, link)
+        return link
+
     def card(self) -> dict:
         width, height = self.data["image_size"]
+        source = self.source
         return {
             "id": self.data["id"], "name": self.data["name"], "frames": self.data["frames"],
-            "width": width, "height": height, "has_video": bool(self.source and self.source.is_file()),
-            "has_tensors": (self.path / "derived.json").is_file(),
+            "width": width, "height": height, "has_video": bool(source and source.is_file()),
+            "has_tensors": self.has_tensors,
             "has_dataset": (self.path / "dataset.jsonl").is_file(), "coverage": self.data["coverage"],
             "clock_source": self.data.get("clock_sources", []), "source": self.data["source"],
             "capabilities": self.data.get("capabilities", {}),
         }
+
+    @property
+    def has_tensors(self) -> bool:
+        return self.tensor_digest is not None or (self.path / "derived.json").is_file()
 
     def chunks(self):
         for chunk in self.data["chunks"]:
@@ -248,15 +341,26 @@ class Package:
         return row
 
     def derived(self, verify: bool = False) -> dict:
+        if self.tensor_digest is not None:
+            return self.select_derived(verify=verify)[0]
         manifest = read_json(self.path / "derived.json")
         return self._check_derived(manifest, verify)
 
-    def select_derived(self, *, digest=None, spaces_digest=None) -> tuple[dict, str]:
+    def select_derived(self, *, digest=None, spaces_digest=None, verify: bool = True,
+                       archived_only: bool = False) -> tuple[dict, str]:
         """Resolve an exact sealed generation even after the viewer regenerates tensors."""
+        if self.tensor_digest is not None and digest not in (None, self.tensor_digest):
+            raise ValueError("La huella solicitada difiere de la generación fijada para el paquete.")
+        digest = self.tensor_digest if digest is None else digest
         active = self.path / "derived.json"
-        candidates = [active, *sorted(self.path.glob("tensor-*/index.json"))]
+        candidates = sorted(self.path.glob("tensor-*/index.json"))
+        if archived_only:
+            if digest is None:
+                raise ValueError("Indicá la huella exacta de la generación archivada.")
+        else:
+            candidates.insert(0, active)
         for candidate in candidates:
-            if not candidate.is_file():
+            if not candidate.is_file() or (archived_only and candidate.resolve(strict=True) != candidate.absolute()):
                 continue
             payload = candidate.read_bytes()
             checksum = hashlib.sha256(payload).hexdigest()
@@ -267,16 +371,20 @@ class Package:
                 continue
             if candidate != active and manifest["directory"] != candidate.parent.name:
                 raise ValueError("El índice archivado declara otra carpeta tensorial.")
-            return self._check_derived(manifest, True), checksum
+            return self._check_derived(manifest, verify), checksum
         raise ValueError("El índice de tensores alterado o los espacios requeridos no están disponibles.")
 
-    def archived_tensor_digests(self) -> list[str]:
+    def archived_tensor_digests(self, *, spaces_digest: str | None = None) -> list[str]:
         result = []
         for candidate in sorted(self.path.glob("tensor-*/index.json")):
             try:
+                if candidate.resolve(strict=True) != candidate.absolute():
+                    continue
                 payload = candidate.read_bytes()
                 manifest = json.loads(payload)
                 if manifest["directory"] != candidate.parent.name:
+                    continue
+                if spaces_digest is not None and manifest["spaces_sha256"] != spaces_digest:
                     continue
                 self._check_derived(manifest, False)
             except (OSError, ValueError, KeyError, TypeError):

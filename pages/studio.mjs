@@ -15,7 +15,7 @@ import {readCues,captionAt} from './subtitulos.mjs';
 import {profileFromFrame,validateProfile,applyProfile} from './profiles.mjs';
 import {demoDuration, demoFrame, detectedFrame, regionTensor, relationsFor} from './frames.mjs';
 import {createBrowserCapture,tryCaptureRate} from './browser-capture.mjs';
-import {setupBrowserBatch} from './browser-batch.mjs';
+import {setupBrowserBatch,submitBrowserBatchToStudio} from './browser-batch.mjs';
 import {setupBrowserTensorExport} from './browser-tensor-export.mjs';
 import {setupBodyMotion} from './body-motion-panel.mjs';
 import {setupPooledMotion} from './pooled-motion-panel.mjs';
@@ -40,6 +40,8 @@ const captureDownload = byId('capture-points-download'), captureStatus = byId('c
 const captureTensors = byId('capture-points-tensors');
 const sourceCapturePanel=byId('camera-source-capture'), sourceRecord=byId('camera-source-record');
 const sourceDownload=byId('camera-source-download'), sourceOpen=byId('camera-source-open');
+const sourcePreview=byId('camera-source-preview'), sourceSubmit=byId('camera-source-submit');
+const canSendRecordedTake=document.body.hasAttribute('data-wifi-capture');
 const sourceRecordStatus=byId('camera-source-status');
 const regionNames = {hand_left:'Mano izquierda',hand_right:'Mano derecha',palm_left:'Palma izquierda',
   palm_right:'Palma derecha',pose:'Cuerpo',torso:'Torso',face:'Rostro',mouth:'Boca',
@@ -75,7 +77,7 @@ const recorder=setupAvatarRecording({getModel:()=>model,
 const solver=createPoseDerivatives(), samplePixels=createOpticalSampler();
 const calibration=setupCalibration(overlay,()=>frame,()=>{if(frame){plot(frame);showMeasurements(frame);}});
 let lastOptical=-Infinity, costSamples=[], hubProvenance=null, personalProfile=null;
-let sequence=null, sequenceTime=0;
+let sequence=null, sequenceTime=0, sequenceSpeed=1;
 let videoCallback=null, captureDelay=[], skippedSource=0, priorPresented=null;
 let topology, canonical, poseLibrary, frame, mode, epoch=0, url, stream, tracker, factory, ready=false;
 let frameIndex=0, demoTime=0, playing=false, previousWall=0, lastVideoTime=-1, animation=0, cues=[];
@@ -83,7 +85,7 @@ let externalCues=false;
 let clockWait, stopSequenceClock;
 let pointRecording, completedCapture, captureName;
 let mediaFile, offlineRun, batchControl, batchEpoch;
-let sourceRecorderModule, loadingSourceRecorder, cameraRecording, recordedCamera;
+let sourceRecorderModule, loadingSourceRecorder, cameraRecording, recordedCamera, recordedCameraUrl, sourceTransfer;
 let cameraWorker, cameraBootstrap, cameraSample, queuedCameraSample;
 const sampleObservers=new Set();
 const liveAvatar=createLiveAvatarClock({
@@ -106,7 +108,7 @@ function updateCaptureControls() {
   const isMov=mediaFile && (/\.mov$/i.test(mediaFile.name) || mediaFile.type==='video/quicktime');
   const offlineAvailable=available && mode==='video' && mediaFile && (isMov || /\.mp4$/i.test(mediaFile.name) || mediaFile.type==='video/mp4');
   capturePanel.hidden=!available && !completedCapture;
-  captureButton.disabled=!available || Boolean(offlineRun || batchControl);
+  captureButton.disabled=!available || Boolean(offlineRun || batchControl || sourceTransfer);
   captureButton.textContent=pointRecording ? 'Detener captura de puntos' : 'Capturar puntos H553';
   extractMp4.hidden=!offlineAvailable && !offlineRun;
   extractMp4.disabled=Boolean(pointRecording || batchControl);
@@ -116,14 +118,16 @@ function updateCaptureControls() {
   const cameraReady=ready && mode==='camera' && Boolean(stream);
   sourceCapturePanel.hidden=!cameraReady && !cameraRecording && !recordedCamera && !sourceRecordStatus.textContent;
   sourceRecord.hidden=!cameraReady;
-  sourceRecord.disabled=!cameraReady || Boolean(batchControl || loadingSourceRecorder || cameraRecording?.stopping)
+  sourceRecord.disabled=!cameraReady || Boolean(batchControl || loadingSourceRecorder || cameraRecording?.stopping || sourceTransfer)
     || !sourceRecorderModule?.availableCameraRecording(stream);
   sourceRecord.textContent=cameraRecording ? 'Detener grabación de video' : 'Grabar video fuente';
   sourceDownload.hidden=!recordedCamera;
   sourceOpen.hidden=!recordedCamera;
-  sourceOpen.disabled=Boolean(cameraRecording || offlineRun || batchControl);
+  sourceOpen.disabled=Boolean(cameraRecording || offlineRun || batchControl || sourceTransfer);
   sourceOpen.textContent=recordedCamera?.type.startsWith('video/mp4') && typeof VideoDecoder==='function'
     ? 'Extraer todos los cuadros de la toma' : 'Abrir grabación';
+  sourceSubmit.hidden=!canSendRecordedTake || !recordedCamera;
+  sourceSubmit.disabled=Boolean(sourceTransfer || cameraRecording || offlineRun || batchControl || pointRecording);
 }
 
 async function loadSourceRecorder() {
@@ -152,9 +156,16 @@ sourceRecord.onclick=async()=>{
     const {blob,name,reason}=await session.done;
     if (cameraRecording?.session!==session) return;
     recordedCamera=new File([blob],name,{type:blob.type});
+    sourcePreview.pause();
+    if (recordedCameraUrl) URL.revokeObjectURL(recordedCameraUrl);
+    recordedCameraUrl=URL.createObjectURL(recordedCamera);
+    sourcePreview.src=recordedCameraUrl;
+    sourcePreview.hidden=false;
     sourceRecordStatus.textContent=(reason==='limit' ? 'Se alcanzó el límite de la toma. ' : '')+
       `Video listo · ${(blob.size/1048576).toLocaleString('es-AR',{maximumFractionDigits:1})} MiB.`;
-    if (!recordedCamera.type.startsWith('video/mp4')) {
+    if (canSendRecordedTake) {
+      sourceRecordStatus.textContent+=' Revisá la toma antes de enviarla a la PC.';
+    } else if (!recordedCamera.type.startsWith('video/mp4')) {
       sourceRecordStatus.textContent+=' Abrilo en el Estudio de PC para extraer cada cuadro.';
     }
   } catch (error) {
@@ -183,6 +194,29 @@ sourceOpen.onclick=async()=>{
     await extractActiveVideo();
   }
 };
+sourceSubmit.onclick=async()=>{
+  if (!canSendRecordedTake || sourceSubmit.disabled || !recordedCamera || sourceTransfer) return;
+  const control=new AbortController();
+  sourceTransfer=control;
+  sourcePreview.pause();
+  sourceRecordStatus.textContent='Copiando el video fuente a la PC…';
+  updateCaptureControls();
+  try {
+    const job=await sourceRecorderModule.submitWifiTake(recordedCamera,{signal:control.signal});
+    control.signal.throwIfAborted();
+    try { sessionStorage.setItem(sourceRecorderModule.WIFI_TAKE_JOB_KEY,job.id); }
+    catch {
+      sourceRecordStatus.textContent='La PC recibió la toma. Abrí Consulta para ver el paquete cuando termine.';
+      return;
+    }
+    location.assign('/#module-lsa-espanol');
+  } catch (error) {
+    if (!control.signal.aborted) sourceRecordStatus.textContent=error.message+' La toma sigue en esta vista previa.';
+  } finally {
+    sourceTransfer=undefined;
+    updateCaptureControls();
+  }
+};
 function finishPointRecording(reason) {
   if (!pointRecording) return;
   const {capture, mode:recordedMode, previousRate} = pointRecording;
@@ -199,7 +233,7 @@ function finishPointRecording(reason) {
   updateCaptureControls();
 }
 captureButton.onclick=async()=>{
-  if (batchControl) return;
+  if (batchControl || sourceTransfer) return;
   if (pointRecording) {finishPointRecording();return;}
   if (!ready || !tracker || (mode!=='video' && mode!=='camera')) return;
   const active={capture:createBrowserCapture(captureName,mode,tracker.recipe),mode,
@@ -268,7 +302,7 @@ captureDownload.onclick=()=>{
 
 function showSourceModel() {
   if (model) {
-    model.update(frame,topology);
+    model.update(frame ?? (mode==='signer' ? example(0) : null),topology);
     model.resize();
     return;
   }
@@ -277,13 +311,15 @@ function showSourceModel() {
   modelError=null;
   mount.textContent='Cargando Avatar 2.0…';
   modelLoading=import('../visualization_tools/lsa_tensor_studio/web/model3d.js').then(async ({createModel3D})=>{
-    model=await createModel3D(mount,{takeSource:avatarTakeSource});
+    model=await createModel3D(mount,{takeSource:avatarTakeSource,canonicalFace:canonical,
+      renderNeutralFace:()=>Boolean(signer?.active && mode==='sequence')});
     if (!model.supported) {
       modelError=Error('No se pudo inicializar el renderizador de Avatar 2.0.');
       return;
     }
     studio.syncModel(initialRoute.get('angulo'));
-    model.update(frame,topology);
+    placeSignerAvatarControls(mode==='signer' || signer?.active);
+    model.update(frame ?? (mode==='signer' ? example(0) : null),topology);
     model.resize();
   }).catch(()=>{
     modelError=Error('No se pudo cargar Avatar 2.0.');
@@ -294,19 +330,23 @@ function showSourceModel() {
   });
 }
 
-function avatarTakeSource() {
+function avatarTakeSource({duringPreparation = false} = {}) {
   const active=sequence, profile=personalProfile;
   if (!active) return null;
-  if (playing) throw new Error('Pausá la reproducción para encuadrar la toma.');
+  if (playing && !duringPreparation) throw new Error('Pausá la reproducción para encuadrar la toma.');
   return {
+    identity:active, profile,
     count:active.frames.length,
     adjustProfile:profile ? measures=>applyProfile(profile,measures) : null,
     readFrames:(start,end)=>Array.from({length:end-start},(_,i)=>sequenceFrame(active,start+i)),
   };
 }
 
-function stamp(s) {
-  return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+function stamp(s, precise=false) {
+  const minutes=String(Math.floor(s/60));
+  const time=minutes+':'+String(Math.floor(s%60)).padStart(2,'0');
+  if (!precise) return time;
+  return time.padStart(5,'0')+'.'+String(Math.floor(s*100)%100).padStart(2,'0');
 }
 function matrix() {
   const cov = frame && regionTensor(frame,topology.regions[region.value]).covariance;
@@ -351,11 +391,12 @@ function display(input,{render=true}={}) {
   if(render)model?.update(f,topology);
   plot(f); matrix(); showMeasurements(f);
   const t=f.timestamp_us/1e6;
-  byId('clock').textContent=stamp(t);
+  byId('clock').textContent=stamp(t,signer?.active);
   seek.value=t;
   const caption=byId('caption');
   const clockOffset=externalCues && byId('subs-original-time').checked ? (sequence?.source_start_us ?? 0)/1e6 : 0;
-  caption.textContent=captionAt(cues,t+clockOffset) || (signer?.active && !cues.length ? hubProvenance?.text || '' : '');
+  const editorialCaption=signer?.active && !cues.length && hubProvenance?.reference_kind!=='track_review';
+  caption.textContent=captionAt(cues,t+clockOffset) || (editorialCaption ? hubProvenance?.text || '' : '');
   caption.hidden=!caption.textContent;
   if (mode==='sequence') {
     bodyMotion.showFrame(f.index);
@@ -366,6 +407,7 @@ function display(input,{render=true}={}) {
     byId('prior-frame').disabled=f.index===0;
     byId('next-frame').disabled=f.index===sequence.frames.length-1;
   }
+  if (signerCustomizing) updateSignerObservations();
   byId('download').disabled=false;
   return f;
 }
@@ -376,6 +418,8 @@ function paintControls() {
   seek.min=sequence ? sequence.frames[0].timestamp_us/1e6 : 0;
   seek.max=sequence ? sequence.frames.at(-1).timestamp_us/1e6 : mode==='demo'?demoDuration:Number.isFinite(video.duration)?video.duration:1;
   seek.step=sequence ? 'any' : '.01';
+  byId('signer-duration').textContent=stamp(sequence ? Number(seek.max) : 0,true);
+  byId('signer-viewer-badge').textContent=sequence ? 'Repertorio' : 'Vista previa';
   byId('sequence-controls').hidden=mode!=='sequence';
   for (const [name,button] of Object.entries(sourceButtons)) button.setAttribute('aria-pressed',String(name===mode));
   sourceButtons.camera.textContent=mode==='camera'?'Cerrar cámara':'Usar cámara';
@@ -531,6 +575,7 @@ function stopMedia() {
 function select(name, label, keepSigner=false) {
   if (signer?.active && !keepSigner) {
     signer.leave();
+    setSignerScreen(false);
     const target=new URL(location.href);
     target.searchParams.delete('entrada'); history.replaceState(null,'',target);
   }
@@ -547,21 +592,24 @@ function select(name, label, keepSigner=false) {
   captureDelay=[];skippedSource=0;priorPresented=null;
   byId('timing').textContent='Las mediciones de tiempo empiezan al abrir la cámara o un video.';
   ++epoch; ++seekGeneration; ready=false;playing=false;stopMedia();mode=name;frame=null;frameIndex=0;lastVideoTime=-1;previousWall=0;
-  seek.value=0;byId('clock').textContent='0:00';byId('caption').textContent='';byId('caption').hidden=true;byId('download').disabled=true;
+  seek.value=0;byId('clock').textContent=stamp(0,keepSigner);byId('caption').textContent='';byId('caption').hidden=true;byId('download').disabled=true;
   byId('clip-reference').textContent=''; byId('clip-reference').hidden=true;
   byId('matrix').textContent='—';components.forEach((_,i)=>byId('n'+i).textContent='—');
   cues=[];externalCues=false;byId('subs').value='';byId('subStatus').textContent='';
   byId('original-caption-clock').hidden=true;byId('subs-original-time').checked=false;
   ctx.clearRect(0,0,overlay.width,overlay.height);
-  model?.update(null,topology);
+  model?.update(name==='signer' ? example(0) : null,topology);
   studio.updateSource(null);paintControls();
+  if (signerCustomizing) updateSignerObservations();
   return epoch;
 }
 function example(t){return demoFrame(canonical,t,poseLibrary,byId('exercise').value);}
 function corpusReference(source) {
   hubProvenance=source;
   const ref=byId('clip-reference');
-  ref.textContent=source.text ? (source.dataset==='lsa64'?'Etiqueta de clase · ':'Referencia del fragmento · ')+source.text : '';
+  const label=source.reference_kind==='track_review' ? 'Texto editorial con atribución pendiente · '
+    : source.dataset==='lsa64' ? 'Etiqueta de clase · ' : 'Referencia del fragmento · ';
+  ref.textContent=source.text ? label+source.text : '';
   ref.hidden=!ref.textContent;
 }
 function corpusLabel(source) {
@@ -575,11 +623,11 @@ function refreshCorpusReference(getRow) {
     corpusReference({...hubProvenance,text:row.text});
   }
 }
-function openSequence(data,source,keepSigner=false) {
+function openSequence(data,source,keepSigner=false,speed=1) {
   validateWorldTransitions(data);
   const label=corpusLabel(source);
   select('sequence',label,keepSigner);
-  sequence=data; ready=true; sequenceTime=data.frames[0].timestamp_us/1e6; cues=data.cues;
+  sequence=data; ready=true; sequenceTime=data.frames[0].timestamp_us/1e6; sequenceSpeed=speed; cues=data.cues;
   bodyMotion.setSequence(data);
   pooledMotion.setSequence(data);
   rgbHandEvidence.setSequence(data);
@@ -591,7 +639,9 @@ function openSequence(data,source,keepSigner=false) {
   byId('subStatus').textContent=cues.length ? cues.length+' intervalos de la secuencia.' : '';
   status.textContent=label+' · '+(data.formatLabel || 'H553 local');
 }
-function showSequencePosition(t,force=false) {
+function showSequencePosition(t,force=false,{seek=false}={}) {
+  if (force) seekGeneration++;
+  if (seek) model?.resetHandHistory();
   sequenceTime=t;
   const offset=frameAt(sequence.frames,Math.round(t*1e6));
   if (force || frame?.index!==offset) display(sequenceFrame(sequence,offset));
@@ -623,9 +673,10 @@ function tick(now) {
 function startSequenceClock(){
   const active=sequence;
   if(!active || !frame || !playing)return;
+  avatarState.dispatchEvent(new Event('sequence-start'));
   const raw=index=>({...sequenceFrame(active,index),playbackOnly:true});
   stopSequenceClock=playAvatar({
-    frame:{...frame,playbackOnly:true},length:active.frames.length,speed:1,
+    frame:{...frame,playbackOnly:true},length:active.frames.length,speed:sequenceSpeed,
     targetHz:()=>model?.presentationRate?.() ?? 60,
     readFrames:async(start,end)=>Array.from({length:end-start},(_,i)=>raw(start+i)),
     frameDuration:index=>{
@@ -660,11 +711,13 @@ function runClock() {
   else if(playing && mode==='sequence' && signer?.active) {
     const wait=new AbortController();
     clockWait=wait;
-    prepareAvatar(wait.signal,false).then(()=>{
+    prepareAvatar(wait.signal,false).then(async()=>{
+      wait.signal.throwIfAborted();
+      await model.fitTakeSource(avatarTakeSource({duringPreparation:true}),{signal:wait.signal,automatic:true});
       if (wait.signal.aborted) return;
       clockWait=null;
       startSequenceClock();
-    },error=>{
+    }).catch(error=>{
       if (!wait.signal.aborted) signer.playbackFailed(error);
     });
   }
@@ -703,7 +756,9 @@ async function resetAfterSeek() {
   try {
     const fresh=await detector();
     if (version!==epoch || sequence!==seekGeneration) {fresh.close();return;}
-    tracker=fresh;lastVideoTime=-1;priorPresented=null;sampleVideo(true);
+    tracker=fresh;lastVideoTime=-1;priorPresented=null;
+    model?.resetHandHistory();
+    sampleVideo(true);
   } catch (error) {if(version===epoch && sequence===seekGeneration) fail(error);}
 }
 async function startMedia(name,file,provenance=null) {
@@ -760,7 +815,7 @@ video.onseeked=resetAfterSeek;
 video.onerror=()=>{if(mode==='video' && url && video.error)fail(Error('El navegador no pudo decodificar este video.'));};
 seek.oninput=()=>{
   if(mode==='demo') {demoTime=Number(seek.value);display(example(demoTime));previousWall=0;}
-  if(mode==='sequence') {showSequencePosition(Number(seek.value),true);runClock();}
+  if(mode==='sequence') {showSequencePosition(Number(seek.value),true,{seek:true});runClock();}
 };
 for (const [id,delta] of [['prior-frame',-1],['next-frame',1]]) byId(id).onclick=()=>{
   if (!sequence) return;
@@ -826,8 +881,10 @@ document.addEventListener('visibilitychange',()=>{
   if(mode==='video'){finishPointRecording();video.pause();}
   playing=false;runClock();
 });
-window.addEventListener('pagehide',()=>{
+window.addEventListener('pagehide',event=>{
   offlineRun?.abort();
+  sourceTransfer?.abort();
+  if (!event.persisted && recordedCameraUrl) URL.revokeObjectURL(recordedCameraUrl);
   signer?.leave();++epoch;ready=false;
   bodyMotion.setSequence(null);pooledMotion.setSequence(null);rgbHandEvidence.setSequence(null);worldTransition.setSequence(null);recorder.stop(true);stopMedia();
 });
@@ -873,8 +930,122 @@ async function prepareAvatar(signal, firstClip) {
       window.scrollBy({top:top-offset-Math.max(0,(height-box.height)/2),behavior:'instant'});
   }
 }
+const signerMenu=byId('signer-menu');
+const signerNavigation=byId('signer-navigation');
+const signerAvatarOptions=byId('signer-avatar-options');
+const signerCustomize=byId('signer-customize');
+const signerAppearance=byId('signer-appearance');
+const appearanceControls=byId('signer-appearance-controls');
+const appearanceTools=byId('signer-appearance-tools');
+const observedFields = [
+  [byId('signer-observed-left'), 511, 532], [byId('signer-observed-right'), 532, 553],
+  [byId('signer-observed-face'), 33, 511],
+];
+let signerCustomizing=false, appearanceWasOpen=false;
+
+function updateSignerObservations() {
+  const usable=mode==='sequence' && !frame?.interpolated ? frame?.usable : null;
+  for (const [output,start,end] of observedFields) {
+    let count=0;
+    if (usable) for (let slot=start; slot<end; slot++) count+=Number(Boolean(usable[slot] && frame.xy[slot]));
+    const text=usable ? `${count} / ${end-start}` : '—';
+    if (output.textContent!==text) output.textContent=text;
+  }
+}
+
+function placeSignerAvatarControls(active) {
+  const avatar=byId('model').querySelector('.model3d-tool');
+  if (!avatar) return;
+  const framing=byId('avatar-workspace-framing').closest('.avatar-workspace-bar');
+  const find=selector=>avatar.querySelector(selector) ?? signerAvatarOptions.querySelector(selector);
+  const toolbar=find('.model3d-toolbar'), foot=find('.model3d-foot');
+  const appearance=toolbar.querySelector('.model3d-appearance') ?? appearanceControls.querySelector('.model3d-appearance');
+  const frames=byId('sequence-controls'), reference=byId('clip-reference');
+  const viewer=byId('active-viewer');
+  const recording=viewer.querySelector('.avatar-record') ?? signerAvatarOptions.querySelector('.avatar-record');
+  signerCustomize.hidden=!active || signerCustomizing || !appearance;
+  if (active && signerCustomizing && appearance) {
+    if (appearance.parentElement!==appearanceControls) appearanceWasOpen=appearance.open;
+    appearanceControls.append(appearance,framing);
+    appearance.open=true;
+    signerAvatarOptions.append(toolbar,foot,frames,reference,recording);
+    appearanceTools.append(signerAvatarOptions);
+    return;
+  }
+  if (appearance?.parentElement===appearanceControls) {
+    toolbar.append(appearance);
+    appearance.open=appearanceWasOpen;
+  }
+  if (signerAvatarOptions.parentElement!==viewer) viewer.append(signerAvatarOptions);
+  if (active) signerAvatarOptions.append(framing,toolbar,foot,frames,reference,recording);
+  else if (toolbar.parentElement===signerAvatarOptions) {
+    byId('avatar-workspace').prepend(framing);
+    avatar.prepend(toolbar);
+    avatar.append(foot);
+    byId('caption').before(frames);
+    byId('caption').after(reference,recording);
+    signerAvatarOptions.open=false;
+  }
+}
+
+function setSignerCustomization(active) {
+  signerCustomizing=active;
+  document.body.classList.toggle('signer-customizing',active);
+  signerAppearance.hidden=!active;
+  byId('signer-title').textContent=active ? 'Personalizar el avatar' : 'Español a LSA';
+  byId('signer-intro-text').textContent=active
+    ? 'Ajustá la apariencia y el encuadre para ver manos, muñecas y expresión facial durante la secuencia.'
+    : 'Escribí o dictá en español, revisá la frase y reproducí la referencia completa en Avatar 2.0.';
+  byId('viewer-title').textContent=active ? 'Vista del señante' : 'Avatar 2.0';
+}
+signerCustomize.onclick=()=>{
+  setSignerCustomization(true);
+  placeSignerAvatarControls(true);
+  updateSignerObservations();
+  model.resize();
+  byId('signer-title').focus();
+};
+byId('signer-appearance-back').onclick=()=>{
+  setSignerCustomization(false);
+  placeSignerAvatarControls(true);
+  model.resize();
+  signerCustomize.focus();
+};
+byId('signer-forest-look').onclick=()=>model?.applyForestLook();
+function setSignerMenu(open) {
+  signerMenu.setAttribute('aria-expanded',String(open));
+  signerNavigation.classList.toggle('is-open',open);
+}
+function setSignerScreen(active) {
+  document.body.classList.toggle('signer-screen',active);
+  if (!active && signerCustomizing) setSignerCustomization(false);
+  document.title=active ? 'Español a LSA · Estudio LSA' : 'Explorador de señas · Extrae Visualiza';
+  byId('viewer-title').textContent=active ? 'Avatar 2.0' : 'Visualización';
+  placeSignerAvatarControls(active);
+  setSignerMenu(false);
+}
+signerMenu.onclick=()=>setSignerMenu(signerMenu.getAttribute('aria-expanded')!=='true');
+signerNavigation.addEventListener('keydown',event=>{
+  if (event.key!=='Escape' || signerMenu.getAttribute('aria-expanded')!=='true') return;
+  setSignerMenu(false);
+  signerMenu.focus();
+});
+signerNavigation.querySelector('[aria-current=page]').onclick=event=>{
+  event.preventDefault();
+  if (signerMenu.getAttribute('aria-expanded')==='true') {
+    setSignerMenu(false);
+    signerMenu.focus();
+  }
+};
+if (['/explorar/','/explorar/index.html'].includes(location.pathname)) {
+  for (const link of document.querySelectorAll('[data-studio-home]')) link.href='/';
+  for (const item of document.querySelectorAll('[data-studio-navigation]')) item.hidden=false;
+}
 function openSigner() {
-  const label='Voz a señas';
+  const label='Español a LSA';
+  model?.prepareSigningView?.();
+  studio.setFocus('avatar');
+  setSignerScreen(true);
   select('signer',label,true); status.textContent=label;
   const target=new URL(location.href); target.searchParams.set('entrada','voz'); history.replaceState(null,'',target);
   signer.enter();
@@ -891,9 +1062,9 @@ try {
     refreshReference:getRow=>{refreshCorpusReference(getRow);signer?.refresh();}});
   signer=setupSigner({catalog,prepareAvatar,
     resetPlayer:()=>{if (mode==='sequence' && signer.active) {
-      select('signer','Voz a señas',true); status.textContent='Voz a señas';
+      select('signer','Español a LSA',true); status.textContent='Español a LSA';
     }},
-    playClip:({data,source})=>{openSequence(data,source,true);playing=true;runClock();}
+    playClip:({data,source},speed)=>{openSequence(data,source,true,speed);playing=true;runClock();}
   });
   byId('source-signer').disabled=false;
   byId('source-signer').onclick=()=>{if (signer.active) showDemo();else openSigner();};
@@ -913,6 +1084,10 @@ try {
   const exportTensors=setupBrowserTensorExport(byId('browser-tensor-export'));
   captureTensors.onclick=()=>{if (completedCapture) exportTensors([completedCapture]);};
   setupBrowserBatch(byId('browser-batch'),{createDetector:detector,onTensors:exportTensors,
+    onImport:document.body.hasAttribute('data-estudio-local') ? async (captures,onProgress,options)=>{
+      await submitBrowserBatchToStudio(captures,onProgress,options);
+      location.assign('/#source-title');
+    } : null,
     onStart(control){
       if (offlineRun) throw Error('Terminá la extracción del archivo abierto para iniciar el lote.');
       if (mode==='camera') showDemo('Cámara cerrada para extraer el lote.');
@@ -937,8 +1112,12 @@ try {
 
 if (initialRoute.get('diagnostico') === '1') {
   import('./mobile-diagnostics.mjs').then(({mountMobileDiagnostics})=>mountMobileDiagnostics({
-    anchor:byId('active-viewer').parentElement, video,
-    getAvatar:()=>byId('model').querySelector('.model3d-tool'), getState:()=>({mode,playing,epoch}),
+    anchor:byId('explorer-workspace'), video,
+    getAvatar:()=>byId('model').querySelector('.model3d-tool'),
+    getState:()=>({mode,playing,epoch,seekGeneration,sequenceSpeed,
+      sourceTimestampUs:mode==='sequence' ? frame?.timestamp_us : null}),
+    getSequence:()=>sequence,
+    subscribeSequenceStart(listener){avatarState.addEventListener('sequence-start',listener);},
     subscribeSamples(listener){sampleObservers.add(listener);return ()=>sampleObservers.delete(listener);},
   })).catch(error=>{status.textContent='No se pudo abrir el diagnóstico móvil. '+error.message;});
 }

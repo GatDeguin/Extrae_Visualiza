@@ -4,6 +4,21 @@ const FORMATS=['video/mp4;codecs=avc1','video/webm;codecs=vp8','video/webm','vid
 const MAX_DURATION_MS=55_000;
 const MAX_BYTES=64*1024**2;
 const CHUNK_MS=1000;
+export const WIFI_TAKE_JOB_KEY='lsa-wifi-utterance-job';
+
+export async function submitWifiTake(file,{signal,send=globalThis.fetch}={}) {
+  const response=await send('/api/wifi-utterance',{method:'POST',body:file,cache:'no-store',signal});
+  const job=await response.json().catch(()=>null);
+  if (!response.ok) {
+    const message=job?.error?.message ?? job?.error ?? job?.message;
+    const error=new Error(typeof message==='string' ? message : `El motor local devolvió ${response.status}.`);
+    error.status=response.status;
+    throw error;
+  }
+  if (typeof job?.id!=='string' || !/^[a-f0-9]{32}$/u.test(job.id) || job.state!=='queued')
+    throw Error('El motor local no devolvió un recibo de la toma válido.');
+  return job;
+}
 
 function liveVideoTrack(stream) {
   return stream?.getVideoTracks()?.find(track=>track.readyState==='live');

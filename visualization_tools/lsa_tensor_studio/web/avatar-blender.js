@@ -273,6 +273,7 @@ export function mountBlenderDetails(parts, placements, {instanceNails = true, fi
   const attachedParts = new Set();
   const nailGroups = new Map();
   const hairFringes = [];
+  const ears = [];
   const matrix = new Matrix4();
   let hairMap;
 
@@ -299,6 +300,7 @@ export function mountBlenderDetails(parts, placements, {instanceNails = true, fi
       if (part === 'Ear' && !Array.isArray(object.material)) {
         if (!materials.has(object.material)) materials.set(object.material, skinMaterial(object.material));
         object.material = materials.get(object.material);
+        ears.push(object);
       } else {
         object.material = Array.isArray(object.material)
           ? object.material.map(material => ownedCopy(material, materials))
@@ -350,6 +352,7 @@ export function mountBlenderDetails(parts, placements, {instanceNails = true, fi
   }
   return {
     names: [...attachedParts],
+    ears,
     dispose() {
       hairMap?.dispose();
       for (const hair of hairFringes) hair.geometry.dispose();
@@ -467,12 +470,16 @@ export function mountBlenderDeformer(part, fallback, limits, flipWinding = false
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>
           uniform vec4 lsaShoulders;
+          uniform vec3 lsaSocketLeft;
+          uniform vec3 lsaSocketRight;
           uniform mat3 lsaChestBasis;`)
         .replace('#include <defaultnormal_vertex>', `
           if (lsaShoulders.w > 0.0) {
             vec3 local = (position - lsaShoulders.xyz) * lsaChestBasis / lsaShoulders.w;
             float sideSign = sign(local.x);
-            vec3 d = vec3(abs(local.x) - 0.47, local.y + 0.065, local.z);
+            vec3 socket = local.x < 0.0 ? lsaSocketRight : lsaSocketLeft;
+            vec3 joint = (socket - lsaShoulders.xyz) * lsaChestBasis / lsaShoulders.w;
+            vec3 d = vec3(abs(local.x) - abs(joint.x), local.yz - joint.yz);
             vec3 border = smoothstep(vec3(0.075, 0.065, 0.13), vec3(0.27, 0.25, 0.31), abs(d));
             float weight = 0.94 * (1.0 - max(border.x, max(border.y, border.z)));
             vec3 rounded = lsaChestBasis * vec3(sideSign * (d.x + 0.095) * 1.8, d.y * 3.9, d.z * 6.3);

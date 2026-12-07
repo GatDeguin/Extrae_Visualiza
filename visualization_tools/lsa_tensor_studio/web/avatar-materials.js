@@ -242,11 +242,14 @@ export function eyeMaterial(side) {
   const pigment = {value: null};
   const hasPigment = {value: 0};
   const medialSign = {value: side === 0 ? -1 : side === 1 ? 1 : 0};
+  const lidLight = {value: 1};
   material.userData.avatarGaze = gaze.value;
   material.userData.avatarEyeMedial = medialSign.value;
+  material.userData.avatarLidLight = lidLight;
   material.customProgramCacheKey = () => 'lsa-optical-iris';
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, {lsaGaze: gaze, lsaPigment: pigment, lsaHasPigment: hasPigment, lsaEyeMedial: medialSign});
+    Object.assign(shader.uniforms, {lsaGaze: gaze, lsaPigment: pigment, lsaHasPigment: hasPigment,
+      lsaEyeMedial: medialSign, lsaLidLight: lidLight});
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vLsaEye;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLsaEye = uv;');
@@ -256,6 +259,7 @@ export function eyeMaterial(side) {
       uniform sampler2D lsaPigment;
       uniform float lsaHasPigment;
       uniform float lsaEyeMedial;
+      uniform float lsaLidLight;
     `).replace('#include <color_fragment>', `#include <color_fragment>
       float medial = smoothstep(-0.1, 0.7, vLsaEye.x * 2.0 * lsaEyeMedial);
       float corner = smoothstep(0.32, 0.52, abs(vLsaEye.x)) * mix(0.23, 0.59, medial);
@@ -274,7 +278,7 @@ export function eyeMaterial(side) {
       vec3 iris = mix(vec3(0.121, 0.079, 0.046), vec3(0.166, 0.106, 0.053), 0.46 * collarette) * grain;
       iris = mix(iris, vec3(0.023, 0.018, 0.015), smoothstep(0.81, 1.0, radius) * 0.94);
       iris = mix(vec3(0.008, 0.006, 0.005), iris, smoothstep(0.36 - edge, 0.36 + edge, radius));
-      diffuseColor.rgb *= mix(sclera, iris, coverage);
+      diffuseColor.rgb *= mix(sclera, iris, coverage) * lsaLidLight;
     `).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       // A broad lamp reflection sits on the curved surface, upstream of tone mapping.
       #if NUM_DIR_LIGHTS > 0
@@ -294,13 +298,15 @@ export function eyeMaterial(side) {
           lsaFacing = step(0.0, dot(lsaCornea, directionalLights[i].direction));
           lsaAim = dot(lsaReflected, directionalLights[i].direction);
           lsaHighlight = 0.098 * smoothstep(0.980, 0.999, lsaAim) + 0.019 * smoothstep(0.94, 0.995, lsaAim);
-          reflectedLight.directSpecular += directionalLights[i].color * lsaHighlight * lsaFacing;
+          reflectedLight.directSpecular += directionalLights[i].color * lsaHighlight * lsaFacing * lsaLidLight;
         }
         #pragma unroll_loop_end
       #endif
     `);
   };
-  return {material, gaze: gaze.value, setPigment(texture) {
+  return {material, gaze: gaze.value, setAperture(relativeOpening) {
+    lidLight.value = .61 + .39 * THREE.MathUtils.smoothstep(relativeOpening, .012, .14);
+  }, setPigment(texture) {
     pigment.value = texture;
     hasPigment.value = Number(Boolean(texture));
     material.userData.avatarIris = texture;

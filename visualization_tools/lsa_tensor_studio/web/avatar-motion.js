@@ -205,12 +205,13 @@ export function playAvatar({ frame, length, speed, readFrames, frameDuration, dr
       if (controller.signal.aborted) return;
       if (!present) lastDraw = now;
     }
-    const ended = advanced && current.index >= length - 1;
+    const ended = current.index >= length - 1;
     const drawBetween = hz => {
       if (!between || now - lastDraw < minInterpolationInterval / 2
         || !canDrawInterpolated({now, intervalMs:between, from:current, to:next, targetHz:hz})) return false;
       const blended = interpolateFrame(current, next, (now - started) / between);
-      if (blended === current) return false;
+      if (blended === current || blended.timestamp_us <= current.timestamp_us
+        || blended.timestamp_us >= next.timestamp_us) return false;
       draw(blended);
       lastDraw = now;
       return true;
@@ -219,6 +220,8 @@ export function playAvatar({ frame, length, speed, readFrames, frameDuration, dr
       present(now, hz => {
         if (!pendingRender) return drawBetween(hz);
         pendingRender = false;
+        // The source commit is exact, but the display can already be between samples.
+        if (!ended && drawBetween(hz)) return;
         draw(current);
         lastDraw = now;
       }, ended);

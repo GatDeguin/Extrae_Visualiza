@@ -39,12 +39,14 @@ function chestSupport(points) {
   }};
 }
 
-function armParts(points, side, span, motion, support) {
+function armParts(points, side, span, motion, support, status) {
   const start = HAND_STARTS[side], elbow = points[ELBOWS[side]];
-  const wrist = points[start] ?? points[WRISTS[side]], knuckleA = points[start+5], knuckleB = points[start+17];
+  // A pure rest pose draws with the fitted arm. Its invented surface must not change that fit.
+  const hand = status==='neutral' ? null : points[start];
+  const wrist = hand ?? points[WRISTS[side]], knuckleA = hand && points[start+5], knuckleB = hand && points[start+17];
   const palm = knuckleA && knuckleB && knuckleA.distanceTo(knuckleB);
   const width = clamp(motion?.width || palm || .24*span,.13*span,.40*span);
-  const wristSupported = !points[start] || support?.[0]!==false;
+  const wristSupported = !hand || support?.[0]!==false;
   const segments = [];
   function add(a,b,ta,tb,radius,supported) {
     if (a && b) segments.push({a,b,ta,tb,radius,supported,
@@ -56,7 +58,7 @@ function armParts(points, side, span, motion, support) {
     add(elbow,half,0,.5,.080*span,wristSupported);
     add(half,wrist,.5,1,.062*span,wristSupported);
   }
-  if (points[start]) {
+  if (hand) {
     for (const index of [5,9,17]) add(wrist,points[start+index],1,1,.142*width,
       wristSupported && support?.[index]!==false);
     for (let root=1; root<21; root+=4) {
@@ -67,7 +69,7 @@ function armParts(points, side, span, motion, support) {
       }
     }
   }
-  return {segments,wrist};
+  return {segments,wrist,held:status==='held' && Boolean(points[start])};
 }
 
 function torsoConstraints(chest, arms) {
@@ -211,12 +213,14 @@ function lengthLimit(a,b,change,span) {
   return clamp((change>0 ? upper-dz : dz-lower)/Math.abs(change),0,1);
 }
 
-function solve(points, motion, support, oldOffsets, priorOrder, previousOffsets, elapsed) {
+function solve(frame, points, motion, support, tracking, oldOffsets, priorOrder, previousOffsets, elapsed, faceClearance) {
   const chest=chestSupport(points);
   if (!chest) return null;
   const {span}=chest;
-  const arms=[0,1].map(side=>armParts(points,side,span,motion?.[side],support?.[side]));
+  const arms=[0,1].map(side=>armParts(points,side,span,motion?.[side],support?.[side],tracking?.[side]));
   const body=torsoConstraints(chest,arms);
+  const face=faceClearance?.(frame,points,arms,span);
+  if (face) for (const [side,rows] of face.entries()) body[side].push(...rows);
   const {rows,front}=opposingConstraints(...arms,priorOrder);
   const upper=[.17*span,.22*span,.17*span,.22*span];
   const floor=[-.09*span,-.13*span,-.09*span,-.13*span];
@@ -270,11 +274,11 @@ function solve(points, motion, support, oldOffsets, priorOrder, previousOffsets,
 }
 
 /** Render-only clearance. Original XY, masks and the rigid hand shape are retained. */
-export function createSigningContact() {
+export function createSigningContact(faceClearance) {
   let previous;
   return {
     reset() { previous=undefined; },
-    update(frame, points, motion, support) {
+    update(frame, points, motion, support, tracking) {
       const time=frame?.timestamp_us, slot=frame?.index??frame?.frame_index;
       const dt=time-(previous?.time??time), step=slot-previous?.slot;
       const sequential=frame?.playbackOnly && frame.time_valid!==false && dt>0 && dt<=135_000 && frame.segment_id===previous?.segment
@@ -282,8 +286,8 @@ export function createSigningContact() {
       const residual=sequential ? previous.offsets.map(v=>v*Math.exp(-dt/74_000)) : ZERO;
       const repeated=previous && (frame===previous.frame ||
         dt===0 && slot===previous.slot && frame.segment_id===previous.segment && frame.xy && frame.xy===previous.frame.xy);
-      const fit=repeated ? previous : solve(points,motion,support,residual,sequential?previous.front:0,
-        sequential?previous.offsets:null,dt/1e6);
+      const fit=repeated ? previous : solve(frame,points,motion,support,tracking,residual,sequential?previous.front:0,
+        sequential?previous.offsets:null,dt/1e6,faceClearance);
       previous=fit && Number.isFinite(time) && frame.time_valid!==false
         ? {...fit,frame,time,slot,segment:frame.segment_id} : undefined;
       if (!fit) return {positions:points,offsets:ZERO};

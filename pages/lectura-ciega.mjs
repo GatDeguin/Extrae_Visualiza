@@ -44,13 +44,22 @@ export function shuffleStimuli(stimuli) {
   return shuffled;
 }
 
+export function completePlayback(played,duration) {
+  if (!Number.isFinite(duration) || duration<=0 || !played.length) return false;
+  let covered=0;
+  for (let index=0;index<played.length;index++) {
+    covered+=Math.max(0,Math.min(duration,played.end(index))-Math.max(0,played.start(index)));
+  }
+  return duration-covered<=Math.min(.12,duration*.04);
+}
+
 function setupReader() {
   const $=id=>document.getElementById(id);
   const setup=$('session-select'), files=$('stimulus-files'), start=$('session-start');
   const reading=$('reading'), video=$('reading-video'), form=$('reading-response'), answer=$('reading-answer');
   const position=$('reading-position'), status=$('reading-status'), done=$('reading-done');
   const code=$('reader-code');
-  let stimuli=[],responses=[],url,readerCode=null;
+  let stimuli=[],responses=[],url,readerCode=null,playbackComplete=false;
 
   function releaseVideo() {
     video.pause();video.removeAttribute('src');video.load();
@@ -59,6 +68,7 @@ function setupReader() {
   }
   function present() {
     releaseVideo();
+    playbackComplete=false;
     form.reset();status.textContent='';
     position.textContent=`Estímulo ${responses.length+1} de ${stimuli.length}`;
     const {file,format}=stimuli[responses.length];
@@ -80,13 +90,16 @@ function setupReader() {
   video.onerror=()=>{
     if(url) status.textContent='Este navegador no pudo reproducir el video. Podés indicarlo en tu respuesta.';
   };
+  video.addEventListener('ended',()=>{
+    playbackComplete ||= completePlayback(video.played,video.duration);
+  });
   form.onsubmit=event=>{
     event.preventDefault();
     const response=answer.value.trim();
     if(!response){status.textContent='Escribí una respuesta antes de continuar.';answer.focus();return;}
     const {stimulus_id,video_sha256}=stimuli[responses.length];
     responses.push({stimulus_id,video_sha256,presentation:responses.length+1,response,
-      playback_observed:video.played.length>0});
+      playback_observed:video.played.length>0,playback_complete:playbackComplete});
     if(responses.length<stimuli.length){present();return;}
     releaseVideo();stimuli=[];files.value='';reading.hidden=true;done.hidden=false;status.textContent='';
     $('reading-finished').focus();

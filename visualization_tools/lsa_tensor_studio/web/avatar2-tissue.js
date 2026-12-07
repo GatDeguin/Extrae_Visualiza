@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three/three.module.min.js';
-import {bodyFrame, carpalDirection} from './body-anatomy.js';
+import {bodyFrame, carpalDirection, SHOULDER_FIT, thoraxFrame} from './body-anatomy.js';
 export {createArmTissue, MAX_MANUS_ARM_TISSUE} from './body-anatomy.js';
 
 const unit = value => Math.min(1, Math.max(0, value));
@@ -622,15 +622,19 @@ function scapulaGeometry() {
   return geometry;
 }
 
-function alignScapula(node, socket, acromion, shoulder, frame, elbow, span, sign) {
-  node.visible=Boolean(socket && frame && span>0);
+function alignScapula(node, socket, acromion, frame, elbow, span, sign) {
+  node.visible=Boolean(acromion && frame && span>0);
   if (!node.visible) return;
-  const elevation=elbow ? ease((trace(socket,elbow).normalize().dot(frame.y)+.55)/1.45) : 0;
-  const upper=shoulder.clone().addScaledVector(frame.x,sign*span*.196)
-    .addScaledVector(frame.y,-span*.01).addScaledVector(frame.z,-span*.125);
-  const lower=shoulder.clone().addScaledVector(frame.x,sign*span*(.18+.095*elevation))
-    .addScaledVector(frame.y,-span*(.365-.082*elevation)).addScaledVector(frame.z,-span*.147);
-  const along=trace(acromion,upper), down=trace(acromion,lower);
+  const direction=finite(elbow) ? trace(socket,elbow).normalize() : null;
+  const lift=direction ? ease((direction.dot(frame.y)+.866)/1.366) : 0;
+  const reach=direction ? ease(direction.dot(frame.z)) : 0;
+  // Estimated scapular motion about the fitted AC point. Rotate one blade
+  // per side to preserve its outline as the humerus lifts and reaches.
+  const turn = (medial, superior, anterior) => frame.x.clone().multiplyScalar(sign * medial * span)
+    .addScaledVector(frame.y, superior * span).addScaledVector(frame.z, anterior * span)
+    .applyAxisAngle(frame.z, sign * .30 * lift).applyAxisAngle(frame.x, -.12 * lift)
+    .applyAxisAngle(frame.y, sign * .095 * reach);
+  const along=turn(-.255,-.054,-.10), down=turn(-.271,-.405,-.124);
   const normal=vector().crossVectors(along,down).normalize().multiplyScalar(span*.024);
   node.matrix.makeBasis(along,down,normal).setPosition(acromion);
   node.matrixWorldNeedsUpdate=true;
@@ -642,12 +646,17 @@ function updateBody(body, points, shoulders, display, span, layers) {
   const shoulder = left && right ? between(left, right, .5) : null;
   const hips = lp && rp ? between(lp, rp, .5) : null;
   const armSpan = span > 0 ? span : left && right ? left.distanceTo(right) : 0;
-  const frame=shoulder && bodyFrame(trace(right,left),hips ? trace(hips,shoulder) : Y);
+  const frame=thoraxFrame(left,right,hips);
   const forward=frame?.z || FRONT;
-  const sternum=frame && shoulder.clone().addScaledVector(frame.y,armSpan*.054).addScaledVector(forward,armSpan*.106);
+  // Keep the earlier distal orientation guide so the change in the thorax
+  // basis does not rotate the radius, ulna, or their hand insertions.
+  const armFrame=shoulder && bodyFrame(trace(right,left),hips ? trace(hips,shoulder) : Y);
+  const sternum=frame && shoulder.clone().addScaledVector(frame.y,armSpan*SHOULDER_FIT.sternalVertical)
+    .addScaledVector(forward,armSpan*SHOULDER_FIT.sternalSagittal);
   if (layers.bones) {
     place(body.center.spine, hips, shoulder, armSpan * .053, .78);
-    const trunkCenter = hips && shoulder ? between(hips, shoulder, .57).addScaledVector(forward, armSpan * .091) : null;
+    const trunkCenter = sternum && (hips ? between(hips, shoulder, .57).addScaledVector(forward, armSpan * .091)
+      : sternum.clone().addScaledVector(frame.y, -armSpan * .34));
     place(body.center.sternum, trunkCenter, sternum, armSpan * .045, .62);
     place(body.center.pelvis, lp, rp, armSpan * .085, .81);
   }
@@ -656,12 +665,13 @@ function updateBody(body, points, shoulders, display, span, layers) {
     const knee = valid(25+side), ankle = valid(27+side), toe = valid(31+side);
     const socket=display && frame && finite(shoulders[side]) ? shoulders[side] : null;
     const sign=side===0 ? 1 : -1;
-    const acromion=socket?.clone().addScaledVector(frame.x,sign*armSpan*.012)
-      .addScaledVector(frame.y,armSpan*.052).addScaledVector(forward,-armSpan*.023);
+    const acromion=socket?.clone().addScaledVector(frame.x,sign*armSpan*SHOULDER_FIT.acromionLateral)
+      .addScaledVector(frame.y,armSpan*SHOULDER_FIT.acromionVertical)
+      .addScaledVector(forward,armSpan*SHOULDER_FIT.acromionSagittal);
     if (layers.bones) {
-      const medial=acromion ? sternum.clone().addScaledVector(frame.x,sign*armSpan*.033) : shoulder;
+      const medial=sternum?.clone().addScaledVector(frame.x,sign*armSpan*SHOULDER_FIT.sternalLateral);
       place(nodes.clavicle, medial, acromion || a, armSpan * .029, .81);
-      alignScapula(nodes.scapula,socket,acromion,shoulder,frame,elbow,armSpan,sign);
+      alignScapula(nodes.scapula,socket,acromion,frame,elbow,armSpan,sign);
       place(nodes.glenoide,acromion,socket,armSpan*.025,.79);
       place(nodes.femur, hip, knee, armSpan * .061, .84);
       place(nodes.shin, knee, ankle, armSpan * .049, .82);
@@ -682,7 +692,7 @@ function updateBody(body, points, shoulders, display, span, layers) {
     if (layers.tendons) place(nodes.achilles, knee && ankle ? between(knee, ankle, .69).addScaledVector(forward,-armSpan*.05) : null,
       ankle?.clone().addScaledVector(forward,-armSpan*.030), armSpan * .014, .65);
   });
-  return {forward, span:armSpan};
+  return {forward:armFrame?.z || FRONT, span:armSpan};
 }
 
 /**

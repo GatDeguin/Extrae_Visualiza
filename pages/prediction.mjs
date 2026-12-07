@@ -1,6 +1,11 @@
 import {validDigest} from './repos-train.mjs';
 import {hasAlphanumeric} from './subtitulos.mjs';
 
+const missingH553Evidence=new Map([
+  ['no_observed_points','La secuencia no contiene puntos H553 observados.'],
+  ['no_verified_intervals','La secuencia carece de intervalos temporales verificables.'],
+]);
+
 export function predictionText(result, source) {
   if (result?.schema==='lsa-h553-diagnostic/1')
     return diagnosticText(result,source,'Diagnóstico H553 importado');
@@ -27,7 +32,19 @@ export function predictionText(result, source) {
       || !validDigest(source.points_sha256) || result.points_sha256!==source.points_sha256
       || result.package_id!==source.package_id || result.frames!==source.frames)
     throw Error('La predicción corresponde a otra secuencia o versión de los tensores.');
+  if (result.task==='translation' && result.subtitle?.status==='clock_rejected') {
+    const {reason,before,after}=result.subtitle;
+    const parts=['Subtítulo omitido por el reloj'];
+    if (typeof reason==='string' && reason) parts.push(reason);
+    if (Number.isSafeInteger(before?.frame_index) && Number.isSafeInteger(after?.frame_index))
+      parts.push(`Corte entre los cuadros ${before.frame_index} y ${after.frame_index}.`);
+    if (result.text) parts.push(`Salida diagnóstica «${result.text}»`);
+    return parts.join(' · ');
+  }
   const label=result.task==='isolated_sign' ? 'Etiqueta experimental' : 'Hipótesis experimental en español';
+  const missing=missingH553Evidence.get(result.subtitle?.reason);
+  if (result.task==='translation' && result.subtitle?.status==='abstained' && missing)
+    return 'Subtítulo omitido · '+missing;
   if (result.task==='translation' && (result.subtitle?.status==='abstained' || !hasAlphanumeric(result.text)))
     return label+' · El modelo se abstuvo de generar un subtítulo.';
   return label+' · '+(result.text || 'El modelo no generó texto.')+
@@ -36,23 +53,47 @@ export function predictionText(result, source) {
 
 export function diagnosticText(result, source, label='Diagnóstico H553') {
   const pin=source?.h553_diagnostic;
+  const budget=result?.max_tokens;
   if (result?.schema!=='lsa-h553-diagnostic/1' || result.subtitle_status!=='withheld_unvalidated'
       || !['pin_sha256','checkpoint_sha256','spaces_sha256'].every(key=>validDigest(result[key]) && (!pin || result[key]===pin[key]))
+      || (budget!==undefined && (!Number.isInteger(budget) || budget<1 || budget>96))
+      || (pin && (pin.max_tokens??24)!==(budget??24))
       || !validDigest(result.points_sha256) || result.points_sha256!==source?.points_sha256
       || !validDigest(result.tensor_index_sha256) || result.tensor_index_sha256!==source?.tensor_index_sha256
       || result.package_id!==(source?.package_id ?? source?.id) || result.frames!==source?.frames
-      || typeof result.text!=='string' || !['eos','token_limit'].includes(result.stop))
+      || typeof result.text!=='string' || !['eos','token_limit','not_run'].includes(result.stop))
     throw Error('El diagnóstico difiere de la secuencia o del modelo fijado.');
-  if (result.status==='abstained' && !result.text)
-    return `${label} · El modelo se abstuvo.`;
+  if (result.stop==='not_run') {
+    const reason=missingH553Evidence.get(result.reason);
+    if (result.status!=='abstained' || result.text || !reason)
+      throw Error('La abstención H553 no corresponde al contrato de diagnóstico.');
+    return label+' · '+reason;
+  }
+  if (result.status==='abstained' && !result.text) {
+    const limit=budget===undefined?'de tokens':`de ${budget} tokens`;
+    const reason=result.stop==='token_limit'
+      ? `Alcanzó el límite ${limit} antes de cerrar el enunciado.`
+      : 'Cerró la secuencia sin texto alfanumérico.';
+    return `${label} · El modelo se abstuvo. ${reason}`;
+  }
   if (result.status==='candidate_text' && result.stop==='eos' && hasAlphanumeric(result.text))
     return `${label} · Salida experimental: ${result.text}`;
   throw Error('La salida H553 no corresponde al contrato de diagnóstico.');
 }
 
-export function h553DiagnosticPanel(form) {
+const h553Unavailable=new Map([
+  ['isolated_sign','Esta muestra es de señas aisladas. El diagnóstico de traducción requiere un enunciado completo.'],
+  ['partial_capture','La captura quedó incompleta.'],
+  ['missing_tensors','Este paquete contiene puntos. Generá sus tensores para evaluar el enunciado.'],
+  ['incompatible_spaces','La generación tensorial no es compatible con el modelo H553 configurado.'],
+  ['frame_limit','El diagnóstico H553 admite secuencias de 2 a 1.800 cuadros.'],
+]);
+
+export function h553DiagnosticPanel(form, onResult) {
   const input=form.querySelector('input'), status=form.querySelector('[role=status]');
   const submit=form.querySelector('button[type=submit]'), download=form.querySelector('[data-h553-export]');
+  const label=form.querySelector('label');
+  const version=form.querySelector('[data-h553-input-version]');
   let source, pending, receipt;
   download.onclick=()=>{
     if (!receipt) return;
@@ -78,13 +119,15 @@ export function h553DiagnosticPanel(form) {
     receipt=null;
     download.hidden=true;
     submit.disabled=true;
-    status.textContent='Ejecutando el modelo experimental sobre la secuencia completa…';
+    status.textContent='Verificando el soporte del enunciado para el diagnóstico H553…';
     try {
+      const inputSpec = {package_id:current.id, points_sha256:current.points_sha256,
+        tensor_index_sha256:current.tensor_index_sha256};
+      if (current.h553_diagnostic.tensor_selection === 'archived') inputSpec.tensor_selection = 'archived';
       const response=await fetch('/api/h553-diagnostic',{
         method:'POST',credentials:'same-origin',redirect:'error',signal:controller.signal,
         headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
-        body:JSON.stringify({package_id:current.id,points_sha256:current.points_sha256,
-          tensor_index_sha256:current.tensor_index_sha256}),
+        body:JSON.stringify(inputSpec),
       });
       const data=await response.json();
       if (!response.ok) throw Error(data.error?.message || 'No se pudo ejecutar el diagnóstico H553.');
@@ -92,6 +135,7 @@ export function h553DiagnosticPanel(form) {
       status.textContent=diagnosticText(data,current);
       receipt=data;
       download.hidden=false;
+      onResult?.(data);
     } catch (error) {
       if (pending===controller) status.textContent=error.message;
     } finally {
@@ -107,10 +151,19 @@ export function h553DiagnosticPanel(form) {
     receipt=null;
     source=next;
     input.value='';
-    status.textContent='';
+    const available=!!next?.h553_diagnostic;
+    const unavailable=h553Unavailable.get(next?.h553_diagnostic_unavailable);
+    if (version) {
+      const pin=next?.h553_diagnostic;
+      version.hidden=!available;
+      version.textContent=pin ? `Tensores ${next.tensor_index_sha256.slice(0,12)} · Pesos ${pin.checkpoint_sha256.slice(0,12)} · Límite ${pin.max_tokens??24} tokens` : '';
+    }
+    status.textContent=available && next.h553_diagnostic.tensor_selection === 'archived'
+      ? 'Se evaluará la generación archivada fijada en el enlace.' : unavailable ?? '';
     submit.disabled=false;
     download.hidden=true;
-    form.hidden=!next?.h553_diagnostic;
+    input.hidden=label.hidden=submit.hidden=!available;
+    form.hidden=!available && !unavailable;
   };
 }
 

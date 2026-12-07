@@ -3,6 +3,8 @@ import {openNativePose} from './corpus-native.mjs';
 import {readSequence} from './corpus-sequence.mjs';
 import {localDigest} from './local-digest.mjs';
 import {catalogCommit,revisions,validDigest} from './repos-train.mjs';
+import {decodePackedSequence,PACKED_SEQUENCE_FORMAT,PACKED_SEQUENCE_TYPE} from './packed-sequence.mjs';
+import {moneyNotationSignature} from './signer-money.mjs';
 
 // Token positions are only used for the historical isolated-label inspection.
 function words(text) {
@@ -24,6 +26,15 @@ const encoder=new TextEncoder();
 export const phraseDigest=text=>localDigest(encoder.encode(key(text)),'SHA-256');
 const fitRole = role=>['train','ajuste'].includes(role);
 
+function checkedTrackReview(value) {
+  const first=value?.first_frame, last=value?.last_frame, other=value?.other_complete_hands_frames;
+  if (value?.state!=='pending_track_attribution' || !['left','right'].includes(value.panel)
+      || !/^signer_[0-9]+$/u.test(value.track) || !validDigest(value.evidence_sha256)
+      || ![first,last,other].every(n=>Number.isSafeInteger(n) && n>=0)
+      || first>last || other>last-first+1) throw Error('La revisión de pista del repertorio es inválida.');
+  return value;
+}
+
 export function eligibleSign(row) {
   if (row.split!=='train' || !row.text?.trim()) return false;
   return row.dataset==='lsat' ? fitRole(row.local_role) :
@@ -32,24 +43,51 @@ export function eligibleSign(row) {
 
 export function buildSignIndex(entries) {
   // Callers put imported and locally extracted H553 ahead of remote poses.
-  const phrases=new Map(), labels=new Map();
+  const phrases=new Map(), labels=new Map(), money=new Map();
   for (const entry of entries) {
     if (!eligibleSign(entry.row)) continue;
     const bank=entry.row.dataset==='lsat' ? phrases : labels;
     const terms=key(entry.row.text);
-    if (terms && !bank.has(terms)) bank.set(terms,entry);
+    if (!terms || bank.has(terms)) continue;
+    bank.set(terms,entry);
+    if (bank!==phrases) continue;
+    const signature=moneyNotationSignature(terms);
+    if (signature) money.set(signature,money.has(signature)?null:entry);
   }
   const maxLabelWords=Math.max(1,...Array.from(labels.keys(),label=>label.split(' ').length));
-  return {phrases,labels,maxLabelWords};
+  return {phrases,labels,money,maxLabelWords};
 }
 
-export function matchCompleteUtterance(text,index) {
+export function matchCompleteUtterance(text,index,kind='all') {
   const full=key(text);
   if (!full) return null;
-  const phrase=index.phrases.get(full) || publishedPhrase(text,index.published);
+  const phrase=kind==='label' ? null : index.phrases.get(full) || publishedPhrase(text,index.published);
   if (phrase) return {type:'phrase',text,entry:phrase};
-  const label=index.labels.get(full);
+  const label=kind==='phrase' ? null : index.labels.get(full);
   return label ? {type:'label',text,entry:label} : {type:'missing',text};
+}
+
+export function availableMoneyNotation(text,index,kind='all') {
+  if (kind==='label' || matchCompleteUtterance(text,index,kind)?.entry) return null;
+  const suggestion=index.money?.get(moneyNotationSignature(key(text)));
+  return suggestion && !suggestion.trackReview ? suggestion : null;
+}
+
+const searchTokens=text=>canonicalText(text).toLocaleLowerCase('es')
+  .match(/[+−-]?\d+(?:[.,:/-]\d+)*|[\p{L}\p{M}]+|[^\s]/gu) || [];
+const searchOrder=new Intl.Collator('es');
+
+export function searchRepertoire(query,index,{kind='all',offset=0,limit=8}={}) {
+  const wanted=searchTokens(query);
+  const banks=kind==='phrase' ? [index.phrases] : kind==='label' ? [index.labels] : [index.phrases,index.labels];
+  const found=banks.flatMap(bank=>[...bank.values()]).filter(({row})=>{
+    if (!wanted.length) return true;
+    const tokens=searchTokens(row.text);
+    return tokens.some((token,start)=>token===wanted[0] && wanted.every((part,n)=>part===tokens[start+n]));
+  });
+  found.sort((a,b)=>searchOrder.compare(a.row.text,b.row.text));
+  const start=Math.min(offset,Math.max(0,Math.ceil(found.length/limit)-1)*limit);
+  return {total:found.length,start,entries:found.slice(start,start+limit)};
 }
 
 export function availableModalities(text,index) {
@@ -110,13 +148,18 @@ function verifiedFitRole(row,data,published) {
   throw Error('Incorporá primero un índice H553 de ajuste que acredite la referencia y sus huellas.');
 }
 
-function requirePlayableFrames(row,data) {
+function requireObservedFrames(data) {
   const {frames}=data;
   let observed=0;
   for (const frame of frames) {
     if (frame.points.some(([, , , ,usable=1])=>usable) && ++observed===2) break;
   }
   if (observed<2) throw Error('El H553 debe tener al menos dos cuadros con puntos observados.');
+}
+
+function requirePlayableFrames(row,data) {
+  requireObservedFrames(data);
+  const {frames}=data;
   const count=row.dataset==='lsat' ? row.catalog_frames : null;
   const original=videoVariants(row).some(v=>v.origin==='catalog' && v.sha256===data.source_video_sha256);
   if (!original || !Number.isSafeInteger(count) || count<2) return;
@@ -127,8 +170,8 @@ function requirePlayableFrames(row,data) {
 }
 
 export function createRepertoire(catalog, localStudio) {
-  const imported=new Map(), local=[], published=new Map();
-  let warning='';
+  const imported=new Map(), local=[], editorial=[], published=new Map();
+  let warning='', smallTranscription=false;
   async function load(signal) {
     await catalog.bank('lsa64');
     signal.throwIfAborted();
@@ -154,10 +197,11 @@ export function createRepertoire(catalog, localStudio) {
       }
     }
     if (localStudio) {
+      smallTranscription=false;
       try {
         const response=await fetch('/api/library',{signal});
         if (!response.ok) throw Error();
-        const {packages}=await response.json();
+        const {packages,editorial_references=[],small_transcription}=await response.json();
         const staged=[];
         for (const card of packages) {
           const info=card.library, dataset=({'LSA-T':'lsat',LSA64:'lsa64'})[info?.corpus];
@@ -167,8 +211,25 @@ export function createRepertoire(catalog, localStudio) {
           const row={...base,text:info.text,local_role:info.local_role};
           if (eligibleSign(row)) staged.push({row,packageId:card.id});
         }
+        const sealed=[];
+        if (editorial_references.length) {
+          const rows=await catalog.bank('lsat');
+          for (const card of editorial_references) {
+            const base=rows.get(card.clip_id);
+            if (base?.split!=='train' || base.source_video_sha256!==card.source_video_sha256 ||
+                !validDigest(card.points_sha256) || !validDigest(card.tensor_index_sha256) ||
+                typeof card.id!=='string' || !card.id || typeof card.text!=='string' || !card.text.trim() ||
+                base.text && base.text!==card.text || !Number.isSafeInteger(card.frames) || card.frames<2) continue;
+            const points={sha256:card.points_sha256,video:card.source_video_sha256,local_role:'ajuste'};
+            const trackReview=Object.hasOwn(card,'track_review') ? checkedTrackReview(card.track_review) : null;
+            sealed.push({row:{...base,text:card.text,local_role:'ajuste',point_sources:[points]},
+              packageId:card.id,editorial:{points,tensor:card.tensor_index_sha256,frames:card.frames},trackReview});
+          }
+        }
         signal.throwIfAborted();
         local.splice(0,local.length,...staged);
+        editorial.splice(0,editorial.length,...sealed);
+        smallTranscription=small_transcription===true;
       } catch (error) {
         if (signal.aborted) throw error;
         warnings.push('La biblioteca de la PC no está disponible.');
@@ -188,9 +249,12 @@ export function createRepertoire(catalog, localStudio) {
     }
     // A common greeting is directly selectable before attaching the corpus annotations.
     const example=publishedPhrase('¡Muchas gracias!',published);
-    const result=buildSignIndex([...imported.values(),...local,...native,...(example?[example]:[])]);
+    const pendingClips=new Map(editorial.filter(entry=>entry.trackReview).map(entry=>[entry.row.id,entry]));
+    const imports=[...imported.values()].map(entry=>pendingClips.get(entry.row.id) ?? entry);
+    const result=buildSignIndex([...imports,...editorial,...local,...native,...(example?[example]:[])]);
     result.published=published;
     result.phraseCount=new Set([...published.keys(),...Array.from(result.phrases.keys(),phraseDigest)]).size;
+    result.editorialCount=editorial.length;
     return result;
   }
   async function addFile(file,signal) {
@@ -213,9 +277,11 @@ export function createRepertoire(catalog, localStudio) {
     imported.set(reference.dataset+'/'+reference.id,{row:reference,data});
     return data.text;
   }
-  async function open(entry,signal) {
-    const {packageId}=entry;
+  async function open(entry,signal,{inspection=false}={}) {
+    const {packageId,editorial}=entry;
     let row=entry.row;
+    if (entry.trackReview && !inspection)
+      throw Error('La atribución a una pista está pendiente. Abrí la referencia para revisión.');
     if (entry.byDigest) {
       const source=(await catalog.bank('lsat')).get(row.id);
       signal.throwIfAborted();
@@ -225,14 +291,33 @@ export function createRepertoire(catalog, localStudio) {
     }
     let data=entry.data;
     if (packageId) {
-      const response=await fetch('/api/web-sequence?id='+encodeURIComponent(packageId),{signal});
+      const route=editorial ? '/api/signer-reference' : '/api/web-sequence';
+      const query=new URLSearchParams({id:packageId});
+      if (editorial) query.set('format',PACKED_SEQUENCE_FORMAT);
+      if (editorial && entry.trackReview) query.set('purpose','inspection');
+      const response=await fetch(route+'?'+query,{signal});
       if (!response.ok) throw Error('No se pudo abrir el H553 local de '+row.id+'.');
-      const raw=await response.json();
+      const contentType=response.headers?.get('Content-Type')?.split(';',1)[0];
+      const raw=editorial && contentType===PACKED_SEQUENCE_TYPE
+        ? decodePackedSequence(await response.arrayBuffer()) : await response.json();
       if (raw.package_id!==packageId || row.local_role && row.local_role!==raw.local_role)
         throw Error('El paquete o la partición local cambió desde que se abrió la biblioteca.');
+      if (editorial && (raw.points_sha256!==editorial.points.sha256 || raw.source_video_sha256!==editorial.points.video ||
+          raw.tensor_index_sha256!==editorial.tensor || raw.frames?.length!==editorial.frames || raw.text!==row.text ||
+          raw.word_sign_alignment!==null))
+        throw Error('La referencia editorial difiere del repertorio verificado.');
+      if (entry.trackReview) {
+        const returned=checkedTrackReview(raw.track_review);
+        if (Object.keys(entry.trackReview).some(key=>entry.trackReview[key]!==returned[key]))
+          throw Error('El informe de pista difiere del repertorio verificado.');
+      } else if (editorial && Object.hasOwn(raw,'track_review')) {
+        throw Error('El estado de revisión cambió. Volvé a abrir el repertorio.');
+      }
       data=readSequence(raw,row);
+      if (editorial) requireObservedFrames(data);
     }
     if (data) return {data,source:{...provenance(row),local_role:row.local_role ?? null,package_id:data.package_id,
+      ...(editorial ? {reference_kind:entry.trackReview?'track_review':'local_editorial'} : {}),
       points_sha256:data.points_sha256,source_video_sha256:data.source_video_sha256,native_points:553,source_format:'lsa-pages-sequence/1'}};
     try {data=await openNativePose(row,signal);}
     catch(error) {
@@ -244,5 +329,5 @@ export function createRepertoire(catalog, localStudio) {
       pose_git_sha1:row.pose_git_sha1 ?? null,source_format:row.dataset==='lsa64'?'npy':'pose-format/0.2',
       native_points:row.dataset==='lsa64'?75:543,clock:'nominal_fps'}};
   }
-  return {load,index,addFile,open,get warning(){return warning;}};
+  return {load,index,addFile,open,get warning(){return warning;},get smallTranscription(){return smallTranscription;}};
 }

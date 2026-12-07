@@ -22,6 +22,33 @@ export async function matchBrowserBatchOriginals(captures, originals, onProgress
   return captures.map(entry=>({entry,original:index.get(entry.sourceSha256)}));
 }
 
+export async function stageBrowserBatch(pairs, upload, onProgress) {
+  const items=[];
+  for (const [index,{entry,original}] of pairs.entries()) {
+    onProgress(index,pairs.length);
+    const capture=await upload(entry.blob,'browser_capture',`capture-${index+1}.json`);
+    const video_path=await upload(original,'video',original.name);
+    items.push({capture,video_path});
+  }
+  return {mode:'import_browser_batch',items};
+}
+
+export async function submitBrowserBatchToStudio(captures,onProgress,{signal}={}) {
+  const post=async (route,body,contentType)=>{
+    const response=await fetch(route,{method:'POST',headers:{'Content-Type':contentType},body,signal});
+    const result=await response.json();
+    if (!response.ok) throw Error(result.error || 'El Estudio no pudo aceptar el lote.');
+    return result;
+  };
+  const pairs=captures.map(entry=>({entry,original:entry.original}));
+  const payload=await stageBrowserBatch(pairs,async (body,kind,name)=>{
+    signal?.throwIfAborted();
+    const query=new URLSearchParams({kind,name});
+    return (await post(`/api/input?${query}`,body,'application/octet-stream')).path;
+  },onProgress);
+  return post('/api/start',JSON.stringify(payload),'application/json');
+}
+
 function button(label, action) {
   const node=document.createElement('button');
   node.type='button';
@@ -38,15 +65,16 @@ function downloadPart(entry) {
   setTimeout(()=>URL.revokeObjectURL(link.href),10000);
 }
 
-export function setupBrowserBatch(root,{createDetector,onStart,onEnd,onOpen,onTensors}) {
+export function setupBrowserBatch(root,{createDetector,onStart,onEnd,onOpen,onTensors,onImport}) {
   const get=field=>root.querySelector('#browser-batch-'+field);
   const files=get('files'),start=get('start'),stop=get('stop'),download=get('download');
   const status=get('status'),progress=get('progress'),results=get('results');
-  const tensors=get('tensors');
-  let active, archiveUrl;
+  const tensors=get('tensors'),send=get('send');
+  let active, archiveUrl, transfer;
   function sync() {
-    start.disabled=Boolean(active) || !files.files.length;
-    files.disabled=Boolean(active);
+    start.disabled=Boolean(active || transfer) || !files.files.length;
+    files.disabled=Boolean(active || transfer);
+    send.disabled=Boolean(active || transfer);
     stop.hidden=!active;
     stop.disabled=Boolean(active?.signal.aborted);
   }
@@ -59,7 +87,7 @@ export function setupBrowserBatch(root,{createDetector,onStart,onEnd,onOpen,onTe
   files.addEventListener('change',sync);
   stop.onclick=()=>{active?.abort();sync();};
   start.onclick=async()=>{
-    if (active) return;
+    if (active || transfer) return;
     const selection=[...files.files];
     if (!selection.length || selection.length>MAX_BATCH_FILES) {
       status.textContent=`Elegí entre 1 y ${MAX_BATCH_FILES} videos.`;
@@ -78,6 +106,8 @@ export function setupBrowserBatch(root,{createDetector,onStart,onEnd,onOpen,onTe
     clearArchive();
     tensors.hidden=true;
     tensors.onclick=null;
+    send.hidden=true;
+    send.onclick=null;
     const rows=selection.map(file=>{
       const row=document.createElement('li'),detail=document.createElement('span');
       detail.textContent='Pendiente';
@@ -144,6 +174,24 @@ export function setupBrowserBatch(root,{createDetector,onStart,onEnd,onOpen,onTe
       if (successes.length) {
         tensors.onclick=()=>onTensors(successes);
         tensors.hidden=false;
+        if (onImport) {
+          send.hidden=false;
+          send.onclick=async()=>{
+            if (active || transfer) return;
+            transfer=new AbortController();
+            sync();
+            try {
+              await onImport(successes,(index,total)=>{
+                status.textContent=`Preparando archivo ${index+1} de ${total} para el Estudio…`;
+              },{signal:transfer.signal});
+            } catch (error) {
+              if (!transfer.signal.aborted) status.textContent=error.message;
+            } finally {
+              transfer=undefined;
+              sync();
+            }
+          };
+        }
       }
       active=undefined;
       onEnd(controller);
@@ -152,6 +200,7 @@ export function setupBrowserBatch(root,{createDetector,onStart,onEnd,onOpen,onTe
   };
   window.addEventListener('pagehide',event=>{
     active?.abort();
+    transfer?.abort();
     if (!event.persisted) clearArchive();
   });
   sync();

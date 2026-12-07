@@ -11,9 +11,37 @@
   <link rel="stylesheet" href="./pages/studio.css">
 </head>
 <body>
-  <header><div class="bar"><a class="brand" href="./" aria-label="Extrae Visualiza, inicio"><span class="logomark" aria-hidden="true"></span>Extrae<span class="slash">/</span>Visualiza</a><a class="repo" href="https://github.com/GatDeguin/Extrae_Visualiza">Repositorio <span aria-hidden="true">↗</span></a></div></header>
+  <header>
+    <div class="bar explorer-bar"><a class="brand" href="./" aria-label="Extrae Visualiza, inicio"><span class="logomark" aria-hidden="true"></span>Extrae<span class="slash">/</span>Visualiza</a><a class="repo" href="https://github.com/GatDeguin/Extrae_Visualiza">Repositorio <span aria-hidden="true">↗</span></a></div>
+    <div class="signer-shell-bar">
+      <a class="signer-brand" data-studio-home href="./"><span class="signer-brand-mark"><svg aria-hidden="true"><use href="pages/studio-icons.svg#mark"></use></svg></span><span>Estudio LSA<small>SLT_LSA</small></span></a>
+      <button id="signer-menu" type="button" aria-expanded="false" aria-controls="signer-navigation">Menú</button>
+    </div>
+  </header>
+  <aside id="signer-navigation" class="signer-navigation" aria-label="Navegación del Estudio">
+    <nav>
+      <a href="./" data-studio-home><svg aria-hidden="true"><use href="pages/studio-icons.svg#home"></use></svg>Inicio</a>
+      <div data-studio-navigation hidden>
+        <p>Flujo técnico</p>
+        <a href="/#source-title"><svg aria-hidden="true"><use href="pages/studio-icons.svg#capture"></use></svg>Extracción</a>
+        <a href="/#tab-tensor"><svg aria-hidden="true"><use href="pages/studio-icons.svg#tensor"></use></svg>Compresión y almacenamiento</a>
+        <a href="/#archive-title"><svg aria-hidden="true"><use href="pages/studio-icons.svg#data"></use></svg>Consulta de datos</a>
+        <a href="/#module-lab"><svg aria-hidden="true"><use href="pages/studio-icons.svg#lab"></use></svg>Lab</a>
+        <a href="/#module-test"><svg aria-hidden="true"><use href="pages/studio-icons.svg#test"></use></svg>Test</a>
+      </div>
+      <p>Comunicación</p>
+      <a id="signer-nav-lsa" data-studio-navigation href="/#module-lsa-espanol" hidden><svg aria-hidden="true"><use href="pages/studio-icons.svg#captions"></use></svg>LSA a Español</a>
+      <a href="?entrada=voz" aria-current="page"><svg aria-hidden="true"><use href="pages/studio-icons.svg#avatar"></use></svg>Español a LSA</a>
+    </nav>
+    <div class="signer-navigation-profile" data-studio-navigation hidden><span><svg aria-hidden="true"><use href="pages/studio-icons.svg#local"></use></svg></span><div><strong>Estudio local</strong><small>PC y Wi-Fi privado</small></div></div>
+  </aside>
   <main>
     <div class="intro"><div><p class="eyebrow">Lengua de Señas Argentina</p><h1>Explorador de señas</h1></div><p>Explorá LSA-T y LSA64, abrí una captura o seguí tus movimientos en el avatar.</p></div>
+    <div class="signer-intro">
+      <nav aria-label="Ubicación"><a href="./" data-studio-home>Estudio</a><span aria-hidden="true">›</span><span>Comunicación</span></nav>
+      <h1 id="signer-title" tabindex="-1">Español a LSA</h1>
+      <p id="signer-intro-text">Escribí o dictá en español, revisá la frase y reproducí la referencia completa en Avatar 2.0.</p>
+    </div>
     <section class="source-workflow" aria-labelledby="sources-title">
       <h2 id="sources-title">Fuentes</h2>
       <div class="sources">
@@ -29,32 +57,6 @@
         </div>
       </div>
       <span id="status" role="status">Cargando el ejemplo…</span>
-    <section id="signer-panel" class="signer-panel" aria-labelledby="signer-title" hidden>
-      <div class="signer-heading">
-        <h3 id="signer-title">Del español al avatar</h3>
-        <button id="signer-back" type="button">Volver a las fuentes</button>
-      </div>
-      <p>Dictá o escribí en español. El avatar reproduce una secuencia completa de LSA-T o una seña aislada de LSA64 si la entrada coincide con una referencia del repertorio.</p>
-      <div class="signer-actions">
-        <button id="signer-mic" type="button" disabled>Dictar con micrófono</button>
-        <label>O elegir un audio <input id="signer-audio" type="file" accept="audio/*,.mp3,.wav,.m4a,.webm,.ogg" disabled></label>
-      </div>
-      <p id="signer-asr-note">La transcripción corre en este dispositivo. El primer uso de voz carga unos 55 MB. Podés dictar hasta 30 segundos por vez.</p>
-      <label for="signer-text">Texto en español</label>
-      <textarea id="signer-text" rows="2" placeholder="Por ejemplo, agua" aria-describedby="signer-asr-note"></textarea>
-      <div class="signer-actions">
-        <button id="signer-play" type="button" disabled>Reproducir señas</button>
-        <button id="signer-stop" type="button" disabled>Detener</button>
-        <label>Probar una referencia <select id="signer-example" disabled><option value="">Elegí una seña o frase</option></select></label>
-      </div>
-      <p id="signer-status" role="status"></p>
-      <button id="signer-recover" type="button" aria-controls="signer-repertoire" hidden>Abrir H553 de la referencia</button>
-      <ol id="signer-matches" aria-label="Cobertura de la transcripción"></ol>
-      <details id="signer-repertoire"><summary>Repertorio y secuencias locales</summary>
-        <p id="signer-sources"></p>
-        <label>Agregar secuencias H553 de Train <input id="signer-files" type="file" accept=".json,application/json" multiple disabled></label>
-      </details>
-    </section>
     <details id="corpus-panel" class="library">
       <summary>Explorar los corpus <span>LSA-T y LSA64</span></summary>
       <div class="filters">
@@ -89,22 +91,48 @@
       </details>
     </details>
     </section>
-    <div class="workspace">
+    <div class="workspace" id="explorer-workspace">
       <section id="active-viewer" class="viewer" aria-labelledby="viewer-title" tabindex="-1"><div class="viewer-head">
-        <h2 id="viewer-title">Visualización</h2>
-        <div class="transport"><button id="play" disabled>Reproducir</button><input id="seek" type="range" aria-label="Tiempo de reproducción" min="0" max="6" step=".01" value="0" disabled><output id="clock">0:00</output></div></div>
+        <h2 id="viewer-title">Visualización</h2><span id="signer-viewer-badge" class="signer-badge signer-viewer-badge">Vista previa</span>
+        <div class="transport"><button id="play" disabled>Reproducir</button><input id="seek" type="range" aria-label="Tiempo de reproducción" min="0" max="6" step=".01" value="0" disabled><output id="clock">0:00</output><output id="signer-duration" class="signer-duration" aria-label="Duración de la secuencia">0:00</output></div></div>
         <div id="avatar-workspace" class="avatar-workspace">
           <section id="avatar-source" aria-label="Avatar 2.0"><div id="model"></div></section>
         </div>
         <div id="sequence-controls" class="paging" hidden><button id="prior-frame" type="button">Cuadro anterior</button><output id="sequence-position"></output><button id="next-frame" type="button">Cuadro siguiente</button></div>
         <p id="caption" hidden></p><p id="clip-reference" hidden></p>
+        <button id="signer-customize" class="signer-customize" type="button" aria-controls="signer-appearance" hidden>Personalizar avatar</button>
         <div class="avatar-record">
           <label>Modo de grabación <select id="record-mode"><option value="captioned">Con subtítulos</option><option value="blind">Estímulo para lectura ciega</option></select></label>
           <button id="record-avatar" type="button">Grabar avatar</button>
           <button id="record-key" type="button" hidden disabled>Descargar clave privada del estímulo</button>
           <output id="record-status" role="status"></output>
         </div>
+        <details id="signer-avatar-options" class="signer-avatar-options">
+          <summary>Personalización y herramientas del avatar</summary>
+        </details>
       </section>
+      <aside id="signer-appearance" aria-label="Personalización del avatar" hidden>
+        <section class="signer-card" aria-labelledby="signer-appearance-title">
+          <header class="signer-card-heading"><h2 id="signer-appearance-title">Apariencia</h2></header>
+          <div id="signer-appearance-controls" class="signer-card-body"></div>
+          <div class="signer-card-body signer-appearance-actions">
+            <button id="signer-forest-look" type="button">Aplicar buzo verde bosque</button>
+          </div>
+        </section>
+        <section class="signer-card" aria-labelledby="signer-inspection-title">
+          <header class="signer-card-heading"><h2 id="signer-inspection-title">Inspección de movimiento</h2></header>
+          <div class="signer-card-body">
+            <p id="signer-observed-caption">Puntos observados en el cuadro de origen</p>
+            <dl class="signer-observed" aria-describedby="signer-observed-caption">
+              <div><dt>Mano izquierda</dt><dd id="signer-observed-left">—</dd></div>
+              <div><dt>Mano derecha</dt><dd id="signer-observed-right">—</dd></div>
+              <div><dt>Rostro</dt><dd id="signer-observed-face">—</dd></div>
+            </dl>
+            <div id="signer-appearance-tools"></div>
+            <button id="signer-appearance-back" type="button">Volver al repertorio</button>
+          </div>
+        </section>
+      </aside>
       <aside class="results" aria-labelledby="results-title">
         <h2 id="results-title">Resultados</h2>
         <section class="panel"><h3>Puntos de la captura</h3>
@@ -123,10 +151,12 @@
         <section id="camera-source-capture" class="panel" aria-labelledby="camera-source-title" hidden>
           <h3 id="camera-source-title">Video fuente de cámara</h3>
           <p>Guardá la toma sin audio en este dispositivo para recuperar los cuadros que MediaPipe pueda omitir en vivo.</p>
+          <video id="camera-source-preview" controls muted playsinline preload="metadata" aria-label="Vista previa de la toma grabada" hidden></video>
           <div class="source-actions">
             <button id="camera-source-record" type="button" disabled>Grabar video fuente</button>
             <button id="camera-source-download" type="button" hidden>Descargar video fuente</button>
             <button id="camera-source-open" type="button" hidden>Extraer todos los cuadros de la toma</button>
+            <button id="camera-source-submit" type="button" hidden>Enviar toma al módulo LSA a Español</button>
           </div>
           <p id="camera-source-status" role="status"></p>
         </section>
@@ -140,6 +170,7 @@
             <button id="browser-batch-stop" type="button" hidden>Cancelar lote</button>
             <a id="browser-batch-download" download="lsa-lote-h553.zip" hidden>Descargar ZIP H553</a>
             <button id="browser-batch-tensors" type="button" hidden>Generar tensores del lote</button>
+            <button id="browser-batch-send" type="button" hidden>Importar en Estudio</button>
           </div>
           <progress id="browser-batch-progress" aria-label="Avance del lote" hidden></progress>
           <p id="browser-batch-status" role="status"></p>
@@ -294,6 +325,119 @@
         </details>
       </aside>
     </div>
+    <section id="signer-panel" class="signer-panel" aria-labelledby="signer-title" hidden>
+      <section class="signer-card" aria-labelledby="signer-input-title">
+        <div class="signer-card-heading">
+          <h2 id="signer-input-title">Frase en español</h2>
+          <div class="signer-input-modes" role="group" aria-label="Entrada en español">
+            <button id="signer-mode-write" type="button" aria-pressed="false" aria-controls="signer-voice-actions">Escribir</button>
+            <button id="signer-mode-voice" type="button" aria-pressed="true" aria-controls="signer-voice-actions">Dictar</button>
+          </div>
+        </div>
+        <div class="signer-card-body">
+          <div id="signer-voice-actions">
+            <div class="signer-actions">
+              <button id="signer-mic" type="button" disabled>Dictar con micrófono</button>
+              <span id="signer-engine-label">Whisper Tiny</span>
+              <label id="signer-engine-field" hidden><span class="signer-visually-hidden">Motor de dictado</span>
+                <select id="signer-engine" aria-describedby="signer-asr-note">
+                  <option value="device">Whisper Tiny en este dispositivo</option>
+                  <option value="studio">Whisper Small en la PC</option>
+                </select>
+              </label>
+            </div>
+            <details id="signer-voice-settings">
+              <summary>Elegir archivo de audio</summary>
+              <label>O elegir un audio <input id="signer-audio" type="file" accept="audio/*,.mp3,.wav,.m4a,.webm,.ogg" disabled></label>
+            </details>
+            <p id="signer-asr-note">La transcripción corre en este dispositivo. El primer uso de voz carga unos 55 MB. Podés dictar hasta 30 segundos por vez.</p>
+            <details id="signer-audio-review" hidden>
+              <summary>Escuchar el último audio</summary>
+              <div class="signer-actions">
+                <audio id="signer-audio-preview" controls preload="metadata" aria-label="Último audio del dictado o archivo"></audio>
+                <button id="signer-audio-retry" type="button" disabled>Volver a transcribir</button>
+                <button id="signer-audio-compare" type="button" hidden disabled>Comparar con Whisper Small en la PC</button>
+              </div>
+              <p id="signer-audio-status" role="status" hidden></p>
+              <section id="signer-audio-alternative" class="signer-comparison" aria-labelledby="signer-comparison-title" hidden>
+                <h4 id="signer-comparison-title">Comparar transcripciones</h4>
+                <p>Los cambios están subrayados. Escuchá el audio para decidir qué texto conservar.</p>
+                <dl class="signer-comparison-texts">
+                  <div>
+                    <dt>Texto actual</dt>
+                    <dd id="signer-audio-current-text"></dd>
+                  </div>
+                  <div>
+                    <dt id="signer-audio-alternative-engine">Whisper Small en la PC</dt>
+                    <dd id="signer-audio-alternative-text"></dd>
+                  </div>
+                </dl>
+                <div class="signer-actions">
+                  <button id="signer-audio-keep-current" type="button" disabled>Conservar texto actual</button>
+                  <button id="signer-audio-use-alternative" type="button" disabled>Usar esta transcripción</button>
+                </div>
+              </section>
+            </details>
+          </div>
+          <label for="signer-text">Texto en español</label>
+          <textarea id="signer-text" rows="2" placeholder="Escribí o revisá la frase antes de reproducir"></textarea>
+          <div class="signer-actions">
+            <button id="signer-play" type="button" disabled>Reproducir señas</button>
+            <button id="signer-play-review" type="button" aria-describedby="signer-track-review" hidden>Reproducir pista para revisión</button>
+            <button id="signer-stop" type="button" disabled>Detener</button>
+            <label for="signer-speed">Velocidad de las señas
+              <select id="signer-speed" disabled>
+                <option value="1">1× · original</option>
+                <option value="0.75">0,75×</option>
+                <option value="0.5">0,5×</option>
+              </select>
+            </label>
+          </div>
+          <p id="signer-status" role="status"></p>
+        </div>
+      </section>
+      <section class="signer-card" aria-labelledby="signer-reference-title">
+        <div class="signer-card-heading">
+          <h2 id="signer-reference-title">Referencia del repertorio</h2>
+          <span id="signer-reference-kind" class="signer-badge" hidden></span>
+        </div>
+        <div class="signer-card-body">
+          <p id="signer-reference-empty">Las frases completas de LSA-T y las señas aisladas de LSA64 están disponibles según el repertorio activo.</p>
+          <p id="signer-track-review" class="signer-track-review" hidden></p>
+          <button id="signer-recover" type="button" aria-controls="signer-repertoire" hidden>Abrir H553 de la referencia</button>
+          <ol id="signer-matches" aria-label="Cobertura de la transcripción"></ol>
+          <button id="signer-save-request" type="button" hidden>Descargar consulta sin referencia</button>
+          <label>Probar una referencia <select id="signer-example" disabled><option value="">Elegí una seña o frase</option></select></label>
+          <details id="signer-search">
+            <summary>Buscar en el repertorio</summary>
+            <div class="signer-search-fields">
+              <label>Palabra o fragmento <input id="signer-query" type="search" placeholder="Por ejemplo, vacuna o $8.000" autocomplete="off" disabled></label>
+              <label>Tipo de referencia
+                <select id="signer-query-kind" disabled>
+                  <option value="phrase">Enunciados de LSA-T</option>
+                  <option value="label">Señas aisladas de LSA64</option>
+                  <option value="all">Todas las referencias</option>
+                </select>
+              </label>
+            </div>
+            <p id="signer-query-status" role="status"></p>
+            <ul id="signer-query-results" class="signer-query-results" aria-label="Referencias encontradas"></ul>
+            <div class="signer-actions" id="signer-query-pages" hidden>
+              <button id="signer-query-back" type="button">Anteriores</button>
+              <button id="signer-query-next" type="button">Siguientes</button>
+            </div>
+          </details>
+          <details id="signer-repertoire"><summary>Repertorio y secuencias locales</summary>
+            <p id="signer-sources"></p>
+            <label>Agregar secuencias H553 de Train <input id="signer-files" type="file" accept=".json,application/json" multiple disabled></label>
+          </details>
+        </div>
+      </section>
+      <div class="signer-return">
+        <a id="signer-return-lsa" href="/#module-lsa-espanol" hidden>Volver a LSA a Español</a>
+        <button id="signer-back" type="button">Volver a las fuentes</button>
+      </div>
+    </section>
     <details class="help"><summary>Calibración y rendimiento</summary>
       <p>Con una referencia visible en el mismo plano que la mano, indicá su longitud y marcá ambos extremos sobre la imagen. La escala en milímetros vale para ese plano y distancia de cámara.</p>
       <label>Longitud conocida (mm) <input id="reference-mm" type="number" min=".1" max="10000" step=".1" value="85.6" required></label>

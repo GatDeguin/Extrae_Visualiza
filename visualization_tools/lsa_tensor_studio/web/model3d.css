@@ -129,6 +129,19 @@
   .model3d-workspace.is-comparing { grid-template-columns: minmax(0, 1fr); }
   .model3d-reference img { height: min(42vh, 23rem); flex: none; }
 }
+.model3d-face-notice {
+  position:absolute;
+  z-index:2;
+  top:.55rem;
+  right:.55rem;
+  padding:.28rem .55rem;
+  border-radius:1rem;
+  background:#18382f;
+  color:#fff;
+  font-size:.72rem;
+  pointer-events:none;
+}
+
 .model3d-stage {
   position: relative;
   width: 100%;

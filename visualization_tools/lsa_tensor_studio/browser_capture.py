@@ -301,7 +301,7 @@ def _verify_original_file(native, video, before, stop):
         raise ValueError("El MP4 cambió durante la acreditación del reloj.")
 
 
-def _import_native_file(data, digest, video, root, progress, stop):
+def _import_native_file(data, digest, video, root, progress, stop, expected_video_sha256=None):
     native = _native_file_header(data)
     if video is None:
         raise ValueError("La captura nativa del navegador requiere --video con el archivo original MP4 o MOV.")
@@ -309,6 +309,8 @@ def _import_native_file(data, digest, video, root, progress, stop):
     if video.suffix.lower() not in (".mp4", ".mov") or not video.is_file():
         raise ValueError("La captura nativa del navegador requiere el archivo original MP4 o MOV.")
     before = video.stat()
+    if expected_video_sha256 is not None and expected_video_sha256 != native.source["sha256"]:
+        raise ValueError("El SHA-256 del original subido no coincide con el declarado por la captura del navegador.")
     if before.st_size != native.source["byte_size"] or packages.sha256(video) != native.source["sha256"]:
         raise ValueError("El tamaño o SHA-256 del MP4 no coincide con la captura del navegador.")
     verified = _verify_original_file(native, video, before, stop)
@@ -362,10 +364,13 @@ def import_verified_web_capture(path: Path, root: Path, proof: dict, *, progress
     return _write_native_file(native, digest, root, (frame for frame in verified), progress)
 
 
-def import_capture(path: Path, root: Path, *, video: Path | None = None, progress=lambda _: None, stop=None) -> Path:
+def import_capture(path: Path, root: Path, *, video: Path | None = None, progress=lambda _: None, stop=None,
+                   expected_capture_sha256=None, expected_video_sha256=None) -> Path:
     data, digest = browser_payload(path)
+    if expected_capture_sha256 is not None and expected_capture_sha256 != digest:
+        raise ValueError("El SHA-256 de la captura subida cambió. Volvé a subir la captura original.")
     if data["schema"] == NATIVE_FILE_SCHEMA:
-        return _import_native_file(data, digest, video, root, progress, stop)
+        return _import_native_file(data, digest, video, root, progress, stop, expected_video_sha256)
     if video is not None:
         raise ValueError("El formato histórico conserva sólo el reloj del navegador y no admite --video.")
     name, mode = data.get("name"), data.get("mode")

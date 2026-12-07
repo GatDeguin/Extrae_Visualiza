@@ -1,6 +1,7 @@
 import {validDigest} from './repos-train.mjs';
 
 const schema = 'lsa-h553-rgb-hand-evidence/1';
+const provenanceKinds = ['independent_automated_rgb_pair','bimanual_rgb_pair'];
 const sides = ['left','right'];
 const points = new Map([
   ['wrist',0], ['thumb_tip',4], ['index_tip',8], ['middle_tip',12], ['ring_tip',16], ['pinky_tip',20],
@@ -42,10 +43,10 @@ export function readRgbHandEvidence(data,sequence) {
   require(data.width===sequence.width && data.height===sequence.height,
     'Las dimensiones de la evidencia RGB difieren del video de la secuencia.');
   const provenance=data.provenance;
-  require(object(provenance) && provenance.kind==='independent_automated_rgb_pair'
+  require(object(provenance) && provenanceKinds.includes(provenance.kind)
     && validDigest(provenance.panel_sha256) && Array.isArray(provenance.review_sha256)
     && provenance.review_sha256.length===2 && provenance.review_sha256.every(validDigest)
-    && new Set(provenance.review_sha256).size===2,'Se requieren las huellas de dos revisiones RGB automatizadas distintas.');
+    && new Set(provenance.review_sha256).size===2,'Se requieren las huellas de dos revisiones RGB distintas.');
   require(Array.isArray(data.frames) && data.frames.length>0 && data.frames.length<=sequence.frames.length,
     'La evidencia RGB no contiene una selección válida de cuadros.');
 

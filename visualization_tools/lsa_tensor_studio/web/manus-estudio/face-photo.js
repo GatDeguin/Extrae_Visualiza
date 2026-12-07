@@ -72,6 +72,121 @@ export function installFacePhoto(surface, photo, detailed) {
   material.needsUpdate = true;
 }
 
+// Retain local skin variation from a cheek patch. Removing the broad colour
+// gradient avoids transferring facial features onto the ear or neck.
+export function skinContinuationMaps(pixels, size) {
+  const luma = new Float32Array(size * size);
+  for (let i = 0; i < luma.length; i++) {
+    const offset = i * 4;
+    luma[i] = pixels[offset] * .2126 + pixels[offset + 1] * .7152 + pixels[offset + 2] * .0722;
+  }
+  const color = new Uint8Array(pixels.length), relief = new Uint8Array(pixels.length);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      let sum = 0;
+      for (let v = y - 2; v <= y + 2; v++) {
+        for (let u = x - 2; u <= x + 2; u++) {
+          sum += luma[THREE.MathUtils.clamp(v, 0, size - 1) * size + THREE.MathUtils.clamp(u, 0, size - 1)];
+        }
+      }
+      const i = y * size + x, offset = i * 4;
+      const detail = THREE.MathUtils.clamp((luma[i] - sum / 25) / 9, -1, 1);
+      const border = Math.min(x, y, size - 1 - x, size - 1 - y);
+      const fade = THREE.MathUtils.smoothstep(border, 2, 10);
+      const tint = Math.round(255 + fade * (-5.5 + detail * 5));
+      const depth = Math.round(128 + fade * detail * 36);
+      color.fill(tint, offset, offset + 3);
+      relief.fill(depth, offset, offset + 3);
+      color[offset + 3] = relief[offset + 3] = 255;
+    }
+  }
+  return {color, relief};
+}
+
+export function createSkinContinuation(albedo, detailed) {
+  const image = albedo.image;
+  if (!image?.width || !image?.height || typeof document === 'undefined') return null;
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const context = canvas.getContext('2d', {willReadFrequently:true});
+  if (!context) return null;
+  let pixels;
+  try {
+    context.drawImage(image, image.width * .23, image.height * .44, image.width * .16, image.height * .14, 0, 0, size, size);
+    pixels = context.getImageData(0, 0, size, size).data;
+  } catch {
+    return null;
+  }
+  const maps = skinContinuationMaps(pixels, size);
+  function texture(data, space, name) {
+    const map = new THREE.DataTexture(data, size, size);
+    map.colorSpace = space;
+    map.magFilter = THREE.LinearFilter;
+    map.minFilter = THREE.LinearMipmapLinearFilter;
+    map.generateMipmaps = true;
+    map.name = name;
+    map.needsUpdate = true;
+    return map;
+  }
+  const color = texture(maps.color, THREE.SRGBColorSpace, 'Piel lateral · albedo');
+  const relief = detailed ? texture(maps.relief, THREE.NoColorSpace, 'Piel lateral · relieve') : null;
+  return {color, relief, dispose() { color.dispose(); relief?.dispose(); }};
+}
+
+export function installSkinContinuation(surface, palette, uv) {
+  const {geometry, material} = surface;
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  material.map = palette.color;
+  material.roughness = .59;
+  if (palette.relief) {
+    material.bumpMap = palette.relief;
+    material.bumpScale = .00031;
+  }
+  if (material.isMeshPhysicalMaterial) {
+    material.clearcoat = .035;
+    material.specularIntensity = .57;
+  }
+  material.needsUpdate = true;
+}
+
+export function installCraniumSkin(cranium, palette, faceUV, outline) {
+  const uv = new Float32Array(cranium.steps * outline.length * 2);
+  for (let row = 0; row < cranium.steps; row++) {
+    for (const [index, slot] of outline.entries()) {
+      const at = 2 * (row * outline.length + index);
+      // Fold-free projection from the frontal chart. The first row samples
+      // the neutral padded edge, where the front's atlas meets the cranium.
+      uv[at] = faceUV[2 * slot];
+      uv[at + 1] = row / (cranium.steps - 1);
+    }
+  }
+  installSkinContinuation(cranium.surface, palette, uv);
+}
+
+export function installBlenderHeadSkin(ears, neck, palette) {
+  const installed = new Set();
+  for (const ear of ears) {
+    if (installed.has(ear.geometry)) continue;
+    const positions = ear.geometry.getAttribute('position');
+    const uv = new Float32Array(positions.count * 2);
+    for (let i = 0; i < positions.count; i++) {
+      uv[2 * i] = .5 + .44 * positions.getX(i);
+      uv[2 * i + 1] = .5 + .44 * positions.getY(i);
+    }
+    installSkinContinuation(ear, palette, uv);
+    installed.add(ear.geometry);
+  }
+  if (!neck) return;
+  const {template} = neck;
+  const uv = new Float32Array(template.count * 2);
+  for (let i = 0; i < template.count; i++) {
+    uv[2 * i] = .5 + 2.1 * (.8 * template.getX(i) + .4 * template.getZ(i));
+    uv[2 * i + 1] = template.getY(i);
+  }
+  installSkinContinuation(neck.object, palette, uv);
+}
+
 export function createBrowGrain() {
   const width=256,height=40;
   const pixels=new Uint8Array(width*height*4);

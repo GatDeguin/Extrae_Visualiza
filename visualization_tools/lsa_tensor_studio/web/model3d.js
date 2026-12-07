@@ -7,20 +7,25 @@ import {LANDMARK_COUNT as COUNT, FACE_START as FACE, HAND_STARTS as HAND_OFFSETS
 import {digitTissue, palmPoseFeatures} from './hand-tissue.js';
 import {AXIS_Y, AXIS_Z, RING_STEPS, axisFrame, bodyProportions, fitBlenderArm, handClosure, midpoint,
   poseBody, profileAt, setSurface} from './body-anatomy.js';
-import {dentalArc, eyeSample, facialTissue, globeDepth, headEnvelope} from './face-anatomy.js';
+import {createFaceClearance, createFaceContinuity, createNeutralFace, dentalArc, eyeSample, facialTissue, globeDepth, headEnvelope} from './face-anatomy.js';
 import {createManusLOD} from './manus-lod.js';
 import {createAvatar2Anatomy} from './avatar2-tissue.js';
 import {AVATAR_WARDROBE, bindAvatarWardrobe} from './avatar2-wardrobe.js';
 import {createCollarFit} from './avatar-collar.js';
 import {createHandContinuity} from './hand-continuity.js';
 import {createSigningContact} from './manus-estudio/signing-contact.js';
-import {createBrowGrain, createFaceRefinement, installBrowGrain, installFacePhoto, loadFacePhoto}
+import {createBrowGrain, createFaceRefinement, createSkinContinuation, installBlenderHeadSkin,
+  installBrowGrain, installCraniumSkin, installFacePhoto, loadFacePhoto}
   from './manus-estudio/face-photo.js';
 
 export {projectFrame};
 export {elbowCurve, fitBlenderArm, poseBody} from './body-anatomy.js';
 export {palmAxes} from './hand-kinematics.js';
 export {mountGarment} from './avatar2-wardrobe.js';
+
+export function createAvatarSigningContact() {
+  return createSigningContact(createFaceClearance(FACE_TRIANGLES));
+}
 const ANATOMY = {
   body: 0xc6cfdd, garment: 0x648fa1, trousers: 0x486776, skin: 0xd4a28c,
   darkSkin: 0xb28373, brow: 0x66483f, nail: 0xe3b3a4,
@@ -58,6 +63,7 @@ const EXPRESSION_COLUMNS = 25;
 const EYE_ROWS = 7;
 const MOUTH_ROWS = 5;
 const LID_ROWS = 3;
+const MIN_RELATIVE_OPENING = 0.0001;
 const TOOTH_BOUNDARIES = [.09,.205,.345,.5,.655,.795,.91];
 const TOOTH_COLUMNS = 5;
 
@@ -128,10 +134,15 @@ function createControls(container) {
   const stage = node('div', 'model3d-stage');
   const notice = node('div', 'model3d-empty', 'Abrí un cuadro con puntos para animar el avatar.');
   notice.setAttribute('role', 'status');
+  const fitNotice = node('span', 'model3d-fit-notice', 'Encuadrando la seña…');
+  fitNotice.hidden = true;
+  fitNotice.setAttribute('role', 'status');
+  const faceNotice = node('span', 'model3d-face-notice', 'Rostro sin seguimiento · pose retenida');
+  faceNotice.hidden = true;
   const selection = node('div', 'model3d-selection');
   selection.hidden = true;
   selection.setAttribute('role', 'status');
-  stage.append(notice, selection);
+  stage.append(notice, selection, fitNotice, faceNotice);
   const foot = node('div', 'model3d-foot');
   const evidence = node('span', 'model3d-evidence', 'Profundidad relativa por región');
   foot.append(evidence, node('span', 'model3d-hint', 'Arrastrá para girar · Mayús para mover · rueda para zoom'));
@@ -176,7 +187,7 @@ function createControls(container) {
   workspace.append(stage,reference);
   root.append(toolbar, workspace, foot);
   container.replaceChildren(root);
-  return {root, toolbar, stage, notice, selection, evidence, mode, reset, threeQuarter, profile,
+  return {root, toolbar, stage, notice, fitNotice, faceNotice, selection, evidence, mode, reset, threeQuarter, profile,
     fitTake, takeStatus, layers, inputs, benchmark, performanceReport};
 }
 
@@ -203,6 +214,7 @@ function createAppearance(toolbar) {
   };
   const fabric = select('Vestuario', AVATAR_WARDROBE.map(({id,label}) => [id,label]));
   fabric.setAttribute('aria-label','Vestuario');
+  fabric.parentElement.dataset.appearancePrimary = 'wardrobe';
   const tint = field('Color de prenda', node('input'));
   Object.assign(tint,{type:'color',value:'#ffffff'});
   const resetTint = action('Restablecer color');
@@ -211,11 +223,15 @@ function createAppearance(toolbar) {
   const roughness = slider('Rugosidad de tela',.25,1,.75);
   const detail = slider('Detalle de tela',0,1.7,1);
   const light = select('Iluminación', [['studio','Estudio'],['soft','Estudio suave'],['raking','Lateral']]);
+  light.parentElement.dataset.appearancePrimary = 'light';
+  const quality = select('Calidad', [['adaptive','Adaptativa'],['detail','Detalle alto']]);
+  quality.parentElement.dataset.appearancePrimary = 'quality';
   const hands = select('Manos', [['manus','Piel detallada'],['sculpt','Escultura anatómica']]);
   const skin = select('Tono de piel', ['Original','Intermedio claro','Intermedio oscuro','Oscuro']
     .map((label,index)=>[String(index),label]));
   const backdrop = select('Fondo', AVATAR_BACKGROUNDS);
   backdrop.setAttribute('aria-label','Fondo');
+  backdrop.parentElement.dataset.appearancePrimary = 'background';
   const backdropColor = field('Color del fondo', node('input'));
   backdropColor.type = 'color';
   const backdropImage = field('Imagen de fondo', node('input'));
@@ -230,7 +246,7 @@ function createAppearance(toolbar) {
   status.setAttribute('role','status');
   status.hidden = true;
   panel.append(status);
-  return {fabric,tint,resetTint,roughness,detail,light,hands,skin,status,backdrop,backdropColor,backdropImage,backdropStatus};
+  return {fabric,tint,resetTint,roughness,detail,light,quality,hands,skin,status,backdrop,backdropColor,backdropImage,backdropStatus};
 }
 
 function mean(points) {
@@ -386,7 +402,7 @@ export function createRig(scene) {
   const colors = new Float32Array(478 * 3);
   for (let i = 0; i < 478; i++) new THREE.Color(ANATOMY.skin).toArray(colors, i * 3);
   faceSurface.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  const faceBack = tube(face, 12, FACE_OVAL.length, skin);
+  const faceBack = tube(face, 12, FACE_OVAL.length, solid(ANATOMY.skin));
   const scalp = mesh(face, makeScalp(), solid(ANATOMY.hair, 0.72, 'hair'));
   const bunGeometry = new THREE.SphereGeometry(1, 32, 22);
   const bunVerts = bunGeometry.attributes.position, fiber = new THREE.Vector3();
@@ -584,11 +600,12 @@ export function sampleFaceOpening(contour, opposite, up, count = EXPRESSION_COLU
     const t = index / (count - 1);
     const upper = top.getPoint(t), lower = bottom.getPoint(t);
     const height = upper.clone().sub(lower).dot(vertical);
-    if (height <= 0) {
+    const open = height > width * MIN_RELATIVE_OPENING;
+    if (!open) {
       upper.lerp(lower, 0.5);
       lower.copy(upper);
     }
-    return {upper, lower, height: Math.max(0, height), taper: Math.sin(Math.PI * t)};
+    return {upper, lower, height: open ? height : 0, taper: Math.sin(Math.PI * t)};
   });
   const aperture = Math.max(...columns.map(column => column.height)) / width;
   return {columns, width, aperture, center, normal, horizontal, vertical};
@@ -608,16 +625,20 @@ function openingPatch(patch, opening, rows, offset, bulge, globe=false) {
   const {columns, center, horizontal, vertical, normal, width} = opening;
   const uv = patch.object.geometry.attributes.uv;
   const vertices = [];
+  // A closed column must collapse throughout its depth as well as in the face plane.
+  const relief = columns.map(column => THREE.MathUtils.smoothstep(column.height / width, 0, .05) * column.taper);
   for (let row = 0; row < rows; row++) {
     const t = row / (rows - 1);
-    for (const column of columns) {
+    const curvature = bulge * Math.sin(Math.PI * t);
+    for (let index = 0; index < columns.length; index++) {
+      const column = columns[index];
       const point = column.lower.clone().lerp(column.upper, t);
       if (uv) {
         const delta = point.clone().sub(center);
         uv.setXY(vertices.length, delta.dot(horizontal) / width, delta.dot(vertical) / width);
       }
       const depth=globe ? globeDepth(opening,point) : 0;
-      vertices.push(point.addScaledVector(normal, depth + width * (offset + bulge * Math.sin(Math.PI * t) * column.taper)));
+      vertices.push(point.addScaledVector(normal, depth + width * (offset + relief[index] * curvature)));
     }
   }
   if (uv) uv.needsUpdate = true;
@@ -721,7 +742,7 @@ export function poseFace(rig, points, showIris, tiedHair=false, capture=null) {
     for (const pair of rig.ears) for (const ear of pair) ear.visible = false;
   }
   const lips = sampleFaceOpening(INNER_LIP.map(index => face[index]), 10, orientation?.y || AXIS_Y);
-  if (lips && lips.aperture > .033) openingPatch(rig.mouth, lips, MOUTH_ROWS, -.012, -.095);
+  if (lips?.aperture > 0) openingPatch(rig.mouth, lips, MOUTH_ROWS, -.012, -.095);
   else rig.mouth.object.visible = false;
   poseTeeth(rig.teeth,lips,tissue,width,false);
   poseTeeth(rig.lowerTeeth,lips,tissue,width,true);
@@ -743,9 +764,10 @@ function poseEye(eye, face, side, showIris, orientation,capture) {
   const {gaze,radius}=eyeSample(eye.sight,observed,capture?.timestamp_us,capture?.segment_id,showIris);
   opening.globeRadius=radius;
   eye.shade.gaze.set(...(gaze || [0, 0, 0]));
+  eye.shade.setAperture(opening.aperture);
   poseLid(eye.upper, opening, true);
   poseLid(eye.lower, opening, false);
-  if (opening.aperture <= .052) {
+  if (opening.aperture <= 0) {
     eye.white.object.visible = false;
     return;
   }
@@ -753,7 +775,8 @@ function poseEye(eye, face, side, showIris, orientation,capture) {
 }
 
 export function attachBlenderAnatomy(rig, parts, mountBlenderDeformer, digitParts) {
-  const shirt = {lsaShoulders: {value: new THREE.Vector4(0, 0, 0, 0)}, lsaChestBasis: {value: new THREE.Matrix3()}};
+  const shirt = {lsaShoulders: {value: new THREE.Vector4(0, 0, 0, 0)}, lsaChestBasis: {value: new THREE.Matrix3()},
+    lsaSocketLeft: {value: new THREE.Vector3()}, lsaSocketRight: {value: new THREE.Vector3()}};
   const torso = mountBlenderDeformer(parts.get('Torso'), rig.torso.surface, [0, 1], true, shirt);
   const neck = mountBlenderDeformer(parts.get('Neck'), rig.neck.surface, [0, 1]);
   const arms = rig.limbs.map(({spec, shape, sleeve}) => spec.arm ? {
@@ -1399,16 +1422,30 @@ function disposeScene(scene, overlay) {
   overlay.texture.dispose();
 }
 
-export async function createModel3D(container, {takeSource = () => null} = {}) {
+export async function createModel3D(container, {takeSource = () => null, canonicalFace, renderNeutralFace = () => false} = {}) {
   const controls = createControls(container);
   let renderer, raster;
-  const webglCanvas = document.createElement('canvas');
-  const options = {antialias:true,alpha:false,powerPreference:'high-performance'};
-  try {
-    const context = webglCanvas.getContext('webgl2',options);
-    if (context) renderer = new THREE.WebGLRenderer({canvas:webglCanvas,context,...options});
-  } catch (error) {
-    console.warn('Se activó el renderizado por CPU.',error);
+  let softwareGL = false;
+  const renderPreference = new URLSearchParams(window.location.search).get('render');
+  if (renderPreference !== 'cpu') {
+    const webglCanvas = document.createElement('canvas');
+    const options = {antialias:true,alpha:false,powerPreference:'high-performance'};
+    try {
+      const context = webglCanvas.getContext('webgl2',options);
+      if (context) {
+        const identity = context.getExtension('WEBGL_debug_renderer_info');
+        const device = identity ? context.getParameter(identity.UNMASKED_RENDERER_WEBGL) || '' : '';
+        if (/swiftshader/i.test(device) && renderPreference !== 'webgl') {
+          // The existing rasterizer sustains playback when SwiftShader draws on the CPU.
+          context.getExtension('WEBGL_lose_context')?.loseContext();
+        } else {
+          renderer = new THREE.WebGLRenderer({canvas:webglCanvas,context,...options});
+          softwareGL = /swiftshader|llvmpipe|softpipe|software rasterizer/i.test(device);
+        }
+      }
+    } catch (error) {
+      console.warn('Se activó el renderizado por CPU.',error);
+    }
   }
   if (!renderer) {
     const {createCanvasRenderer} = await import('./manus-estudio/avatar-raster.js');
@@ -1419,10 +1456,6 @@ export async function createModel3D(container, {takeSource = () => null} = {}) {
   controls.root.dataset.renderer = raster ? 'cpu' : 'webgl2';
   const compact = window.matchMedia('(max-width: 700px), (pointer: coarse)').matches;
   const initialPixelRatio = Math.min(window.devicePixelRatio || 1, compact ? 1.25 : 1.75);
-  const gl = renderer.getContext?.();
-  const identity = gl?.getExtension('WEBGL_debug_renderer_info');
-  const softwareGL = Boolean(identity && /swiftshader|llvmpipe|softpipe|software rasterizer/i.test(
-    gl.getParameter(identity.UNMASKED_RENDERER_WEBGL) || ''));
   controls.root.dataset.renderDevice = raster ? 'cpu' : softwareGL ? 'software-webgl2' : 'webgl2';
   renderer.setPixelRatio(initialPixelRatio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1502,7 +1535,7 @@ export async function createModel3D(container, {takeSource = () => null} = {}) {
     draw();
   },listeners);
   let blender = null, eyePigment = null, browGrain = null, presentHands = null;
-  let facePhotoStarted = false, facePhoto = null;
+  let facePhotoStarted = false, facePhoto = null, headSkin = null;
   controls.root.dataset.faceSurface = 'procedural';
   function activateFacePhoto() {
     if (facePhotoStarted) return;
@@ -1512,6 +1545,11 @@ export async function createModel3D(container, {takeSource = () => null} = {}) {
       if (!photo || life.signal.aborted) return;
       facePhoto = photo;
       installFacePhoto(rig.faceSurface,photo,detailed);
+      headSkin = createSkinContinuation(photo.albedo,detailed);
+      if (headSkin) {
+        installCraniumSkin(rig.faceBack,headSkin,photo.uv,FACE_OVAL);
+        if (blender) installBlenderHeadSkin(blender.ears,rig.blenderAnatomy?.neck,headSkin);
+      }
       if (detailed) rig.faceRefinement = createFaceRefinement(rig.faceSurface,FACE_TRIANGLES,
         new Set([...INNER_LIP,...OUTER_LIP,...EYELIDS.flat()]),FACE_OVAL);
       controls.root.dataset.faceSurface = detailed && photo.relief ? 'photo-relief' : 'photo';
@@ -1528,16 +1566,30 @@ export async function createModel3D(container, {takeSource = () => null} = {}) {
   let positions = Array(COUNT).fill(null);
   let framingPositions = positions;
   let takeBounds = null, takeScan = null;
+  const takeSize = new THREE.Vector3();
+  const takeCache = new WeakMap();
   const derivatives = createPoseDerivatives();
   const continuity = createHandContinuity();
-  const signingContact = createSigningContact();
+  const neutralFace = canonicalFace && createNeutralFace(canonicalFace);
+  const estimateFace = points => renderNeutralFace() && neutralFace?.(points);
+  const headContinuity = createFaceContinuity(estimateFace);
+  let headCapture = null;
+  let headHeld = false;
+  let headNeutral = false;
+  const signingContact = createAvatarSigningContact();
   let handTracking = ['absent','absent'];
   let sourceReference = null, referenceProjection = null;
   let observations = positions;
   let renderQuality = 1, budgetFrames = 0, frameCost = 0, playbackLag = 1, lastUpdate = null;
   let presentationHz = raster || softwareGL ? 30 : 60;
   controls.root.dataset.presentationHz=String(presentationHz);
-  const displayQuality = () => !frame?.playbackOnly ? 1 : softwareGL ? Math.min(.62,renderQuality) : renderQuality;
+  let highDetailPlayback = false;
+  appearance.quality.addEventListener('change',()=>{
+    highDetailPlayback = appearance.quality.value==='detail';
+    draw();
+  },listeners);
+  const displayQuality = () => !frame?.playbackOnly || highDetailPlayback ? 1
+    : softwareGL ? Math.min(.62,renderQuality) : renderQuality;
   function syncResolution() {
     if (raster) return;
     const quality=displayQuality();
@@ -1577,7 +1629,10 @@ export async function createModel3D(container, {takeSource = () => null} = {}) {
     const avatar = controls.mode.value === 'avatar';
     const framing = avatar ? framingPositions : positions;
     const observed = framing.filter((point, index) => point && visibleSlot(index, controls.layers));
-    if (avatar && takeBounds) bbox.copy(takeBounds);
+    if (avatar && takeBounds) {
+      bbox.copy(takeBounds);
+      takeBounds.getSize(takeSize);
+    }
     else if (observed.length) bbox.setFromPoints(observed);
     else return;
     bbox.getCenter(target);
@@ -1620,6 +1675,7 @@ export async function createModel3D(container, {takeSource = () => null} = {}) {
       takeScan.abort();
       takeScan = null;
       controls.fitTake.textContent = 'Encuadrar toma';
+      controls.fitNotice.hidden = true;
       takeStatus('Encuadre cancelado.');
     }
     if (clear) {
@@ -1632,33 +1688,44 @@ export async function createModel3D(container, {takeSource = () => null} = {}) {
   function signingPose(frame, projected, track, contact) {
     const motion = applyHandMotion({...frame, hand_motion:frame.avatar_derivative.hands}, projected);
     const visual = track.update(frame, motion.positions, projected, motion.hands);
-    return {visual, fitted:contact.update(frame, visual.positions, visual.motion, visual.contactSupport)};
+    return {visual, fitted:contact.update(frame, visual.positions, visual.motion, visual.contactSupport, visual.status)};
   }
 
-  controls.fitTake.addEventListener('click', async () => {
-    if (takeScan) return cancelTakeFit();
-    let source;
-    try {
-      source = takeSource();
-    } catch (error) {
-      takeStatus(error.message);
+  async function fitTakeSource(source, {signal, automatic = false} = {}) {
+    if (automatic && (controls.mode.value !== 'avatar' || yaw || pitch || zoom !== 1 || takeBounds)) return;
+    if (!source?.count) throw new Error('Abrí una toma guardada con puntos para encuadrarla.');
+    signal?.throwIfAborted();
+    const cachedTake = automatic && source.identity ? takeCache.get(source.identity) : null;
+    if (cachedTake && cachedTake.profile === source.profile) {
+      takeBounds = cachedTake.bounds;
+      fit();
+      draw();
+      takeStatus(`Encuadre frontal fijo para ${source.count} cuadros.`);
       return;
     }
-    if (!source?.count) return takeStatus('Abrí una toma guardada con puntos para encuadrarla.');
+    cancelTakeFit();
     const scan = new AbortController();
+    const abort = () => scan.abort(signal.reason);
+    signal?.addEventListener('abort', abort, {once:true});
     takeScan = scan;
     const analysis = createPoseDerivatives();
     const track = createHandContinuity();
-    const contact = createSigningContact();
+    const headTrack = createFaceContinuity(estimateFace);
+    const contact = createAvatarSigningContact();
     const envelope = new THREE.Box3();
     controls.fitTake.textContent = 'Cancelar encuadre';
+    controls.fitNotice.hidden = !automatic;
     takeStatus(`Midiendo ${source.count} cuadros para fijar el encuadre…`);
     try {
-      // The studio transport allows at most 16 frames per request. Yield after
-      // each block so the same pass stays cancellable on in-memory imports.
+      // Studio requests are limited to 16 frames, and the in-memory scan also
+      // yields once the current slice has spent a frame budget on analysis.
+      let nextYield = 0;
       for (let start = 0; start < source.count; start += 16) {
         const end = Math.min(start + 16, source.count);
-        await new Promise(resolve => setTimeout(resolve, 0));
+        if (performance.now() >= nextYield) {
+          await new Promise(resolve => setTimeout(resolve, 0));
+          nextYield = performance.now() + 8;
+        }
         if (scan.signal.aborted) return;
         const frames = await source.readFrames(start, end, scan.signal);
         if (scan.signal.aborted) return;
@@ -1669,25 +1736,39 @@ export async function createModel3D(container, {takeSource = () => null} = {}) {
           const prepared = analysis.prepare(sample, source, source.adjustProfile);
           const projected = projectFrame(prepared, 'avatar').positions;
           const {fitted} = signingPose(prepared, projected, track, contact);
+          const displayed = headTrack.update({...prepared, playbackOnly:true}, fitted.positions);
           // Allow both the displayed rig and its measured landmark overlay.
           for (const point of projected) if (point) envelope.expandByPoint(point);
-          for (const point of fitted.positions) if (point) envelope.expandByPoint(point);
+          for (const point of displayed.positions) if (point) envelope.expandByPoint(point);
         }
       }
       if (scan.signal.aborted) return;
       if (envelope.isEmpty()) throw new Error('La toma no contiene puntos para encuadrar.');
       takeBounds = envelope;
+      if (automatic && source.identity) takeCache.set(source.identity,{profile:source.profile,bounds:envelope});
       yaw = pitch = 0;
       fit();
       draw();
       takeStatus(`Encuadre frontal fijo para ${source.count} cuadros.`);
     } catch (error) {
-      if (!scan.signal.aborted) takeStatus(`No se pudo encuadrar la toma. ${error.message}`);
+      if (!scan.signal.aborted) throw error;
     } finally {
+      signal?.removeEventListener('abort', abort);
       if (takeScan === scan) {
         takeScan = null;
         controls.fitTake.textContent = 'Encuadrar toma';
+        controls.fitNotice.hidden = true;
+        if (scan.signal.aborted) takeStatus('');
       }
+    }
+  }
+
+  controls.fitTake.addEventListener('click', async () => {
+    if (takeScan) return cancelTakeFit();
+    try {
+      await fitTakeSource(takeSource());
+    } catch (error) {
+      takeStatus(`No se pudo encuadrar la toma. ${error.message}`);
     }
   }, listeners);
 
@@ -1695,17 +1776,28 @@ export async function createModel3D(container, {takeSource = () => null} = {}) {
     if (blocked) return;
     syncResolution();
     const ratio = canvasWidth / canvasHeight;
+    const sinYaw = Math.sin(yaw), cosYaw = Math.cos(yaw);
+    const sinPitch = Math.sin(pitch), cosPitch = Math.cos(pitch);
+    let depthHalf = 0;
+    if (controls.mode.value === 'avatar' && takeBounds) {
+      // Orthographic framing uses the projection of the take envelope onto
+      // the screen axes. Depth extends the clip planes in a frontal view.
+      const horizontal = Math.abs(cosYaw) * takeSize.x + Math.abs(sinYaw) * takeSize.z;
+      const forward = Math.abs(sinYaw) * takeSize.x + Math.abs(cosYaw) * takeSize.z;
+      const vertical = Math.abs(cosPitch) * takeSize.y + Math.abs(sinPitch) * forward;
+      viewHeight = Math.max(.08, Math.max(vertical,horizontal/ratio) * 1.24);
+      depthHalf = (Math.abs(cosPitch) * forward + Math.abs(sinPitch) * takeSize.y) / 2;
+    }
     const half = viewHeight / zoom / 2;
     camera.left = -half * ratio;
     camera.right = half * ratio;
     camera.top = half;
     camera.bottom = -half;
-    const distance = Math.max(viewHeight * 2.7, 0.65);
-    camera.position.copy(target).add(new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch),
-      Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(distance));
+    const distance = Math.max(viewHeight * 2.7, .65, depthHalf + .08);
+    camera.position.copy(target).add(new THREE.Vector3(sinYaw * cosPitch, sinPitch, cosYaw * cosPitch).multiplyScalar(distance));
     camera.lookAt(target);
-    camera.near = Math.max(.0001,distance-3*viewHeight-.2);
-    camera.far = distance+3*viewHeight+1.6;
+    camera.near = Math.max(.0001,distance-Math.max(3*viewHeight+.2,depthHalf+.08));
+    camera.far = distance+Math.max(3*viewHeight+1.6,depthHalf+.08);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     const viewLighting=lighting.forView(camera);
@@ -1757,9 +1849,13 @@ export async function createModel3D(container, {takeSource = () => null} = {}) {
     const showFace = mode === 'avatar' || mode === 'face';
     rig.body.visible = hasPoints && controls.layers.body && ['pose', 'avatar'].includes(mode);
     rig.face.visible = hasPoints && controls.layers.face && showFace;
+    controls.faceNotice.hidden = !rig.face.visible || !(headHeld || headNeutral);
+    const faceNotice = headNeutral
+      ? 'Rostro neutro · expresión sin seguimiento' : 'Rostro sin seguimiento · pose retenida';
+    if (!controls.faceNotice.hidden && controls.faceNotice.textContent !== faceNotice) controls.faceNotice.textContent = faceNotice;
     if (rig.face.visible && positions[FACE+10] && positions[FACE+152]) activateFacePhoto();
     rig.refineFace = mode === 'face';
-    const faceSize = showFace ? poseFace(rig, positions, controls.layers.iris, controls.layers.tiedHair,frame)
+    const faceSize = showFace ? poseFace(rig, positions, controls.layers.iris, controls.layers.tiedHair,headCapture)
       : {width: 0, height: 0, chin: null};
     // Draw the very same distal forearm in close-up. Its end ring and the
     // palm then share the orientation and width used by the complete avatar.
@@ -1826,7 +1922,7 @@ export async function createModel3D(container, {takeSource = () => null} = {}) {
     controls.evidence.textContent = showFace
       ? missingDepth ? faceLabel+' · profundidad parcial o ausente'
         : faceLabel+' · profundidad relativa por región'
-      : handView() ? 'Mano articulada · puntos observados en el plano de la captura'
+      : handView() ? 'Mano articulada'
         : localSpace ? 'Coordenadas estimadas en el espacio local de la región' : 'Cuerpo · proyección de la captura';
     if(handMesh.value==='manus' && (handView() || mode==='avatar')){
       const visible=rig.handModels.filter(h=>h.group.visible);
@@ -1838,7 +1934,8 @@ export async function createModel3D(container, {takeSource = () => null} = {}) {
       if (count) controls.evidence.textContent += ' · '+count+' puntos reconstruidos';
       for (const [side,status] of handTracking.entries()) {
         if (!rig.handModels[side].group.visible) continue;
-        const note = {held:'pose retenida',partial:'dedos retenidos',recovering:'recuperando seguimiento'}[status];
+        const note = {held:'pose retenida',partial:'dedos retenidos',recovering:'recuperando seguimiento',
+          neutral:'postura de descanso sin seguimiento'}[status];
         if (note) controls.evidence.textContent += ` · Mano ${side ? 'derecha' : 'izquierda'}: ${note}`;
       }
     }
@@ -1887,6 +1984,7 @@ export async function createModel3D(container, {takeSource = () => null} = {}) {
     if (!frame) {
       cancelTakeFit(true);
       continuity.reset();
+      headContinuity.reset();
       signingContact.reset();
       selected = null;
       structure = null;
@@ -1939,6 +2037,20 @@ export async function createModel3D(container, {takeSource = () => null} = {}) {
       delete controls.root.dataset.depthCorrection;
     }
     controls.root.dataset.handTracking = handTracking.join(',');
+    headCapture = frame;
+    headHeld = false;
+    headNeutral = false;
+    if (mode === 'avatar' || mode === 'face') {
+      const visual = headContinuity.update(frame,positions,sourceReference,observations);
+      positions = visual.positions;
+      headCapture = visual.capture;
+      headHeld = visual.held;
+      headNeutral = Boolean(visual.neutral);
+      if (headNeutral) framingPositions = [...framingPositions.slice(0,FACE), ...positions.slice(FACE,HAND_OFFSETS[0]),
+        ...framingPositions.slice(HAND_OFFSETS[0])];
+    } else headContinuity.reset();
+    controls.root.toggleAttribute('data-face-held',headHeld);
+    controls.root.toggleAttribute('data-face-neutral',headNeutral);
     rig.handModels.forEach((h,i)=>{h.motion=hands?.[i]; h.appearance=frame?.hand_surface?.[i]});
     const head = controls.mode.value === 'face' ? midpoint(positions[FACE + 10], positions[FACE + 152]) : null;
     if (head) {
@@ -1974,9 +2086,7 @@ export async function createModel3D(container, {takeSource = () => null} = {}) {
     background.resize(canvasWidth,canvasHeight);
     renderer.setSize(canvasWidth, canvasHeight, false);
     if (wasHidden && positions.some(Boolean)) fit();
-    else if (controls.mode.value === 'avatar' && takeBounds) {
-      viewHeight = fitHeight(takeBounds.getSize(new THREE.Vector3()));
-    } else if (controls.mode.value==='face' && faceFit && ready) {
+    else if (controls.mode.value==='face' && faceFit && ready) {
       viewHeight=Math.max(faceFit.height,faceFit.width/(canvasWidth/canvasHeight));
     } else if (handView() && handAnchor && ready) {
       const reach = Math.max(0,...positions.filter(Boolean).map(point=>point.distanceTo(handAnchor)));
@@ -2179,6 +2289,7 @@ export async function createModel3D(container, {takeSource = () => null} = {}) {
     const facialParts = [eyePigment && 'Iris', rig.authoredBrows.every(Boolean) && 'Brow'].filter(Boolean);
     controls.root.dataset.blenderParts = [...attachBlenderAnatomy(rig, parts, mountBlenderDeformer, DIGIT_PARTS),
       ...blender.names, ...facialParts].join(',');
+    if (headSkin) installBlenderHeadSkin(blender.ears,rig.blenderAnatomy?.neck,headSkin);
     wardrobe.attachAuthored();
     applyAvatarSkinTone(scene,Number(skinTone.value));
     draw();
@@ -2189,7 +2300,20 @@ export async function createModel3D(container, {takeSource = () => null} = {}) {
   });
   return {
     update: applyFrame,
+    resetHandHistory() {
+      continuity.reset();
+      signingContact.reset();
+    },
     cancelTakeFit,
+    fitTakeSource,
+    applyForestLook() {
+      const fields = [[appearance.fabric, 'buzo', 'change'], [appearance.tint, '#78b46c', 'input'],
+        [lightSelect, 'soft', 'change'], [backdrop, 'studio', 'change']];
+      for (const [control, value, event] of fields) {
+        control.value = value;
+        control.dispatchEvent(new Event(event));
+      }
+    },
     presentationRate:()=>presentationHz,
     recordingCanvas(){recording??=document.createElement('canvas');render();return recording;},
     releaseRecordingCanvas(){recording=null;},
@@ -2208,6 +2332,15 @@ export async function createModel3D(container, {takeSource = () => null} = {}) {
       if (angle === 'perfil') controls.profile.click();
       if (angle === 'tres-cuartos') controls.threeQuarter.click();
     },
+    prepareSigningView() {
+      const face = controls.inputs.face;
+      if (!face.checked) {
+        face.checked = true;
+        face.dispatchEvent(new Event('change'));
+      }
+      cancelTakeFit(true);
+      ready = false;
+    },
     usesRelations: () => controls.layers.links,
     resize,
     dispose() {
@@ -2222,6 +2355,7 @@ export async function createModel3D(container, {takeSource = () => null} = {}) {
       disposeScene(scene, overlay);
       eyePigment?.dispose();
       browGrain?.dispose();
+      headSkin?.dispose();
       renderer.dispose();
       controls.root.remove();
     },
