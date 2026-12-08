@@ -89,8 +89,8 @@
       "sha256": "ef9579a26604a1512b47beb2897933b3739d302016acdfb95d9e7707f98042a5"
     },
     "pages/datasets/signer-lsat.json": {
-      "bytes": 12195,
-      "sha256": "a0266c1dedaa7b6d293bd5a3de7e9ba0f7b7afff4fca4f3e23f1c7dd055e99b5"
+      "bytes": 12033,
+      "sha256": "dc1594e4a05a32887077abb2c38f1cb7a03bc5fbb8c81ed9918e013d3d477951"
     },
     "pages/evaluacion.html": {
       "bytes": 2030,
@@ -189,8 +189,8 @@
       "sha256": "1c1a175e30dccc2cbac287885020a4f67002ec8a695fb9a7de2f40b030db9e27"
     },
     "pages/signer-repertoire.mjs": {
-      "bytes": 17311,
-      "sha256": "0b10d70b79faa779df41867335114e2522f1bb760b35ea011f8e33a02a75786f"
+      "bytes": 18165,
+      "sha256": "3d55e2c83819a86ab3b5578f20ab3638265854bc63f46392e5cdc655782d640d"
     },
     "pages/signer-retrieval.mjs": {
       "bytes": 5190,
@@ -660,6 +660,13 @@
       "bytes": 338908,
       "sha256": "e2b5ee6bccd38fd6d8a2428546b83c5f2426d84b152ef82be8055556e3b40eb6"
     }
+  },
+  "hotfix": {
+    "base_release": "db37f2da2200f7f165654f28fce9d3380fcf60b9",
+    "files": [
+      "pages/datasets/signer-lsat.json",
+      "pages/signer-repertoire.mjs"
+    ]
   },
   "schema": "lsa-pages-release/1",
   "source_revision": "ed57d1f0b7d5eb86a20089f8f90c7a8a57caabc1"

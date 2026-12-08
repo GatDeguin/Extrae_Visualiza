@@ -26,6 +26,11 @@ const encoder=new TextEncoder();
 export const phraseDigest=text=>localDigest(encoder.encode(key(text)),'SHA-256');
 const fitRole = role=>['train','ajuste'].includes(role);
 
+// This released reference awaits signer-track adjudication.
+function requiresSignerTrackReview(clipId) {
+  return clipId==='noticias-en-lengua-de-senas-argentina-resumen-semanal-07032021_288';
+}
+
 function checkedTrackReview(value) {
   const first=value?.first_frame, last=value?.last_frame, other=value?.other_complete_hands_frames;
   if (value?.state!=='pending_track_attribution' || !['left','right'].includes(value.panel)
@@ -46,6 +51,7 @@ export function buildSignIndex(entries) {
   const phrases=new Map(), labels=new Map(), money=new Map();
   for (const entry of entries) {
     if (!eligibleSign(entry.row)) continue;
+    if (entry.row.dataset==='lsat' && requiresSignerTrackReview(entry.row.id) && !entry.trackReview) continue;
     const bank=entry.row.dataset==='lsat' ? phrases : labels;
     const terms=key(entry.row.text);
     if (!terms || bank.has(terms)) continue;
@@ -133,7 +139,8 @@ export function matchSigns(text,index) {
 function publishedPhrase(text,entries) {
   if (!text.trim() || !entries?.size) return null;
   const id=entries.get(phraseDigest(text));
-  return id ? {byDigest:true,row:{id,text,dataset:'lsat',local_role:'ajuste',split:'train'}} : null;
+  return id && !requiresSignerTrackReview(id)
+    ? {byDigest:true,row:{id,text,dataset:'lsat',local_role:'ajuste',split:'train'}} : null;
 }
 
 function verifiedFitRole(row,data,published) {
@@ -190,7 +197,7 @@ export function createRepertoire(catalog, localStudio) {
               typeof row[1]!=='string' || !/^[a-z0-9_-]+$/u.test(row[1]) || staged.has(row[0])) throw Error();
           staged.set(row[0],row[1]);
         }
-        for (const [hash,id] of staged) published.set(hash,id);
+        for (const [hash,id] of staged) if (!requiresSignerTrackReview(id)) published.set(hash,id);
       } catch(error) {
         if (signal.aborted) throw error;
         warnings.push('No se pudo cargar el índice de frases completas.');
@@ -261,6 +268,9 @@ export function createRepertoire(catalog, localStudio) {
     const raw=JSON.parse(await file.text());
     if (raw.schema!=='lsa-pages-sequence/1' || !['lsa64','lsat'].includes(raw.dataset))
       throw Error('Elegí una secuencia H553 exportada de LSA64 o LSA-T con su referencia.');
+    if (raw.dataset==='lsat' && requiresSignerTrackReview(raw.id) &&
+        !editorial.some(entry=>entry.row.id===raw.id && entry.trackReview))
+      throw Error('La atribución de esta referencia está pendiente. Abrila para revisión desde el Estudio.');
     const row=(await catalog.bank(raw.dataset)).get(raw.id);
     const data=readSequence(raw,row);
     if (row.split!=='train') throw Error('Se requiere una referencia de Train.');
@@ -278,9 +288,10 @@ export function createRepertoire(catalog, localStudio) {
     return data.text;
   }
   async function open(entry,signal,{inspection=false}={}) {
-    const {packageId,editorial}=entry;
+    const {packageId,editorial:sealedReference}=entry;
     let row=entry.row;
-    if (entry.trackReview && !inspection)
+    if ((entry.trackReview && !inspection) ||
+        (row.dataset==='lsat' && requiresSignerTrackReview(row.id) && !(editorial.includes(entry) && entry.trackReview)))
       throw Error('La atribución a una pista está pendiente. Abrí la referencia para revisión.');
     if (entry.byDigest) {
       const source=(await catalog.bank('lsat')).get(row.id);
@@ -291,33 +302,33 @@ export function createRepertoire(catalog, localStudio) {
     }
     let data=entry.data;
     if (packageId) {
-      const route=editorial ? '/api/signer-reference' : '/api/web-sequence';
+      const route=sealedReference ? '/api/signer-reference' : '/api/web-sequence';
       const query=new URLSearchParams({id:packageId});
-      if (editorial) query.set('format',PACKED_SEQUENCE_FORMAT);
-      if (editorial && entry.trackReview) query.set('purpose','inspection');
+      if (sealedReference) query.set('format',PACKED_SEQUENCE_FORMAT);
+      if (sealedReference && entry.trackReview) query.set('purpose','inspection');
       const response=await fetch(route+'?'+query,{signal});
       if (!response.ok) throw Error('No se pudo abrir el H553 local de '+row.id+'.');
       const contentType=response.headers?.get('Content-Type')?.split(';',1)[0];
-      const raw=editorial && contentType===PACKED_SEQUENCE_TYPE
+      const raw=sealedReference && contentType===PACKED_SEQUENCE_TYPE
         ? decodePackedSequence(await response.arrayBuffer()) : await response.json();
       if (raw.package_id!==packageId || row.local_role && row.local_role!==raw.local_role)
         throw Error('El paquete o la partición local cambió desde que se abrió la biblioteca.');
-      if (editorial && (raw.points_sha256!==editorial.points.sha256 || raw.source_video_sha256!==editorial.points.video ||
-          raw.tensor_index_sha256!==editorial.tensor || raw.frames?.length!==editorial.frames || raw.text!==row.text ||
+      if (sealedReference && (raw.points_sha256!==sealedReference.points.sha256 || raw.source_video_sha256!==sealedReference.points.video ||
+          raw.tensor_index_sha256!==sealedReference.tensor || raw.frames?.length!==sealedReference.frames || raw.text!==row.text ||
           raw.word_sign_alignment!==null))
         throw Error('La referencia editorial difiere del repertorio verificado.');
       if (entry.trackReview) {
         const returned=checkedTrackReview(raw.track_review);
         if (Object.keys(entry.trackReview).some(key=>entry.trackReview[key]!==returned[key]))
           throw Error('El informe de pista difiere del repertorio verificado.');
-      } else if (editorial && Object.hasOwn(raw,'track_review')) {
+      } else if (sealedReference && Object.hasOwn(raw,'track_review')) {
         throw Error('El estado de revisión cambió. Volvé a abrir el repertorio.');
       }
       data=readSequence(raw,row);
-      if (editorial) requireObservedFrames(data);
+      if (sealedReference) requireObservedFrames(data);
     }
     if (data) return {data,source:{...provenance(row),local_role:row.local_role ?? null,package_id:data.package_id,
-      ...(editorial ? {reference_kind:entry.trackReview?'track_review':'local_editorial'} : {}),
+      ...(sealedReference ? {reference_kind:entry.trackReview?'track_review':'local_editorial'} : {}),
       points_sha256:data.points_sha256,source_video_sha256:data.source_video_sha256,native_points:553,source_format:'lsa-pages-sequence/1'}};
     try {data=await openNativePose(row,signal);}
     catch(error) {
