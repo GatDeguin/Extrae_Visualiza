@@ -109,8 +109,8 @@
       "sha256": "3e188f584d699667425548e1d90a4a3ea46076e4e55d694edc28c2b6005aed75"
     },
     "pages/lectura-ciega.mjs": {
-      "bytes": 5520,
-      "sha256": "da44187c3aa798a9464667d957563128cc30086601c2d416216a60781193a368"
+      "bytes": 6000,
+      "sha256": "b67663f2eef19cb417c2386928b28d756f5055e1b9cbfeb2c3a150597f8cb01c"
     },
     "pages/live-avatar-clock.mjs": {
       "bytes": 3925,
@@ -662,10 +662,9 @@
     }
   },
   "hotfix": {
-    "base_release": "db37f2da2200f7f165654f28fce9d3380fcf60b9",
+    "base_release": "6e65086f57011f94e3b5d6add4d26318213ebdee",
     "files": [
-      "pages/datasets/signer-lsat.json",
-      "pages/signer-repertoire.mjs"
+      "pages/lectura-ciega.mjs"
     ]
   },
   "schema": "lsa-pages-release/1",

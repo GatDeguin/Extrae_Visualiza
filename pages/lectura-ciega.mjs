@@ -59,6 +59,7 @@ function setupReader() {
   const reading=$('reading'), video=$('reading-video'), form=$('reading-response'), answer=$('reading-answer');
   const position=$('reading-position'), status=$('reading-status'), done=$('reading-done');
   const code=$('reader-code');
+  const pausedWhileHidden='El video quedó en pausa. Reproducilo para seguir viendo el estímulo.';
   let stimuli=[],responses=[],url,readerCode=null,playbackComplete=false;
 
   function releaseVideo() {
@@ -90,8 +91,17 @@ function setupReader() {
   video.onerror=()=>{
     if(url) status.textContent='Este navegador no pudo reproducir el video. Podés indicarlo en tu respuesta.';
   };
+  function guardVisibility() {
+    if (!url || video.paused) return;
+    if (document.hidden) {
+      video.pause();
+      status.textContent=pausedWhileHidden;
+    } else if (status.textContent===pausedWhileHidden) status.textContent='';
+  }
+  document.addEventListener('visibilitychange',guardVisibility);
+  video.addEventListener('play',guardVisibility);
   video.addEventListener('ended',()=>{
-    playbackComplete ||= completePlayback(video.played,video.duration);
+    if (!document.hidden) playbackComplete ||= completePlayback(video.played,video.duration);
   });
   form.onsubmit=event=>{
     event.preventDefault();
